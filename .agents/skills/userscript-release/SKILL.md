@@ -70,13 +70,19 @@ Verify these hold before the first release that uses this flow:
    node scripts/build-release-artifact.js
    node scripts/check-release-artifact.js
    node tests/test-release-artifact-size.js
+   node tests/test-release-debug-entry-gate.js
    ```
    The checker verifies the metadata header is byte-identical to the source,
    `@version` matches, the artifact fits Greasy Fork's 2 MiB ceiling (characters
    and bytes), no `sourceMappingURL`/`@require`/inline Base64 regressions, and
-   `node --check` passes. Greasy Fork's ceiling is `2.megabytes` = 2,097,152
-   characters (Rails `length` counts characters, not bytes); the checker also
-   enforces the byte count as a repo guard.
+   `node --check` passes. The build also flips `S1P_DEBUG_ENTRY_QUICK_ACCESS` to
+   `false`: the artifact must drop the one-click hotspot (`s1p-debug-footer-entry`)
+   and keep the original hover entry (`s1p-debug-console-dot`), so the local
+   `@require` source gets the quick hotspot while the published build gets the
+   hover + click entry.
+   Greasy Fork's ceiling is `2.megabytes` = 2,097,152 characters (Rails
+   `length` counts characters, not bytes); the checker also enforces the byte
+   count as a repo guard.
 
    Every `@resource` pin must be an immutable pushed commit that serves the
    working-tree file:

@@ -30,6 +30,10 @@
 
   const SCRIPT_VERSION = "7.2.4";
   const SCRIPT_RELEASE_DATE = "2026-11-28";
+  // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区，一次点击即可打开；
+  // 发布产物由 scripts/build-release-artifact.js 把这里翻成 false，回落到原来的
+  // 「页脚悬停 5 秒出现小圆点，再点击」入口。
+  const S1P_DEBUG_ENTRY_QUICK_ACCESS = true;
 
   const S1P_STATIC_DATA_RESOURCE_NAME = "s1p-static-data";
   const loadS1pStaticData = () => {
@@ -100,6 +104,7 @@
   const LOG_BUFFER_MAX = 1000;
   const LOG_RENDER_MAX = 200;
   const LOG_COLLAPSED_MESSAGE_MAX_LENGTH = 180;
+  const VERSION_HOVER_REVEAL_MS = 5000;
   const DEBUG_CONSOLE_MIN_WIDTH = 320;
   const DEBUG_CONSOLE_MIN_HEIGHT = 240;
   // Keep reloads from restoring a stale near-bottom scroll position when
@@ -46961,7 +46966,11 @@
             <div class="s1p-modal-body">
                 ${settingsModalTabsHtml.panelsHtml}
             </div>
-            <div class="s1p-modal-footer">版本: ${SCRIPT_VERSION} (${SCRIPT_RELEASE_DATE})<button type="button" class="s1p-debug-footer-entry" data-s1p-debug-entry="panel">调试面板</button></div>
+            <div class="s1p-modal-footer"><span class="s1p-modal-version">${
+              S1P_DEBUG_ENTRY_QUICK_ACCESS
+                ? '<button type="button" class="s1p-debug-footer-entry" data-s1p-debug-entry="panel" aria-label="调试面板"></button>'
+                : ""
+            }版本: ${SCRIPT_VERSION} (${SCRIPT_RELEASE_DATE})</span></div>
         </div>`;
 
     const modalContent = modal.querySelector(".s1p-modal-content");
@@ -48556,14 +48565,47 @@
 
     const versionFooter = modal.querySelector(".s1p-modal-footer");
     if (versionFooter) {
-      // 直接入口：设置弹窗底部点「调试面板」即可打开，不再需要悬停 5 秒等圆点。
-      versionFooter.addEventListener("click", (event) => {
-        const entry = event.target.closest("[data-s1p-debug-entry='panel']");
-        if (!entry) return;
-        event.preventDefault();
-        event.stopPropagation();
-        toggleDebugUnifiedPanel();
-      });
+      if (S1P_DEBUG_ENTRY_QUICK_ACCESS) {
+        // 本地开发版：版本号左侧的隐藏命中区，点一次即可打开。
+        versionFooter.addEventListener("click", (event) => {
+          const entry = event.target.closest("[data-s1p-debug-entry='panel']");
+          if (!entry) return;
+          event.preventDefault();
+          event.stopPropagation();
+          toggleDebugUnifiedPanel();
+        });
+      } else {
+        // 发布版：保留原来的入口——悬停页脚 5 秒出现小圆点，再点击页脚打开。
+        let debugHoverTimer = null;
+        let debugHoverDot = null;
+        versionFooter.addEventListener("click", () => {
+          if (debugHoverDot && debugHoverDot.isConnected) {
+            debugHoverDot.remove();
+            debugHoverDot = null;
+            toggleDebugUnifiedPanel();
+            return;
+          }
+        });
+        versionFooter.addEventListener("mouseenter", () => {
+          if (debugHoverTimer) clearTimeout(debugHoverTimer);
+          debugHoverTimer = setTimeout(() => {
+            debugHoverDot = document.createElement("span");
+            debugHoverDot.className = "s1p-debug-console-dot";
+            versionFooter.appendChild(debugHoverDot);
+            debugHoverTimer = null;
+          }, VERSION_HOVER_REVEAL_MS);
+        });
+        versionFooter.addEventListener("mouseleave", () => {
+          if (debugHoverTimer) {
+            clearTimeout(debugHoverTimer);
+            debugHoverTimer = null;
+          }
+          if (debugHoverDot) {
+            debugHoverDot.remove();
+            debugHoverDot = null;
+          }
+        });
+      }
     }
 
     remoteToggle.addEventListener("change", () => {
@@ -59575,7 +59617,6 @@
     <p>翻页时只写当前这一帖的进度，读得越久越省事。</p>
     <p>旧记录会自动整理，不用你动手。</p>
     <p>修好了主楼楼层记错、第 1 页进度卡住的问题，已经写错的会自动修回来。</p>
-    <p>设置页底部多了一个「调试面板」按钮，点一下就能打开。</p>
   `;
 
     const buttons = [

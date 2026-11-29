@@ -116,7 +116,7 @@ node tests/test-category-c-and-image-viewer-glass-css.js
 
 代码中保留了可复用的浮动调试面板框架，现整合为统一的 `#s1p-debug-unified-panel`，通过 tabs 组织三个子面板，默认不自动显示。
 
-**入口方式**：设置弹窗底部「调试面板」按钮，一次点击打开统一面板（旧的「版本号悬停 5s 出现圆点」入口已移除）。「同步状态快照」区展开期间每 2s 自检一次，行内容变化时自动重绘（`DEBUG_DIAGNOSTICS_AUTO_REFRESH_MS`）；快照区默认折叠，折叠时自检停链，行内容不变不重绘，避免滚读时看到旧值或闪烁。
+**入口方式**：本地开发版点设置弹窗底部版本号左侧的不可见命中区（「调试面板」按钮不绘制描边和文字，仍响应点击与键盘聚焦），一次点击打开统一面板；发布产物由 `scripts/build-release-artifact.js` 把 `S1P_DEBUG_ENTRY_QUICK_ACCESS` 翻成 `false`，命中区和点击委托不会进入 `dist/S1Plus.user.js`，改用原来的「页脚悬停 5s 出现小圆点，再点击」入口。「同步状态快照」区展开期间每 2s 自检一次，行内容变化时自动重绘（`DEBUG_DIAGNOSTICS_AUTO_REFRESH_MS`）；快照区默认折叠，折叠时自检停链，行内容不变不重绘，避免滚读时看到旧值或闪烁。
 
 **面板结构**：
 

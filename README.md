@@ -111,7 +111,7 @@ node scripts/generate-local-loader.mjs
 
 **局域网同步怎么部署？** 一台 NAS / 常开主机运行 `lan-sync-hub/` 里的 Hub 服务（Docker 或 Node 20），各设备在「同步 → 局域网同步」填 Hub 地址和令牌即可；完整步骤见 [LAN-SYNC-GUIDE.md](LAN-SYNC-GUIDE.md)。
 
-**同步异常怎么排查？** 先检查 Token / Gist / 网络；局域网同步先确认 Hub 地址可达。点设置页底部的「调试面板」按钮打开调试控制台，在「日志与诊断」查看同步快照与日志。
+**同步异常怎么排查？** 先检查 Token / Gist / 网络；局域网同步先确认 Hub 地址可达。在设置页底部版本区域悬停 5 秒，点击出现的小点打开调试控制台，在「日志与诊断」查看同步快照与日志。
 
 ## 版本与发布
 
