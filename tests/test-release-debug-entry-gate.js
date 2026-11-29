@@ -50,10 +50,9 @@ assert.ok(
   "设置弹窗页脚入口逻辑应存在"
 );
 const behaviorBlock = source.slice(behaviorStart, behaviorEnd);
-assert.match(
-  behaviorBlock,
-  /if \(S1P_DEBUG_ENTRY_QUICK_ACCESS\) \{/,
-  "开发版入口应走开关分支"
+assert.ok(
+  behaviorBlock.includes("S1P_DEBUG_ENTRY_QUICK_ACCESS"),
+  "开发版命中区应由开关控制"
 );
 assert.match(
   behaviorBlock,

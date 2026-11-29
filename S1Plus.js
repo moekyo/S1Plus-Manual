@@ -48565,47 +48565,49 @@
 
     const versionFooter = modal.querySelector(".s1p-modal-footer");
     if (versionFooter) {
-      if (S1P_DEBUG_ENTRY_QUICK_ACCESS) {
-        // 本地开发版：版本号左侧的隐藏命中区，点一次即可打开。
-        versionFooter.addEventListener("click", (event) => {
-          const entry = event.target.closest("[data-s1p-debug-entry='panel']");
-          if (!entry) return;
+      let debugHoverTimer = null;
+      let debugHoverDot = null;
+      const dismissDebugHoverDot = () => {
+        if (debugHoverTimer) {
+          clearTimeout(debugHoverTimer);
+          debugHoverTimer = null;
+        }
+        if (debugHoverDot) {
+          debugHoverDot.remove();
+          debugHoverDot = null;
+        }
+      };
+      // 原有的悬停入口：两套构建都保留——悬停页脚 5 秒出现小圆点，再点击页脚打开。
+      versionFooter.addEventListener("mouseenter", () => {
+        if (debugHoverTimer) clearTimeout(debugHoverTimer);
+        debugHoverTimer = setTimeout(() => {
+          debugHoverDot = document.createElement("span");
+          debugHoverDot.className = "s1p-debug-console-dot";
+          versionFooter.appendChild(debugHoverDot);
+          debugHoverTimer = null;
+        }, VERSION_HOVER_REVEAL_MS);
+      });
+      versionFooter.addEventListener("mouseleave", () => {
+        dismissDebugHoverDot();
+      });
+      versionFooter.addEventListener("click", (event) => {
+        // 本地开发版额外提供版本号左侧的隐藏命中区，一次点击直接打开。
+        const quickEntry = S1P_DEBUG_ENTRY_QUICK_ACCESS
+          ? event.target.closest("[data-s1p-debug-entry='panel']")
+          : null;
+        if (quickEntry) {
           event.preventDefault();
           event.stopPropagation();
+          dismissDebugHoverDot();
           toggleDebugUnifiedPanel();
-        });
-      } else {
-        // 发布版：保留原来的入口——悬停页脚 5 秒出现小圆点，再点击页脚打开。
-        let debugHoverTimer = null;
-        let debugHoverDot = null;
-        versionFooter.addEventListener("click", () => {
-          if (debugHoverDot && debugHoverDot.isConnected) {
-            debugHoverDot.remove();
-            debugHoverDot = null;
-            toggleDebugUnifiedPanel();
-            return;
-          }
-        });
-        versionFooter.addEventListener("mouseenter", () => {
-          if (debugHoverTimer) clearTimeout(debugHoverTimer);
-          debugHoverTimer = setTimeout(() => {
-            debugHoverDot = document.createElement("span");
-            debugHoverDot.className = "s1p-debug-console-dot";
-            versionFooter.appendChild(debugHoverDot);
-            debugHoverTimer = null;
-          }, VERSION_HOVER_REVEAL_MS);
-        });
-        versionFooter.addEventListener("mouseleave", () => {
-          if (debugHoverTimer) {
-            clearTimeout(debugHoverTimer);
-            debugHoverTimer = null;
-          }
-          if (debugHoverDot) {
-            debugHoverDot.remove();
-            debugHoverDot = null;
-          }
-        });
-      }
+          return;
+        }
+        if (debugHoverDot && debugHoverDot.isConnected) {
+          debugHoverDot.remove();
+          debugHoverDot = null;
+          toggleDebugUnifiedPanel();
+        }
+      });
     }
 
     remoteToggle.addEventListener("change", () => {
