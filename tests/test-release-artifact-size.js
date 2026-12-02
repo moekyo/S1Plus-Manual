@@ -26,7 +26,7 @@ const sourceBytes = Buffer.byteLength(source);
 
 assert.match(
   source,
-  /@resource\s+s1p-base-css\s+https:\/\/raw\.githubusercontent\.com\/moekyo\/S1Plus-Manual\/465f54756a935fcb385a3f67244e7c8df913044e\/S1Plus\.css/
+  /@resource\s+s1p-base-css\s+https:\/\/raw\.githubusercontent\.com\/moekyo\/S1Plus-Manual\/3e06c092eadc10976995b5db6da2ed813147f1d6\/S1Plus\.css/
 );
 assert.match(
   source,

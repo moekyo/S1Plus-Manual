@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+---
+
+## [v7.2.6] - 2026-12-02
+
 ### 🎨 优化与重构
 
 - **帖子图片加载占位改用矢量 loading 环**：论坛 lazyload（`forum_viewthread.js`）在图片就绪前会插入一个内联背景图 `div`，画的是 16×16 的位图 `loading.gif`，弱网下看着糊。现在用纯 CSS 接管这个占位节点（作用域 `div.t_fsz`，和 S1Plus 收集帖子图片的范围一致）：清掉位图背景，改用 Remix Icon `loop-right-line` 双箭头环形 SVG 遮罩（`--s1p-icon-arrow` 中性灰，浅深色都可辨认）并按 26px 尺寸居中匀速旋转，占位框小于 26px 时按框收缩，`prefers-reduced-motion` 下停转；用户主动隐藏图片时不显示环，帖子正文以外的 `loading.gif` 不受影响。本规则不改 DOM、不包裹也不隐藏 `img`。
