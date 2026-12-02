@@ -28481,6 +28481,43 @@
     );
   };
 
+  // 论坛 lazyload 先把占位 div 插在 img 前面，图片 onload 时用
+  // img.previousSibling 把它删掉。如果 S1Plus 先包装了 img（占位 div 已经插好），
+  // 论坛删到的就会变成「显示图片」按钮，占位 div 则永远留在页面上。
+  const S1P_FORUM_LAZYLOAD_PLACEHOLDER_STYLE_HINT = "loading.gif";
+  const moveForumLazyloadPlaceholderIntoContainer = (container, targetElement) => {
+    const candidate = container.previousElementSibling;
+    if (
+      !candidate ||
+      candidate.nodeName !== "DIV" ||
+      String(candidate.getAttribute("style") || "").indexOf(
+        S1P_FORUM_LAZYLOAD_PLACEHOLDER_STYLE_HINT
+      ) < 0
+    ) {
+      return false;
+    }
+    container.insertBefore(candidate, targetElement);
+    return true;
+  };
+
+  // 取消「默认隐藏帖子图片」时，把容器里的占位 div 放回图片前面，
+  // 让论坛 onload 的 removeChild(img.previousSibling) 仍然删到占位 div。
+  const restoreForumLazyloadPlaceholderOnTeardown = (
+    container,
+    originalElement
+  ) => {
+    const forumPlaceholder = container.querySelector(
+      `div[style*="${S1P_FORUM_LAZYLOAD_PLACEHOLDER_STYLE_HINT}"]`
+    );
+    if (!forumPlaceholder || forumPlaceholder.parentNode !== container) {
+      return false;
+    }
+    container.parentNode.insertBefore(forumPlaceholder, originalElement);
+    return true;
+  };
+
+  /*__S1P_TEST_HOOK_22__*/
+
   // [MODIFIED] 图片隐藏功能的核心逻辑 (支持实时切换)
   const applyImageHiding = (postTables = null) => {
     const settings = getSettings();
@@ -28512,6 +28549,9 @@
           container.querySelector("img.zoom");
         if (originalElement) {
           container.parentNode.insertBefore(originalElement, container);
+          // 容器里可能还停着论坛的 lazyload 占位 div（见上方迁移）。取消隐藏时要把它
+          // 放回图片前面，否则论坛 onload 的 removeChild(previousSibling) 会删错节点。
+          restoreForumLazyloadPlaceholderOnTeardown(container, originalElement);
         }
         container.remove();
       });
@@ -28534,6 +28574,7 @@
       targetElement.parentNode.insertBefore(container, targetElement);
       container.appendChild(placeholder);
       container.appendChild(targetElement);
+      moveForumLazyloadPlaceholderIntoContainer(container, targetElement);
 
       placeholder.addEventListener("click", (e) => {
         e.preventDefault();

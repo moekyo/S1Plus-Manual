@@ -6146,6 +6146,54 @@
     .s1p-image-container.hidden > .zoom {
       display: none;
     }
+    /* --- [新增] 帖子图片 lazyload 占位：论坛用 16px 位图 loading.gif，换成矢量环 --- */
+    /* forum_viewthread.js 的 lazyload 会先插入一个内联背景图的 div 兄弟节点，
+       图片 onload 后再自己移除它。这里只接管这个 div 画出的图标：不碰 img，
+       也不改 DOM 结构（见 applyImageHiding 里的占位迁移，别破坏这个约定）。
+       作用域限定在帖子正文，和 applyImageHiding 收集图片用的 div.t_fsz 一致。 */
+    div.t_fsz div[style*="loading.gif"] {
+      background-image: none !important;
+      position: relative;
+    }
+    div.t_fsz div[style*="loading.gif"]::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 26px;
+      height: 26px;
+      max-width: 100%;
+      max-height: 100%;
+      margin: auto;
+      background-color: var(--s1p-icon-arrow);
+      /* Remix Icon loop-right-line (Apache-2.0)，矢量遮罩不受 DPR 影响 */
+      -webkit-mask-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3e%3cpath d='M12 4C14.7486 4 17.1749 5.38626 18.6156 7.5H16V9.5H22V3.5H20V5.99936C18.1762 3.57166 15.2724 2 12 2C6.47715 2 2 6.47715 2 12H4C4 7.58172 7.58172 4 12 4ZM20 12C20 16.4183 16.4183 20 12 20C9.25144 20 6.82508 18.6137 5.38443 16.5H8V14.5H2V20.5H4V18.0006C5.82381 20.4283 8.72764 22 12 22C17.5228 22 22 17.5228 22 12H20Z'%3e%3c/path%3e%3c/svg%3e");
+      mask-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3e%3cpath d='M12 4C14.7486 4 17.1749 5.38626 18.6156 7.5H16V9.5H22V3.5H20V5.99936C18.1762 3.57166 15.2724 2 12 2C6.47715 2 2 6.47715 2 12H4C4 7.58172 7.58172 4 12 4ZM20 12C20 16.4183 16.4183 20 12 20C9.25144 20 6.82508 18.6137 5.38443 16.5H8V14.5H2V20.5H4V18.0006C5.82381 20.4283 8.72764 22 12 22C17.5228 22 22 17.5228 22 12H20Z'%3e%3c/path%3e%3c/svg%3e");
+      -webkit-mask-repeat: no-repeat;
+      mask-repeat: no-repeat;
+      -webkit-mask-position: center;
+      mask-position: center;
+      -webkit-mask-size: contain;
+      mask-size: contain;
+      animation: s1p-image-loading-placeholder-spin 0.9s linear infinite;
+      pointer-events: none;
+    }
+    /* 用户主动隐藏图片时，不要在旁边继续转圈 */
+    .s1p-image-container.hidden div[style*="loading.gif"] {
+      display: none;
+    }
+    @keyframes s1p-image-loading-placeholder-spin {
+      from {
+        transform: rotate(0deg);
+      }
+      to {
+        transform: rotate(360deg);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      div.t_fsz div[style*="loading.gif"]::after {
+        animation: none;
+      }
+    }
     .s1p-image-toggle-all-container {
       margin-bottom: 10px;
     }
