@@ -93,6 +93,71 @@ assert.strictEqual(
   "多层顶部固定栏应取最底层 bottom 加安全间距，窄浮动按钮和静态内容不应参与偏移。"
 );
 
+// 验证 elementsFromPoint 主路径：覆盖 160-180px 顶部区间、窄宽栏与 pointer-events: none 顶栏。
+const lowerStickyBar = createTopBarStub({ top: 170, bottom: 185, left: 820, right: 1120, position: "sticky" });
+const pointerEventsNoneHeader = createTopBarStub({ top: 0, bottom: 92, left: 0, right: 1200, position: "fixed" });
+const elementsFromPointDoc = {
+  documentElement: { clientWidth: 1200 },
+  getElementById: (id) => (id === "nv" ? navBar : null),
+  elementsFromPoint: (x, y) => {
+    const hits = [];
+    if (y <= 37) hits.push(navBar);
+    if (y >= 170 && y <= 180 && x >= 820 && x <= 1120) hits.push(lowerStickyBar);
+    return hits;
+  },
+  querySelectorAll: (selector) => {
+    assert.ok(
+      selector.includes("header") && !selector.includes("body *"),
+      "存在 elementsFromPoint 时不应退回全量 body * 扫描。"
+    );
+    return [pointerEventsNoneHeader];
+  },
+};
+assert.strictEqual(
+  hooks.getPostAnchorScrollOffsetForTest(
+    elementsFromPointDoc,
+    stackedTopBarsWindow
+  ),
+  193,
+  "elementsFromPoint 主路径应覆盖 180px 吸附条并兜底捕获 pointer-events: none 顶部栏。"
+);
+
+const pointerEventsNoneOnlyDoc = {
+  documentElement: { clientWidth: 1200 },
+  getElementById: () => null,
+  elementsFromPoint: () => [],
+  querySelectorAll: () => [pointerEventsNoneHeader],
+};
+assert.strictEqual(
+  hooks.getPostAnchorScrollOffsetForTest(
+    pointerEventsNoneOnlyDoc,
+    stackedTopBarsWindow
+  ),
+  100,
+  "pointer-events: none 固定顶栏应通过语义/内联样式查询被捕获而不回落 48px。"
+);
+
+// 240px 宽吸附条刻意避开 25%/50%/75%（300/600/900），守护动态 X 网格密度不回退。
+const gapDodgingBar = createTopBarStub({
+  top: 40,
+  bottom: 112,
+  left: 310,
+  right: 550,
+  position: "sticky",
+});
+const denseGridDoc = {
+  documentElement: { clientWidth: 1200 },
+  getElementById: () => null,
+  elementsFromPoint: (x, y) =>
+    y >= 40 && y <= 112 && x >= 310 && x <= 550 ? [gapDodgingBar] : [],
+  querySelectorAll: () => [],
+};
+assert.strictEqual(
+  hooks.getPostAnchorScrollOffsetForTest(denseGridDoc, stackedTopBarsWindow),
+  120,
+  "避开 25%/50%/75% 的 240px 宽吸附条仍应被动态 X 探针网格捕获。"
+);
+
 const tallFixedNavDoc = {
   getElementById: () => ({
     getBoundingClientRect: () => ({

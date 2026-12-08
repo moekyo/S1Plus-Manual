@@ -590,16 +590,12 @@
     win = window
   ) => {
     const candidateElements = new Set();
-    const navElement = doc?.getElementById?.("nv");
-    if (navElement) {
-      candidateElements.add(navElement);
-    }
-    if (typeof doc?.querySelectorAll === "function") {
-      try {
-        doc.querySelectorAll("body *").forEach((element) => {
-          candidateElements.add(element);
-        });
-      } catch (error) {}
+    const knownTopIds = ["nv", "hd", "toptb"];
+    for (const id of knownTopIds) {
+      const el = doc?.getElementById?.(id);
+      if (el) {
+        candidateElements.add(el);
+      }
     }
 
     const viewportWidth =
@@ -610,6 +606,51 @@
           viewportWidth * 0.25
         )
       : POST_HASH_ANCHOR_TOP_OBSTRUCTION_MIN_WIDTH_PX;
+
+    if (typeof doc?.elementsFromPoint === "function" && viewportWidth > 0) {
+      // Space X probes below minObstructionWidth so no qualifying bar can slip between columns.
+      const stepX = Math.max(48, Math.floor(minObstructionWidth * 0.8));
+      const probeXs = [];
+      for (let x = Math.min(24, Math.floor(viewportWidth / 2)); x < viewportWidth; x += stepX) {
+        probeXs.push(x);
+      }
+      const rightEdgeX = Math.max(0, viewportWidth - 24);
+      if (probeXs[probeXs.length - 1] !== rightEdgeX) {
+        probeXs.push(rightEdgeX);
+      }
+      const probeYs = [0, 20, 44, 72, 110, 145, POST_HASH_ANCHOR_TOP_OBSTRUCTION_SCAN_PX];
+      for (const y of probeYs) {
+        for (const x of probeXs) {
+          try {
+            const hitElements = doc.elementsFromPoint(x, y);
+            if (hitElements) {
+              for (let i = 0; i < hitElements.length; i += 1) {
+                const hit = hitElements[i];
+                if (hit) {
+                  candidateElements.add(hit);
+                }
+              }
+            }
+          } catch (error) {}
+        }
+      }
+      // Best-effort 兜底：补充语义顶栏与内联 fixed/sticky 元素（部分覆盖 pointer-events: none；纯 class 驱动的透明顶栏由 knownTopIds 兜住本站核心节点，不做全页枚举）。
+      if (typeof doc?.querySelectorAll === "function") {
+        try {
+          doc
+            .querySelectorAll('header, nav, [style*="fixed"], [style*="sticky"]')
+            .forEach((element) => {
+              candidateElements.add(element);
+            });
+        } catch (error) {}
+      }
+    } else if (typeof doc?.querySelectorAll === "function") {
+      try {
+        doc.querySelectorAll("body *").forEach((element) => {
+          candidateElements.add(element);
+        });
+      } catch (error) {}
+    }
     let topObstructionBottom = 0;
 
     candidateElements.forEach((element) => {
@@ -3420,47 +3461,62 @@
    * @param {Record<string, string[]>} allowedAttrsByTag
    * @returns {string}
    */
-  const sanitizeHtmlFragment = (html, allowedTags = [], allowedAttrsByTag = {}) => {
-    const template = document.createElement("template");
-    template.innerHTML = String(html ?? "");
+  const S1P_EMPTY_ATTR_SET = new Set();
+  const S1P_UNSAFE_STYLE_REGEX =
+    /(expression\s*\(|javascript:|vbscript:|data\s*:\s*text\/html)/i;
+  const s1pCompileHtmlSanitizerPolicy = (allowedTags = [], allowedAttrsByTag = {}) => {
     const allowedTagSet = new Set(
       allowedTags.map((tag) => String(tag).toUpperCase())
     );
-    const normalizedAllowedAttrsByTag = {};
+    const normalizedAllowedAttrsByTag = Object.create(null);
     Object.keys(allowedAttrsByTag).forEach((tag) => {
       normalizedAllowedAttrsByTag[String(tag).toUpperCase()] = new Set(
         (allowedAttrsByTag[tag] || []).map((attr) => String(attr).toLowerCase())
       );
     });
+    return { allowedTagSet, normalizedAllowedAttrsByTag };
+  };
+
+  const s1pSanitizeHtmlWithPolicy = (html, policy) => {
+    const rawHtml = String(html ?? "");
+    if (!rawHtml) {
+      return "";
+    }
+    const template = document.createElement("template");
+    template.innerHTML = rawHtml;
+    const { allowedTagSet, normalizedAllowedAttrsByTag } = policy;
 
     const sanitizeNode = (root) => {
-      Array.from(root.childNodes).forEach((node) => {
+      const children = Array.from(root.childNodes);
+      for (let i = 0; i < children.length; i += 1) {
+        const node = children[i];
         if (node.nodeType === Node.ELEMENT_NODE) {
           const tagName = node.tagName.toUpperCase();
           if (!allowedTagSet.has(tagName)) {
             node.replaceWith(document.createTextNode(node.textContent || ""));
-            return;
+            continue;
           }
 
-          const allowedAttrs = normalizedAllowedAttrsByTag[tagName] || new Set();
-          Array.from(node.attributes).forEach((attr) => {
+          const allowedAttrs =
+            normalizedAllowedAttrsByTag[tagName] || S1P_EMPTY_ATTR_SET;
+          const attrs = Array.from(node.attributes);
+          for (let j = 0; j < attrs.length; j += 1) {
+            const attr = attrs[j];
             const attrName = attr.name.toLowerCase();
             const attrValue = String(attr.value || "");
 
             if (attrName.startsWith("on")) {
               node.removeAttribute(attr.name);
-              return;
+              continue;
             }
 
-            if (
-              attrName === "href" || attrName === "xlink:href"
-            ) {
+            if (attrName === "href" || attrName === "xlink:href") {
               const safeUrlValue = getSafeUrlAttributeValue(attrValue, {
                 allowEmpty: true,
               });
               if (safeUrlValue === null) {
                 node.removeAttribute(attr.name);
-                return;
+                continue;
               }
               if (safeUrlValue !== attrValue) {
                 node.setAttribute(attr.name, safeUrlValue);
@@ -3469,91 +3525,114 @@
 
             if (
               attrName === "style" &&
-              /(expression\s*\(|javascript:|vbscript:|data\s*:\s*text\/html)/i.test(
-                attrValue
-              )
+              S1P_UNSAFE_STYLE_REGEX.test(attrValue)
             ) {
               node.removeAttribute(attr.name);
-              return;
+              continue;
             }
 
             if (!allowedAttrs.has(attrName)) {
               node.removeAttribute(attr.name);
             }
-          });
+          }
 
           sanitizeNode(node);
-          return;
+          continue;
         }
 
         if (node.nodeType === Node.COMMENT_NODE) {
           node.remove();
         }
-      });
+      }
     };
 
     sanitizeNode(template.content);
     return template.innerHTML;
   };
 
-  const sanitizeSubtitleHtml = (html) =>
-    sanitizeHtmlFragment(
+  const sanitizeHtmlFragment = (html, allowedTags = [], allowedAttrsByTag = {}) =>
+    s1pSanitizeHtmlWithPolicy(
       html,
-      ["br", "strong", "b", "em", "i", "code", "p", "span"],
-      {}
+      s1pCompileHtmlSanitizerPolicy(allowedTags, allowedAttrsByTag)
     );
 
-  const sanitizeInlineActionLabelHtml = (html) =>
-    sanitizeHtmlFragment(
-      html,
-      ["svg", "path", "span", "polyline", "circle"],
-      {
-        svg: [
-          "xmlns",
-          "viewbox",
-          "fill",
-          "width",
-          "height",
-          "style",
-          "stroke",
-          "stroke-width",
-          "stroke-linecap",
-          "stroke-linejoin",
-        ],
-        path: [
-          "class",
-          "d",
-          "fill",
-          "style",
-          "stroke",
-          "stroke-width",
-          "stroke-linecap",
-          "stroke-linejoin",
-        ],
-        span: ["class", "style"],
-        polyline: [
-          "points",
-          "fill",
-          "style",
-          "stroke",
-          "stroke-width",
-          "stroke-linecap",
-          "stroke-linejoin",
-        ],
-        circle: [
-          "class",
-          "cx",
-          "cy",
-          "r",
-          "fill",
-          "style",
-          "stroke",
-          "stroke-width",
-          "stroke-linecap",
-          "stroke-linejoin",
-        ],
-      }
+  const S1P_SUBTITLE_SANITIZE_POLICY = s1pCompileHtmlSanitizerPolicy(
+    ["br", "strong", "b", "em", "i", "code", "p", "span"],
+    {}
+  );
+  const sanitizeSubtitleHtml = (html) =>
+    s1pSanitizeHtmlWithPolicy(html, S1P_SUBTITLE_SANITIZE_POLICY);
+
+  const S1P_INLINE_ACTION_LABEL_SANITIZE_POLICY = s1pCompileHtmlSanitizerPolicy(
+    ["svg", "path", "span", "polyline", "circle"],
+    {
+      svg: [
+        "xmlns",
+        "viewbox",
+        "fill",
+        "width",
+        "height",
+        "style",
+        "stroke",
+        "stroke-width",
+        "stroke-linecap",
+        "stroke-linejoin",
+      ],
+      path: [
+        "class",
+        "d",
+        "fill",
+        "style",
+        "stroke",
+        "stroke-width",
+        "stroke-linecap",
+        "stroke-linejoin",
+      ],
+      span: ["class", "style"],
+      polyline: [
+        "points",
+        "fill",
+        "style",
+        "stroke",
+        "stroke-width",
+        "stroke-linecap",
+        "stroke-linejoin",
+      ],
+      circle: [
+        "class",
+        "cx",
+        "cy",
+        "r",
+        "fill",
+        "style",
+        "stroke",
+        "stroke-width",
+        "stroke-linecap",
+        "stroke-linejoin",
+      ],
+    }
+  );
+  const S1P_INLINE_ACTION_LABEL_CACHE_MAX = 256;
+  const s1pSanitizedInlineActionLabelCache = new Map();
+  const sanitizeInlineActionLabelHtml = (html) => {
+    const key = String(html ?? "");
+    if (!key) {
+      return "";
+    }
+    const cached = s1pSanitizedInlineActionLabelCache.get(key);
+    if (cached !== undefined) {
+      return cached;
+    }
+    const sanitized = s1pSanitizeHtmlWithPolicy(
+      key,
+      S1P_INLINE_ACTION_LABEL_SANITIZE_POLICY
     );
+    if (s1pSanitizedInlineActionLabelCache.size >= S1P_INLINE_ACTION_LABEL_CACHE_MAX) {
+      s1pSanitizedInlineActionLabelCache.clear();
+    }
+    s1pSanitizedInlineActionLabelCache.set(key, sanitized);
+    return sanitized;
+  };
 
   const setSanitizedIconHtml = (element, html) => {
     if (!element) return;
@@ -5461,11 +5540,22 @@
     return { r: fallback.r, g: fallback.g, b: fallback.b, a: 1 };
   };
 
-  const resolveEffectiveBackgroundColor = (element, stopNode = null) => {
-    const fallback = resolveFallbackBackgroundColor();
+  const resolveEffectiveBackgroundColor = (element, stopNode = null, ctx = null) => {
+    const fallback = ctx?.fallback || resolveFallbackBackgroundColor();
+    const computedBgCache = ctx?.bgCache || null;
     let current = element;
     while (current instanceof Element) {
-      const bgColor = parseRgbaColor(window.getComputedStyle(current).backgroundColor);
+      let bgColor;
+      if (computedBgCache && computedBgCache.has(current)) {
+        bgColor = computedBgCache.get(current);
+      } else {
+        bgColor = parseRgbaColor(
+          window.getComputedStyle(current).backgroundColor
+        );
+        if (computedBgCache) {
+          computedBgCache.set(current, bgColor);
+        }
+      }
       if (bgColor && bgColor.a > 0.02) {
         if (bgColor.a >= 0.995) {
           return { r: bgColor.r, g: bgColor.g, b: bgColor.b, a: 1 };
@@ -5494,15 +5584,18 @@
     return `rgba(${red}, ${green}, ${blue}, ${Number(alpha.toFixed(3))})`;
   };
 
+  let s1pStyleColorProbeEl = null;
   const parseBackgroundColorFromStyleText = (styleText) => {
     if (!styleText) {
       return null;
     }
-    const probe = document.createElement("span");
-    probe.setAttribute("style", styleText);
+    if (!s1pStyleColorProbeEl) {
+      s1pStyleColorProbeEl = document.createElement("span");
+    }
+    s1pStyleColorProbeEl.setAttribute("style", styleText);
     return (
-      parseRgbaColor(probe.style.backgroundColor) ||
-      parseRgbaColor(probe.style.background)
+      parseRgbaColor(s1pStyleColorProbeEl.style.backgroundColor) ||
+      parseRgbaColor(s1pStyleColorProbeEl.style.background)
     );
   };
 
@@ -5523,12 +5616,12 @@
     return parseRgbaColor(node.getAttribute(NUX_LIGHT_BG_ORIGINAL_BGCOLOR_ATTR));
   };
 
-  const resolveNuxLightBgOriginalColor = (node, postContent) => {
+  const resolveNuxLightBgOriginalColor = (node, postContent, ctx = null) => {
     const storedColor = resolveStoredNuxLightBgOriginalColor(node);
     if (storedColor) {
       return storedColor;
     }
-    return resolveEffectiveBackgroundColor(node, postContent);
+    return resolveEffectiveBackgroundColor(node, postContent, ctx);
   };
 
   const isNuxLightBackgroundColor = (color) =>
@@ -5549,23 +5642,28 @@
       node.matches("div.quote");
   };
 
-  const shouldApplyNuxLightBgContentFix = (node) => {
+  const resolveNuxLightBgTargetColor = (node, ctx = null) => {
     if (!(node instanceof HTMLElement) || !elementHasNuxLightBgHint(node)) {
-      return false;
+      return null;
     }
     const postContent = node.closest("td.t_f");
     if (!postContent) {
-      return false;
+      return null;
     }
-    return isNuxLightBackgroundColor(resolveNuxLightBgOriginalColor(node, postContent));
+    const originalColor = resolveNuxLightBgOriginalColor(node, postContent, ctx);
+    return isNuxLightBackgroundColor(originalColor) ? originalColor : null;
   };
 
-  const applyNuxLightBgContentFixToNode = (node) => {
+  const applyNuxLightBgContentFixToNode = (
+    node,
+    precomputedOriginalBackgroundColor = null
+  ) => {
     if (!(node instanceof HTMLElement)) {
       return;
     }
-    const postContent = node.closest("td.t_f");
-    const originalBackgroundColor = resolveNuxLightBgOriginalColor(node, postContent);
+    const originalBackgroundColor =
+      precomputedOriginalBackgroundColor ||
+      resolveNuxLightBgOriginalColor(node, node.closest("td.t_f"));
     if (!node.hasAttribute(NUX_LIGHT_BG_ORIGINAL_STYLE_ATTR)) {
       node.setAttribute(
         NUX_LIGHT_BG_ORIGINAL_STYLE_ATTR,
@@ -5618,7 +5716,7 @@
     node.removeAttribute(NUX_LIGHT_BG_REMOVED_ATTR);
   };
 
-  const shouldApplyNuxDarkTextFix = (node) => {
+  const shouldApplyNuxDarkTextFix = (node, ctx = null) => {
     if (!(node instanceof HTMLElement)) {
       return false;
     }
@@ -5646,13 +5744,12 @@
     }
 
     const postContent = node.closest("td.t_f");
-    const backgroundColor = resolveEffectiveBackgroundColor(node, postContent);
+    const backgroundColor = resolveEffectiveBackgroundColor(node, postContent, ctx);
     const contrastRatio = getContrastRatio(textColor, backgroundColor);
     if (contrastRatio >= NUX_DARK_TEXT_MIN_CONTRAST_RATIO) {
       return false;
     }
 
-    const textLuminance = getRelativeLuminance(textColor);
     const backgroundLuminance = getRelativeLuminance(backgroundColor);
     if (backgroundLuminance > 0.55) {
       return false;
@@ -5695,42 +5792,88 @@
       return;
     }
 
-    collectBySelector(
+    const lightBgCtx = {
+      fallback: resolveFallbackBackgroundColor(),
+      bgCache: new Map(),
+    };
+
+    // Phase 1 (reads): evaluate existing light-bg nodes & candidates before mutating DOM.
+    const existingLightBgNodes = collectBySelector(
       `.${NUX_LIGHT_BG_CONTENT_CLASS}, [${NUX_LIGHT_BG_REMOVED_ATTR}]`
-    ).forEach((node) => {
+    );
+    const lightBgToRestore = [];
+    for (let i = 0; i < existingLightBgNodes.length; i += 1) {
+      const node = existingLightBgNodes[i];
       if (!(node instanceof HTMLElement)) {
-        return;
+        continue;
       }
-      if (!shouldApplyNuxLightBgContentFix(node)) {
-        restoreNuxLightBgContentNode(node);
+      if (!resolveNuxLightBgTargetColor(node, lightBgCtx)) {
+        lightBgToRestore.push(node);
       }
-    });
+    }
 
-    collectBySelector(NUX_LIGHT_BG_CANDIDATE_SELECTOR).forEach((node) => {
-      if (!(node instanceof HTMLElement)) {
-        return;
+    const lightBgCandidates = collectBySelector(NUX_LIGHT_BG_CANDIDATE_SELECTOR);
+    const lightBgToApply = [];
+    for (let i = 0; i < lightBgCandidates.length; i += 1) {
+      const node = lightBgCandidates[i];
+      const originalColor = resolveNuxLightBgTargetColor(node, lightBgCtx);
+      if (originalColor) {
+        lightBgToApply.push({ node, originalColor });
       }
-      if (shouldApplyNuxLightBgContentFix(node)) {
-        applyNuxLightBgContentFixToNode(node);
-      }
-    });
+    }
 
-    collectBySelector(`.${NUX_DARK_TEXT_FIX_CLASS}`).forEach((node) => {
-      if (!(node instanceof HTMLElement)) {
-        return;
+    // Phase 2 (writes): batch all light-bg restorations and fixes together.
+    for (let i = 0; i < lightBgToRestore.length; i += 1) {
+      restoreNuxLightBgContentNode(lightBgToRestore[i]);
+    }
+    for (let i = 0; i < lightBgToApply.length; i += 1) {
+      applyNuxLightBgContentFixToNode(
+        lightBgToApply[i].node,
+        lightBgToApply[i].originalColor
+      );
+    }
+
+    // Phase 3 (reads): clear cache if light-bg changed, then evaluate dark-text candidates.
+    const darkTextCtx =
+      lightBgToRestore.length > 0 || lightBgToApply.length > 0
+        ? { fallback: lightBgCtx.fallback, bgCache: new Map() }
+        : lightBgCtx;
+
+    const staleDarkTextNodes = [];
+    const existingFixedNodes = collectBySelector(`.${NUX_DARK_TEXT_FIX_CLASS}`);
+    for (let i = 0; i < existingFixedNodes.length; i += 1) {
+      const node = existingFixedNodes[i];
+      if (
+        node instanceof HTMLElement &&
+        !node.matches(NUX_DARK_TEXT_CANDIDATE_SELECTOR)
+      ) {
+        staleDarkTextNodes.push(node);
       }
-      if (!node.matches(NUX_DARK_TEXT_CANDIDATE_SELECTOR)) {
-        node.classList.remove(NUX_DARK_TEXT_FIX_CLASS);
-      }
-    });
+    }
 
     const candidates = collectBySelector(NUX_DARK_TEXT_CANDIDATE_SELECTOR);
-    candidates.forEach((node) => {
+    const darkTextDecisions = [];
+    for (let i = 0; i < candidates.length; i += 1) {
+      const node = candidates[i];
       if (!(node instanceof HTMLElement)) {
-        return;
+        continue;
       }
-      node.classList.toggle(NUX_DARK_TEXT_FIX_CLASS, shouldApplyNuxDarkTextFix(node));
-    });
+      darkTextDecisions.push({
+        node,
+        shouldFix: shouldApplyNuxDarkTextFix(node, darkTextCtx),
+      });
+    }
+
+    // Phase 4 (writes): batch all dark-text class mutations.
+    for (let i = 0; i < staleDarkTextNodes.length; i += 1) {
+      staleDarkTextNodes[i].classList.remove(NUX_DARK_TEXT_FIX_CLASS);
+    }
+    for (let i = 0; i < darkTextDecisions.length; i += 1) {
+      darkTextDecisions[i].node.classList.toggle(
+        NUX_DARK_TEXT_FIX_CLASS,
+        darkTextDecisions[i].shouldFix
+      );
+    }
   };
 
   const injectNuxCompatibilityStyles = () => {
@@ -5802,16 +5945,32 @@
     if (!node || typeof node !== "object") {
       return false;
     }
-    const tagName = String(node.tagName || "").toUpperCase();
+    if (typeof node.nodeType === "number" && node.nodeType !== 1) {
+      return false;
+    }
+    const rawTag = node.tagName;
+    if (!rawTag) {
+      return false;
+    }
+    const tagName = String(rawTag).toUpperCase();
     if (tagName === "STYLE" || tagName === "LINK") {
       return true;
     }
+    const rawId = typeof node.id === "string" ? node.id : "";
+    if (rawId.startsWith("s1p-")) {
+      return false;
+    }
     try {
-      if (
-        node.matches?.(S1P_NUX_MARKER_SELECTOR) ||
-        node.matches?.(S1P_NUX_MARKER_NODE_SELECTOR)
-      ) {
-        return true;
+      if (tagName === "A") {
+        if (
+          node.matches?.(S1P_NUX_MARKER_SELECTOR) ||
+          node.matches?.(S1P_NUX_MARKER_NODE_SELECTOR)
+        ) {
+          return true;
+        }
+      }
+      if (node.childElementCount === 0) {
+        return false;
       }
       return Boolean(
         node.querySelector?.(
@@ -5827,27 +5986,38 @@
     if (!record || typeof record !== "object") {
       return false;
     }
-    if (record.type === "characterData") {
-      return (
-        String(record.target?.parentElement?.tagName || "").toUpperCase() ===
-        "STYLE"
-      );
+    const type = record.type;
+    if (type === "characterData") {
+      const parentTag = record.target?.parentElement?.tagName;
+      return parentTag === "STYLE" || String(parentTag || "").toUpperCase() === "STYLE";
     }
-    if (record.type === "attributes") {
+    if (type === "attributes") {
       return isS1pThemeInfrastructureNode(record.target);
     }
-    if (record.type !== "childList") {
+    if (type !== "childList") {
       return false;
     }
-    const targetTagName = String(
-      record.target?.tagName || ""
-    ).toUpperCase();
-    if (targetTagName === "STYLE") {
+    const targetTag = record.target?.tagName;
+    if (targetTag === "STYLE" || String(targetTag || "").toUpperCase() === "STYLE") {
       return true;
     }
-    return [...(record.addedNodes || []), ...(record.removedNodes || [])].some(
-      (node) => isS1pThemeInfrastructureNode(node)
-    );
+    const added = record.addedNodes;
+    if (added && added.length) {
+      for (let i = 0; i < added.length; i += 1) {
+        if (isS1pThemeInfrastructureNode(added[i])) {
+          return true;
+        }
+      }
+    }
+    const removed = record.removedNodes;
+    if (removed && removed.length) {
+      for (let i = 0; i < removed.length; i += 1) {
+        if (isS1pThemeInfrastructureNode(removed[i])) {
+          return true;
+        }
+      }
+    }
+    return false;
   };
 
   const scheduleS1pThemeReconcile = () => {
@@ -6304,13 +6474,7 @@
     const currentDiagnostics = normalizeSyncDiagnostics(
       GM_getValue(SYNC_DIAGNOSTICS_KEY, SYNC_DIAGNOSTICS_DEFAULT)
     );
-    const currentSignature = JSON.stringify(
-      deterministicSort(currentDiagnostics)
-    );
-    const nextSignature = JSON.stringify(
-      deterministicSort(normalizedDiagnostics)
-    );
-    if (currentSignature === nextSignature) {
+    if (!hasComparableValueChanged(currentDiagnostics, normalizedDiagnostics)) {
       return;
     }
     GM_setValue(SYNC_DIAGNOSTICS_KEY, normalizedDiagnostics);
@@ -21205,31 +21369,6 @@
   // --- 数据处理 & 核心功能 ---
   const isComparableObjectValue = (value) =>
     value !== null && typeof value === "object";
-  const computeComparableValueShapeSignature = (value) => {
-    if (value === null) {
-      return "null";
-    }
-    const valueType = typeof value;
-    if (valueType !== "object") {
-      return `${valueType}:${String(value)}`;
-    }
-    if (Array.isArray(value)) {
-      const length = value.length;
-      const firstType = length > 0 ? typeof value[0] : "none";
-      const lastType = length > 0 ? typeof value[length - 1] : "none";
-      return `array:${length}:${firstType}:${lastType}`;
-    }
-    const keys = Object.keys(value).sort();
-    let keyHash = 2166136261;
-    for (const key of keys) {
-      for (let i = 0; i < key.length; i++) {
-        keyHash ^= key.charCodeAt(i);
-        keyHash = Math.imul(keyHash, 16777619);
-      }
-      keyHash = Math.imul(keyHash ^ key.length, 16777619);
-    }
-    return `object:${keys.length}:${keyHash >>> 0}`;
-  };
   const areComparableValuesEqual = (leftValue, rightValue) => {
     if (Object.is(leftValue, rightValue)) {
       return true;
@@ -21276,10 +21415,8 @@
     return true;
   };
   const hasComparableValueChanged = (currentValue, nextValue) => {
-    const currentSignature = computeComparableValueShapeSignature(currentValue);
-    const nextSignature = computeComparableValueShapeSignature(nextValue);
-    if (currentSignature !== nextSignature) {
-      return true;
+    if (Object.is(currentValue, nextValue)) {
+      return false;
     }
     return !areComparableValuesEqual(currentValue, nextValue);
   };
@@ -23075,9 +23212,43 @@
   const hideBlockedUserQuotes = (scopeRoots = null) => {
     const settings = getSettings();
     const blockedUsers = getBlockedUsers();
-    const blockedUserNameSet = new Set(
-      Object.values(blockedUsers).map((u) => u.name)
-    );
+    const blockedUserNameSet = settings.enableUserBlocking
+      ? new Set(Object.values(blockedUsers).map((u) => u.name))
+      : new Set();
+
+    if (!settings.enableUserBlocking || blockedUserNameSet.size === 0) {
+      const wrappedQuotes = collectNodesByScope(scopeRoots, ".s1p-quote-wrapper");
+      for (let i = 0; i < wrappedQuotes.length; i += 1) {
+        const wrapper = wrappedQuotes[i];
+        const quoteElement = wrapper.querySelector(":scope > div.quote");
+        if (!quoteElement) {
+          if (wrapper.childNodes.length === 0) {
+            const placeholder = wrapper.previousElementSibling;
+            if (
+              placeholder &&
+              placeholder.classList.contains("s1p-quote-placeholder")
+            ) {
+              placeholder.remove();
+            }
+            wrapper.remove();
+          }
+          continue;
+        }
+        if (!wrapper.parentNode) {
+          continue;
+        }
+        const placeholder = wrapper.previousElementSibling;
+        if (
+          placeholder &&
+          placeholder.classList.contains("s1p-quote-placeholder")
+        ) {
+          placeholder.remove();
+        }
+        wrapper.parentNode.insertBefore(quoteElement, wrapper);
+        wrapper.remove();
+      }
+      return;
+    }
 
     const targetQuotes = collectNodesByScope(scopeRoots, "div.quote");
     targetQuotes.forEach((quoteElement) => {
@@ -23155,17 +23326,22 @@
     const settings = getSettings();
     const isUserBlockingEnabled = settings.enableUserBlocking === true;
     const blockedUserIdSet = new Set(Object.keys(getBlockedUsers()));
+    const ratingAuthorIdCache = new Map();
     const getRatingAuthorId = (row) => {
       if (!(row instanceof Element)) {
         return "";
       }
-      const userLink = row.querySelector('a[href*="space-uid-"], a[href*="uid="]');
-      if (!userLink) {
-        return "";
+      if (ratingAuthorIdCache.has(row)) {
+        return ratingAuthorIdCache.get(row);
       }
-      return extractUidFromSpaceUrl(
-        userLink.getAttribute("href") || userLink.href || ""
-      );
+      const userLink = row.querySelector('a[href*="space-uid-"], a[href*="uid="]');
+      const authorId = userLink
+        ? extractUidFromSpaceUrl(
+            userLink.getAttribute("href") || userLink.href || ""
+          )
+        : "";
+      ratingAuthorIdCache.set(row, authorId);
+      return authorId;
     };
     const targetRows = collectNodesByScope(scopeRoots, "tbody.ratl_l tr");
     targetRows.forEach((row) => {
@@ -23173,7 +23349,10 @@
       if (!authorId) return;
 
       const isBlocked = isUserBlockingEnabled && blockedUserIdSet.has(authorId);
-      row.style.display = isBlocked ? "none" : "";
+      const nextDisplay = isBlocked ? "none" : "";
+      if (row.style.display !== nextDisplay) {
+        row.style.display = nextDisplay;
+      }
     });
 
     const targetRateBlocks =
@@ -28442,43 +28621,34 @@
       });
     };
 
-    forEachScopedMatch(
-      'div.authi a[href*="authorid="], .s1p-authi-actions-wrapper a[href*="authorid="]',
-      (link) => {
-        const linkText = link.textContent.trim();
-        if (linkText === "只看该作者" || linkText === "只看该用户") {
-          if (link.classList.contains("s1p-toolbar-icon-btn")) return; // 已处理过
-          link.classList.add("s1p-toolbar-icon-btn", "s1p-has-tooltip");
-          setSanitizedIconHtml(link, TOOLBAR_ICONS.viewAuthor);
-          link.dataset.fullTag = "只看该用户";
-          link.removeAttribute("title");
-        }
-      }
-    );
-    // 处理"显示全部楼层"链接
     forEachScopedMatch("div.authi a, .s1p-authi-actions-wrapper a", (link) => {
+      if (link.classList.contains("s1p-toolbar-icon-btn")) return; // 已处理过
       const linkText = link.textContent.trim();
-      if (linkText === "显示全部楼层") {
-        if (link.classList.contains("s1p-toolbar-icon-btn")) return; // 已处理过
+      if (
+        (linkText === "只看该作者" || linkText === "只看该用户") &&
+        String(link.getAttribute("href") || "").includes("authorid=")
+      ) {
+        link.classList.add("s1p-toolbar-icon-btn", "s1p-has-tooltip");
+        setSanitizedIconHtml(link, TOOLBAR_ICONS.viewAuthor);
+        link.dataset.fullTag = "只看该用户";
+        link.removeAttribute("title");
+      } else if (linkText === "显示全部楼层") {
         link.classList.add("s1p-toolbar-icon-btn", "s1p-has-tooltip");
         setSanitizedIconHtml(link, TOOLBAR_ICONS.showAll);
         link.dataset.fullTag = "显示全部楼层";
         link.removeAttribute("title");
       } else if (linkText.includes("倒序")) {
-        if (link.classList.contains("s1p-toolbar-icon-btn")) return; // 已处理过
         link.classList.add("s1p-toolbar-icon-btn", "s1p-has-tooltip");
         setSanitizedIconHtml(link, TOOLBAR_ICONS.sortDesc);
         link.dataset.fullTag = linkText;
         link.removeAttribute("title");
       } else if (linkText.includes("正序")) {
-        if (link.classList.contains("s1p-toolbar-icon-btn")) return; // 已处理过
         link.classList.add("s1p-toolbar-icon-btn", "s1p-has-tooltip");
         setSanitizedIconHtml(link, TOOLBAR_ICONS.sortAsc);
         link.dataset.fullTag = linkText;
         link.removeAttribute("title");
       }
-    }
-    );
+    });
   };
 
   // 论坛 lazyload 先把占位 div 插在 img 前面，图片 onload 时用
@@ -28666,32 +28836,53 @@
     return fallbackRoots;
   };
 
-  const isPlainUrlAutolinkCandidateTextNode = (node) => {
-    if (!(node instanceof Text)) {
-      return false;
-    }
-    const textContent = String(node.textContent || "");
-    if (!textContent || !URL_DETECTOR_REGEX.test(textContent)) {
-      return false;
-    }
-    const parentElement = node.parentElement;
-    if (!parentElement) {
-      return false;
-    }
-    return !parentElement.closest(PLAIN_URL_AUTOLINK_SKIP_SELECTOR);
-  };
-
+  const S1P_PLAIN_URL_AUTOLINK_SKIP_TAGS = new Set([
+    "A",
+    "SCRIPT",
+    "STYLE",
+    "TEXTAREA",
+    "INPUT",
+    "BUTTON",
+    "SELECT",
+    "OPTION",
+    "CODE",
+    "PRE",
+  ]);
   const collectPlainUrlAutolinkCandidateTextNodes = (root) => {
-    if (!(root instanceof Element)) {
+    if (
+      !(root instanceof Element) ||
+      S1P_PLAIN_URL_AUTOLINK_SKIP_TAGS.has(root.tagName) ||
+      root.matches?.(PLAIN_URL_AUTOLINK_SKIP_SELECTOR) ||
+      root.closest?.(PLAIN_URL_AUTOLINK_SKIP_SELECTOR)
+    ) {
       return [];
     }
-    const textWalker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-      acceptNode(node) {
-        return isPlainUrlAutolinkCandidateTextNode(node)
-          ? NodeFilter.FILTER_ACCEPT
-          : NodeFilter.FILTER_REJECT;
-      },
-    });
+    const textWalker = document.createTreeWalker(
+      root,
+      NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+      {
+        acceptNode(node) {
+          if (node.nodeType === 1) {
+            if (
+              S1P_PLAIN_URL_AUTOLINK_SKIP_TAGS.has(node.tagName) ||
+              node.matches?.(PLAIN_URL_AUTOLINK_SKIP_SELECTOR)
+            ) {
+              return NodeFilter.FILTER_REJECT;
+            }
+            return NodeFilter.FILTER_SKIP;
+          }
+          const textContent = node.nodeValue || "";
+          if (textContent.length < 4 || !URL_DETECTOR_REGEX.test(textContent)) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          const parentElement = node.parentElement;
+          if (!parentElement) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          return NodeFilter.FILTER_ACCEPT;
+        },
+      }
+    );
     const candidateTextNodes = [];
     while (textWalker.nextNode()) {
       candidateTextNodes.push(textWalker.currentNode);
