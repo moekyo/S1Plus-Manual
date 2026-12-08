@@ -201,16 +201,11 @@ Use the `s1plus-release` skill for the metadata steps:
 3. `CHANGELOG.md`
 4. Welcome popup text in `showFirstTimeWelcomeIfNeeded`
 
-Use the `userscript-release` skill to publish. It builds and checks the minified artifact (Greasy Fork's 2 MiB ceiling applies to the artifact, not the readable source; `@resource` pin freshness still applies), then appends a linear commit to the generated `release-min` branch, which triggers the Greasy Fork webhook. Pushing `main` never publishes.
+Use the `userscript-release` skill to publish. Note on Greasy Fork compliance: Greasy Fork's **2,097,152-character** ceiling applies to **non-minified readable source** (minifying a script body to fit under the limit violates Greasy Fork `code-rules`). The legacy `release-min` minified pipeline is deprecated and being retired in favor of splitting `S1Plus-UI.lib.js` as a non-minified Greasy Fork Library (see `docs/plans/performance-and-modularization-plan.md` and `docs/adr/0002-release-artifact-minification.md`); `@resource` pin freshness still applies. Pushing `main` never publishes.
 
 When `S1Plus-static-data.json` changes, the `@resource s1p-static-data` commit pin is intentionally left for the release commit: re-pin it in the same commit that updates `tests/test-release-artifact-size.js`. The local dev loader reads the working-tree resource directly, so development is unaffected.
 
-`node scripts/build-release-artifact.js` produces the minified published
-artifact `dist/S1Plus.user.js` (metadata preserved, `dist/` git-ignored);
-`node scripts/check-release-artifact.js` validates it. `scripts/publish-release-min.sh`
-appends a commit to the generated `release-min` branch and pushes it so the Greasy
-Fork webhook publishes the minified file. `main`/`release` stay readable; see
-`docs/release-artifact-minification.md`.
+Legacy minified release scripts (`scripts/build-release-artifact.js`, `scripts/check-release-artifact.js`, `scripts/publish-release-min.sh`) remain in the tree only until the P2 Greasy Fork Library split completes; see `docs/release-artifact-minification.md`.
 
 ## Gotchas
 
