@@ -89,7 +89,7 @@
 
 ---
 
-### P2（核心主线，预估 3–4 周，含前置依赖收敛）：仅拆出 `UI 创建`（`L44621–L58826`）为 Greasy Fork 官方 Library
+### P2（核心主线，预估 3–4 周，本估时按依赖收敛路径计）：仅拆出 `UI 创建`（`L44621–L58826`）为 Greasy Fork 官方 Library
 **目标**：**一步解决 88,609 字符超限问题并彻底停用 minify 发布**。需诚实预期：本阶段的首要收益是**合规字符数达标**，而非自动获得架构完全解耦。
 
 #### 2.1 拆分方案（按可读字符数核算）
@@ -103,7 +103,7 @@
 
 #### 2.2 P2 前置必做子任务：依赖面收敛（缺此步不开始搬文件）
 通过可重跑扫描器 `node scripts/scan-ui-lib-deps.js --strict` 实测，`UI 创建`（`L44621–L58826`）引用了块外 **306** 个标识符（含 19 个可变 `let` 绑定），并需向主脚本回传 **36** 个出口。完整清单见 `docs/plans/p2-ui-lib-deps-inventory.md`。
-- **前置动作（3–5 天）**：按清单中的 **11 个命名分组对象**（`settings`、`coreData`、`syncSystem`、`diagnostics`、`themeAndNux`、`tooltipsAndModals`、`iconsAndTemplates`、`domAndSanitize`、`pageEffects`、`imageViewer`、`runtimeAndMeta`）完成依赖面收敛与可变绑定访问器封装，过审后再搬迁文件。
+- **前置动作（3–5 天）**：按清单中的 **12 个命名分组对象**（`imageViewer`、`settings`、`coreData`、`syncLocksAndScheduler`、`syncIndicatorAndManual`、`syncTransport`、`themeAndNux`、`tooltipsAndModals`、`iconsAndTemplates`、`domAndSanitize`、`pageEffects`、`runtimeAndDiagnostics`）完成依赖面收敛与显式 `getXxx / setXxx` 访问器封装，过审后再搬迁文件。
 
 #### 2.3 作用域假设、管理器兼容边界与防冲突硬护栏
 - **禁止**使用 `globalThis.__S1P_MODULES__` 注册表，避免向论坛页面上下文暴露注入面或破坏 `Core Business Data Interface` 封闭作用域不变量。

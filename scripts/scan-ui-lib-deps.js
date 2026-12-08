@@ -15,13 +15,12 @@ const GREASY_FORK_MAX_CHARS = 2 * 1024 * 1024; // 2,097,152 Rails characters
 const countCodePoints = (value) => Array.from(value).length;
 
 /**
- * Lightweight JS tokenizer that emits identifier tokens while accurately
- * skipping comments, strings, regex literals (best-effort), property accesses
- * (`.ident`), and object-literal property keys (`ident:`).
- * Template literal `${...}` expressions ARE scanned.
+ * Lightweight JS tokenizer that counts identifier references while skipping
+ * comments, strings, regex literals (best-effort), property accesses (`.ident`),
+ * and object-literal property keys (`ident:`). Template `${...}` expressions ARE scanned.
  */
 function extractReferencedIdentifiers(code) {
-  const refs = new Set();
+  const refs = new Map();
   const len = code.length;
   let i = 0;
   let prevNonWsToken = "";
@@ -32,8 +31,7 @@ function extractReferencedIdentifiers(code) {
     (ch >= "A" && ch <= "Z") ||
     ch === "_" ||
     ch === "$";
-  const isIdPart = (ch) =>
-    isIdStart(ch) || (ch >= "0" && ch <= "9");
+  const isIdPart = (ch) => isIdStart(ch) || (ch >= "0" && ch <= "9");
 
   const skipQuoted = (quote) => {
     i += 1;
@@ -77,20 +75,17 @@ function extractReferencedIdentifiers(code) {
     const c = code[i];
     const next = code[i + 1];
 
-    // Whitespace
     if (c === " " || c === "\t" || c === "\r" || c === "\n") {
       i += 1;
       continue;
     }
 
-    // Single-line comment
     if (c === "/" && next === "/") {
       i += 2;
       while (i < len && code[i] !== "\n") i += 1;
       continue;
     }
 
-    // Multi-line comment
     if (c === "/" && next === "*") {
       i += 2;
       while (i < len && !(code[i] === "*" && code[i + 1] === "/")) i += 1;
@@ -98,21 +93,18 @@ function extractReferencedIdentifiers(code) {
       continue;
     }
 
-    // Strings
     if (c === '"' || c === "'") {
       skipQuoted(c);
       prevNonWsToken = "STR";
       continue;
     }
 
-    // Template literal start
     if (c === "`") {
       i += 1;
       skipTemplateChunk();
       continue;
     }
 
-    // Regex literal heuristic: `/` after operator / keyword / punctuation
     if (
       c === "/" &&
       prevNonWsToken !== "ID" &&
@@ -148,7 +140,6 @@ function extractReferencedIdentifiers(code) {
       continue;
     }
 
-    // Template brace depth tracking
     if (templateBraceStack.length > 0) {
       if (c === "{") {
         templateBraceStack[templateBraceStack.length - 1] += 1;
@@ -171,14 +162,12 @@ function extractReferencedIdentifiers(code) {
       }
     }
 
-    // Identifier
     if (isIdStart(c)) {
       const start = i;
       i += 1;
       while (i < len && isIdPart(code[i])) i += 1;
       const ident = code.slice(start, i);
 
-      // Look ahead for `:` (object literal key) — skip only when preceded by `{`, `,`, or `;`
       let j = i;
       while (j < len && (code[j] === " " || code[j] === "\t")) j += 1;
       const isObjKey =
@@ -187,13 +176,12 @@ function extractReferencedIdentifiers(code) {
         (prevNonWsToken === "{" || prevNonWsToken === ",");
 
       if (prevNonWsToken !== "." && !isObjKey) {
-        refs.add(ident);
+        refs.set(ident, (refs.get(ident) || 0) + 1);
       }
       prevNonWsToken = "ID";
       continue;
     }
 
-    // Numbers
     if (c >= "0" && c <= "9") {
       while (i < len && (isIdPart(code[i]) || code[i] === ".")) i += 1;
       prevNonWsToken = "NUM";
@@ -214,7 +202,6 @@ function collectIifeDeclarations(lines, startIdx, endIdx) {
   const decls = new Map();
   for (let idx = startIdx; idx < endIdx; idx += 1) {
     const line = lines[idx];
-    // Match 2-space indented declarations inside the outer IIFE
     let m = line.match(/^  (const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(.*)$/);
     if (m) {
       const [, keyword, name, rhs] = m;
@@ -249,14 +236,23 @@ function collectIifeDeclarations(lines, startIdx, endIdx) {
 }
 
 /**
- * Deterministic classification of every external dependency into <= 12 domain groups.
+ * Deterministic classification of every external dependency into 12 balanced domain groups.
+ * No catch-all `.*` rule is allowed; ungrouped items fail `--strict`.
  */
 const DEP_GROUPS = [
+  {
+    id: "imageViewer",
+    title: "imageViewer（图片查看器 Facade 与图片预览限制常量/规范化）",
+    match: (name) =>
+      /^s1pImageViewer$|closeS1pImageViewer|S1P_IMAGE_VIEWER_|IMAGE_PREVIEW_|normalizeImagePreview|normalizeS1pImageViewer/.test(
+        name
+      ),
+  },
   {
     id: "settings",
     title: "settings（设置读写、语义与规范化）",
     match: (name) =>
-      /Settings|SETTINGS_|defaultSettings|setNestedValue|collectChangedSettingPaths|getS1pTokenExpiryDaysLeft|normalize.*Setting|normalizeImagePreview|normalizeS1pImageViewer|normalizeBoundedInteger|normalizeCustomNavLinks|OPEN_IN_NEW_TAB_|IMAGE_PREVIEW_|S1P_IMAGE_VIEWER_|LINK_OPEN_MODE_|SYNC_AUTO_CHECK_MODE_|NARROW_SCREEN_MAX_WIDTH_PX|S1P_SETTINGS_/.test(
+      /Settings|SETTINGS_|defaultSettings|setNestedValue|collectChangedSettingPaths|getS1pTokenExpiryDaysLeft|normalize.*Setting|normalizeBoundedInteger|normalizeCustomNavLinks|OPEN_IN_NEW_TAB_|LINK_OPEN_MODE_|SYNC_AUTO_CHECK_MODE_|NARROW_SCREEN_MAX_WIDTH_PX|S1P_SETTINGS_/.test(
         name
       ),
   },
@@ -269,18 +265,26 @@ const DEP_GROUPS = [
       ),
   },
   {
-    id: "syncSystem",
-    title: "syncSystem（同步门面、远端/LAN 传输、导入导出与手动同步）",
+    id: "syncLocksAndScheduler",
+    title: "syncLocksAndScheduler（同步锁、防抖调度、清理与运行态门禁）",
     match: (name) =>
-      /^s1pSyncSystem$|Sync|SYNC_|Remote|REMOTE_|LanSync|LAN_SYNC|s1pLan|Gist|exportLocalData|importLocalData|LOCAL_IMPORT_ORIGIN_|handleForce|performManual|runManual|isManualSyncActionBusy|isInitialSyncInProgress|isBackgroundAutoSyncInProgress|hasPendingBackgroundSync|getPendingCleanupInfo|clearPendingCleanupInfo|getCleanupNoticeDescriptor|getPendingAutoSyncRequest|getLastLocal|getLocalSyncDeviceId|getLocalContentGeneration|buildRemoteSync|formatRemoteSync|testLanSync|pingLanSync|parseRemote|validateSync|applyAutoPullRefreshPolicy|createAutoPullRefreshMessages|clearForegroundFollowUpSoftBlock|gmRequestWithTimeout|syncExecutionSettlementDepth|AUTO_SYNC_|BACKGROUND_SYNC_|MANUAL_SYNC_|STARTUP_SYNC_|FOREGROUND_|GLOBAL_SYNC_LOCK|TITLE_SYNC_STATUS_|NAVBAR_SYNC_ALERT_|CLEANUP_PROVENANCE_|LOCAL_CONTENT_GENERATION|LAST_LOCAL_MODIFIED|LAST_SYNC_TIMESTAMP|PENDING_/.test(
+      /LOCK|Lock|Debounce|DEBOUNCE|Scheduler|SCHEDULER|Circuit|CIRCUIT|ConflictPause|CONFLICT_PAUSE|PendingCleanup|CLEANUP_PROVENANCE_|CleanupNotice|PendingAutoSync|PENDING_AUTO_SYNC|PENDING_CLEANUP|PendingForeground|PENDING_FOREGROUND|ForegroundFollowUp|FOREGROUND_|syncExecutionSettlementDepth|isManualSyncActionBusy|isInitialSyncInProgress|isBackgroundAutoSyncInProgress|hasPendingBackgroundSync|LOCAL_CONTENT_GENERATION|getLocalContentGeneration|LAST_LOCAL_MODIFIED|LAST_SYNC_TIMESTAMP/.test(
         name
       ),
   },
   {
-    id: "diagnostics",
-    title: "diagnostics（日志采集、结构化诊断与导出合并）",
+    id: "syncIndicatorAndManual",
+    title: "syncIndicatorAndManual（同步指示器、标题状态、手动/强制同步与导入导出）",
     match: (name) =>
-      /^s1p(?:Record|New|Build|Merge|Download|Sanitize|Trim|Flush|Get|Log|Failed|Pending|Observed|Lock|Verbose|Diagnostic)|^DEBUG_|^LOG_|^S1P_LOG_|logBuffer|logFilters|logSearchKeyword|logDirty|logAutoScroll|logExpandAll|expandedLogEntryIds|logCollectorStarted|startLogCollector|stopLogCollector|getDebugConsoleState|setDebugConsoleState|isDebugConsolePersistentlyVisible|persistLogBuffer|restoreLogBufferFromSession|formatLogEntryForCopy|pushLog|scheduleLogRender|shortHashForLog|toggleDebugUnifiedPanel|VERSION_HOVER_REVEAL_MS/.test(
+      /Indicator|INDICATOR|TITLE_SYNC_STATUS_|NAVBAR_SYNC_ALERT_|ManualSync|MANUAL_SYNC_|handleForce|performManual|runManual|exportLocalData|importLocalData|LOCAL_IMPORT_ORIGIN_|AutoPullRefresh|STARTUP_SYNC_|BACKGROUND_SYNC_|AUTO_SYNC_/.test(
+        name
+      ),
+  },
+  {
+    id: "syncTransport",
+    title: "syncTransport（同步门面、Gist/LAN 传输、基线与远端探测）",
+    match: (name) =>
+      /^s1pSyncSystem$|Sync|SYNC_|Remote|REMOTE_|LanSync|LAN_SYNC|s1pLan|Gist|getLastLocal|getLocalSyncDeviceId|buildRemoteSync|formatRemoteSync|testLanSync|pingLanSync|parseRemote|validateSync|gmRequestWithTimeout|PENDING_/.test(
         name
       ),
   },
@@ -325,15 +329,10 @@ const DEP_GROUPS = [
       ),
   },
   {
-    id: "imageViewer",
-    title: "imageViewer（图片查看器 Facade）",
-    match: (name) => /^s1pImageViewer$|closeS1pImageViewer/.test(name),
-  },
-  {
-    id: "runtimeAndMeta",
-    title: "runtimeAndMeta（脚本元信息、测试模式与运行态标志）",
+    id: "runtimeAndDiagnostics",
+    title: "runtimeAndDiagnostics（脚本元信息、运行态标志与日志/诊断面板入口）",
     match: (name) =>
-      /^SCRIPT_VERSION$|^SCRIPT_RELEASE_DATE$|^IS_S1P_TEST_MODE$|^DEBUG_MODE$|^S1P_DEBUG_ENTRY_QUICK_ACCESS$|^SUPPORTS_CSS_HAS_SELECTOR$|^isAutoSignInFlight$|^s1pAutoSignRetryTimer$|^readProgressListRefreshTimer$|^pendingReadProgressDataForRefresh$/.test(
+      /^SCRIPT_VERSION$|^SCRIPT_RELEASE_DATE$|^IS_S1P_TEST_MODE$|^DEBUG_MODE$|^S1P_DEBUG_ENTRY_QUICK_ACCESS$|^SUPPORTS_CSS_HAS_SELECTOR$|^isAutoSignInFlight$|^s1pAutoSignRetryTimer$|^readProgressListRefreshTimer$|^pendingReadProgressDataForRefresh$|^s1p(?:Record|New|Build|Merge|Download|Sanitize|Trim|Flush|Get|Log|Failed|Pending|Observed|Verbose|Diagnostic)|^DEBUG_|^LOG_|^S1P_LOG_|logBuffer|logFilters|logSearchKeyword|logDirty|logAutoScroll|logExpandAll|expandedLogEntryIds|logCollectorStarted|startLogCollector|stopLogCollector|getDebugConsoleState|setDebugConsoleState|isDebugConsolePersistentlyVisible|persistLogBuffer|restoreLogBufferFromSession|formatLogEntryForCopy|pushLog|scheduleLogRender|shortHashForLog|toggleDebugUnifiedPanel|VERSION_HOVER_REVEAL_MS/.test(
         name
       ),
   },
@@ -378,7 +377,6 @@ function scan() {
   const uiRefs = extractReferencedIdentifiers(uiCode);
   const outerRefs = extractReferencedIdentifiers(outerCode);
 
-  // External dependencies: declared outside UI block, NOT re-declared at UI top-level, referenced inside UI block
   const externalDeps = [];
   for (const [name, info] of outerDecls.entries()) {
     if (uiDecls.has(name)) continue;
@@ -391,16 +389,15 @@ function scan() {
   }
   externalDeps.sort((a, b) => a.name.localeCompare(b.name));
 
-  // Exports: declared at UI top-level and referenced outside UI block
   const uiExports = [];
   for (const [name, info] of uiDecls.entries()) {
-    if (outerRefs.has(name)) {
-      uiExports.push(info);
+    const outerRefCount = outerRefs.get(name) || 0;
+    if (outerRefCount > 0) {
+      uiExports.push({ ...info, outerRefCount });
     }
   }
-  uiExports.sort((a, b) => a.line - b.line);
+  uiExports.sort((a, b) => b.outerRefCount - a.outerRefCount || a.line - b.line);
 
-  // Test hook markers inside UI block
   const uiTestHooks = [];
   for (let idx = startIdx; idx < endIdx; idx += 1) {
     const m = lines[idx].match(/\/\*__S1P_TEST_HOOK_(\d+)__\*\//);
@@ -409,7 +406,6 @@ function scan() {
     }
   }
 
-  // Group summary
   const grouped = new Map();
   for (const g of DEP_GROUPS) {
     grouped.set(g.id, { ...g, items: [] });
@@ -459,7 +455,7 @@ function renderMarkdown(result) {
   const lines = [];
   lines.push("# P2 UI Library（`S1Plus-UI.lib.js`）依赖清单与收敛契约");
   lines.push("");
-  lines.push("- **生成方式**：由 `node scripts/scan-ui-lib-deps.js --write-doc` 自动扫描 `S1Plus.js` 生成，可随时重跑校验。");
+  lines.push("- **生成方式**：由 `node scripts/scan-ui-lib-deps.js --write-doc --strict` 自动扫描 `S1Plus.js` 生成，可随时重跑校验（`--json` 顶层键为 `range / budget / counts / uiTestHooks / uiExports / mutableDeps / grouped / ungroupedDeps`，属内部诊断格式，无跨版本稳定性承诺）。");
   lines.push(`- **搬迁范围**：仅搬迁 \`// --- UI 创建 ---\` 至 \`// --- [新增] 悬浮控件管理器 ---\` 之前（\`L${range.startLine}–L${range.endLine}\`，共 **${range.lineCount.toLocaleString()} 行**）。`);
   lines.push("- **明确排除**：**不搬迁 UI Showcase 渲染器与全局调试控制台**，避免将 12 个日志可变绑定（`logBuffer` 等）和测钩 `#9` 拖入跨文件边界。");
   lines.push("");
@@ -477,7 +473,7 @@ function renderMarkdown(result) {
   lines.push("");
   lines.push("## 2. 三件必须先就位的硬护栏（缺一不可动代码）");
   lines.push("");
-  lines.push("1. **测试 Harness 按 `@require` 顺序拼接求值**：改造 `tests/s1plus-test-helpers.js`，将 `S1Plus-UI.lib.js` 与 `S1Plus.js` 按 `@require` 顺序拼接为单个 `vm` 脚本执行（复现 Tampermonkey / Violentmonkey ≥ 2.21 共享顶层词法作用域语义），并在两份源码中正确展开内联测试钩子（本区块内含 **${counts.uiTestHooksCount}** 处：" + uiTestHooks.map((h) => `\`#${h.id}\` @ L${h.line}`).join("、") + "）。");
+  lines.push(`1. **测试 Harness 按 \`@require\` 顺序拼接求值**：改造 \`tests/s1plus-test-helpers.js\`，将 \`S1Plus-UI.lib.js\` 与 \`S1Plus.js\` 按 \`@require\` 顺序拼接为单个 \`vm\` 脚本执行（复现 Tampermonkey / Violentmonkey ≥ 2.21 共享顶层词法作用域语义），并在两份源码中正确展开内联测试钩子（本区块内含 **${counts.uiTestHooksCount}** 处：${uiTestHooks.map((h) => `\`#${h.id}\` @ L${h.line}`).join("、")}）。`);
   lines.push("2. **顶层声明零交集静态断言**：在 `scripts/check-release-artifact.js` 中静态解析主脚本与 Library 的顶层 `const`/`let`/`class`/`function` 声明名，断言交集为空（防止 Tampermonkey 共享作用域抛出 `SyntaxError` 导致整份脚本加载失败）。");
   lines.push("3. **真机 Tampermonkey 冒烟脚本**：在真实 Tampermonkey 环境中加载主脚本 + `S1Plus-UI.lib.js`，断言工厂函数存在且设置弹窗、管理面板、同步设置与对话框均可正常打开。");
   lines.push("");
@@ -489,14 +485,20 @@ function renderMarkdown(result) {
   lines.push(`  - \`UPPER_SNAKE\` 常量：**${counts.constUpperCount}** 个`);
   lines.push(`  - 函数 / helper：**${counts.fnCount}** 个`);
   lines.push(`  - 对象 / 值常量：**${counts.objCount}** 个`);
-  lines.push(`  - 可变 \`let\` 绑定（必须经 getter/setter 或状态容器封装）：**${counts.mutableLetCount}** 个`);
+  lines.push(`  - 可变 \`let\` 绑定（必须经 getter/setter 访问器封装）：**${counts.mutableLetCount}** 个`);
   lines.push(`  - 未归类依赖：**${counts.ungroupedCount}** 个`);
   lines.push(`- UI 块需向主脚本暴露的出口（Exports）：**${counts.uiExportsTotal}** 个`);
   lines.push("");
 
-  lines.push("## 4. 需特别封装的可变 `let` 绑定（共 " + mutableDeps.length + " 个）");
+  lines.push(`## 4. 需特别封装的可变 \`let\` 绑定（共 ${mutableDeps.length} 个）`);
   lines.push("");
-  lines.push("这些块外 `let` 绑定不能按值拷贝传入 `deps`，必须通过所属 Facade 或显式 `get/set` 访问器暴露：");
+  lines.push("这些块外 `let` 绑定不能按值拷贝传入 `deps`，**统一采用显式 `getXxx / setXxx` 闭包访问器**挂在对应分组下（禁止混用 `deps.state.x` 风格），示例：");
+  lines.push("");
+  lines.push("```js");
+  lines.push("deps.themeAndNux.getIsS1NuxEnabled(); // 读取 isS1NuxEnabled");
+  lines.push("deps.coreData.getDynamicallyHiddenThreads(); // 读取 dynamicallyHiddenThreads");
+  lines.push("deps.syncLocksAndScheduler.setSyncDirtyDuringSync(true); // 写入（仅对块内实际写入的绑定提供 setter）");
+  lines.push("```");
   lines.push("");
   lines.push("| 标识符 | 定义行 | 归属分组 |");
   lines.push("| --- | ---: | --- |");
@@ -505,18 +507,18 @@ function renderMarkdown(result) {
   }
   lines.push("");
 
-  lines.push("## 5. UI Library 出口清单（Exports，共 " + uiExports.length + " 个）");
+  lines.push(`## 5. UI Library 出口清单（Exports，共 ${uiExports.length} 个，按块外引用次数降序）`);
   lines.push("");
-  lines.push("`createS1pUiModule(deps)` 需向主脚本返回以下被块外引用的标识符：");
+  lines.push("`createS1pUiModule(deps)` 需向主脚本返回以下被块外引用的标识符（高频跨界热路径应优先纳入真机冒烟）：");
   lines.push("");
-  lines.push("| 标识符 | 类型 | 当前定义行 |");
-  lines.push("| --- | --- | ---: |");
+  lines.push("| 标识符 | 块外引用次数 | 类型 | 当前定义行 |");
+  lines.push("| --- | ---: | --- | ---: |");
   for (const exp of uiExports) {
-    lines.push(`| \`${exp.name}\` | \`${exp.kind}\` | L${exp.line} |`);
+    lines.push(`| \`${exp.name}\` | ${exp.outerRefCount} | \`${exp.kind}\` | L${exp.line} |`);
   }
   lines.push("");
 
-  lines.push("## 6. 收敛后的 `deps` 分组契约（共 " + grouped.length + " 组，≤ 12 组）");
+  lines.push(`## 6. 收敛后的 \`deps\` 分组契约（共 ${grouped.length} 组，≤ 12 组）`);
   lines.push("");
   for (const g of grouped) {
     lines.push(`### \`deps.${g.id}\` — ${g.title}（${g.items.length} 项）`);
@@ -566,6 +568,9 @@ function main() {
     );
     console.log(
       `[scan-ui-lib-deps] external deps: ${result.counts.externalDepsTotal} (upper=${result.counts.constUpperCount}, fn=${result.counts.fnCount}, obj=${result.counts.objCount}, mutable_let=${result.counts.mutableLetCount}, ungrouped=${result.counts.ungroupedCount})`
+    );
+    console.log(
+      `[scan-ui-lib-deps] groups (${result.grouped.length}): ${result.grouped.map((g) => `${g.id}=${g.items.length}`).join(", ")}`
     );
     console.log(
       `[scan-ui-lib-deps] exports: ${result.counts.uiExportsTotal}, test hooks in block: ${result.uiTestHooks.map((h) => "#" + h.id).join(", ")}`
