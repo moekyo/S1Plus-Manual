@@ -288,6 +288,7 @@ function createS1pUiModule(deps) {
     closeS1pModalSurface,
     createReadingProgressDetailModal,
     createS1pModalBackdropClickGuard,
+    DEFAULT_GENERIC_TOOLTIP_BEHAVIOR,
     DEFAULT_TOOLBAR_TOOLTIP_DELAY_MS,
     GENERIC_TOOLTIP_ANCHOR_HEALTHCHECK_MS,
     GENERIC_TOOLTIP_GAP_PX,

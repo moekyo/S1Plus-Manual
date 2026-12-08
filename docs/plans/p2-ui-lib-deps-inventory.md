@@ -1,7 +1,7 @@
 # P2 UI Library（`S1Plus-UI.lib.js`）依赖清单与收敛契约
 
-- **生成方式**：由 `node scripts/scan-ui-lib-deps.js --write-doc --strict` 自动扫描 `S1Plus.js` 生成，可随时重跑校验（`--json` 顶层键为 `range / budget / counts / uiTestHooks / uiExports / mutableDeps / grouped / ungroupedDeps`，属内部诊断格式，无跨版本稳定性承诺）。
-- **搬迁范围**：仅搬迁 `// --- UI 创建 ---` 至 `// --- [新增] 悬浮控件管理器 ---` 之前（`L44621–L58826`，共 **14,206 行**）。
+- **生成方式**：由 `node scripts/scan-ui-lib-deps.js --write-doc --strict` 自动扫描拆库后的 `S1Plus.js` 与 `S1Plus-UI.lib.js` 生成，可随时重跑校验（`--json` 顶层键为 `mode / range / budget / counts / uiTestHooks / mainTestHooks / uiExports / mutableDeps / grouped / ungroupedDeps`，属内部诊断格式，无跨版本稳定性承诺）。
+- **拆库状态**：已完成拆出。`S1Plus-UI.lib.js` 共 **14,626 行**，`S1Plus.js` 共 **49,089 行**（仅搬迁原 `// --- UI 创建 ---` 区块）。
 - **明确排除**：**不搬迁 UI Showcase 渲染器与全局调试控制台**，避免将 12 个日志可变绑定（`logBuffer` 等）和测钩 `#9` 拖入跨文件边界。
 
 ---
@@ -10,29 +10,28 @@
 
 | 产物 | 字符数 | 字节数 | 距 2,097,152 字符上限余量 |
 | --- | ---: | ---: | ---: |
-| 当前 `S1Plus.js` | 2,185,761 | 2,269,201 | **超出 88,609 字符** |
-| 拆出后主脚本 `S1Plus.js`（估算） | **1,662,440** | — | **余 434,712 字符（20.7%）** |
-| 拆出后 `S1Plus-UI.lib.js`（裸代码） | **523,321** | 543,676 | **余 1,573,831 字符（75.0%）** |
+| 拆出后主脚本 `S1Plus.js`（实测） | **1,676,612** | 1,739,759 | **余 420,540 字符（20.1%）** |
+| 拆出后 `S1Plus-UI.lib.js`（实测） | **536,292** | 556,647 | **余 1,560,860 字符（74.4%）** |
 
 ---
 
 ## 2. 三件必须先就位的硬护栏（缺一不可动代码）
 
-1. **测试 Harness 按 `@require` 顺序拼接求值**：改造 `tests/s1plus-test-helpers.js`，将 `S1Plus-UI.lib.js` 与 `S1Plus.js` 按 `@require` 顺序拼接为单个 `vm` 脚本执行（复现 Tampermonkey / Violentmonkey ≥ 2.21 共享顶层词法作用域语义），并在两份源码中正确展开内联测试钩子（本区块内含 **3** 处：`#10` @ L53375、`#11` @ L57241、`#12` @ L58532）。
-2. **顶层声明零交集静态断言**：在 `scripts/check-release-artifact.js` 中静态解析主脚本与 Library 的顶层 `const`/`let`/`class`/`function` 声明名，断言交集为空（防止 Tampermonkey 共享作用域抛出 `SyntaxError` 导致整份脚本加载失败）。
+1. **测试 Harness 按 `@require` 顺序拼接求值**：改造 `tests/s1plus-test-helpers.js`，将 `S1Plus-UI.lib.js` 与 `S1Plus.js` 按 `@require` 顺序拼接为单个 `vm` 脚本执行（复现 Tampermonkey / Violentmonkey ≥ 2.21 共享顶层词法作用域语义），并在两份源码中正确展开内联测试钩子（`S1Plus-UI.lib.js` 内含 **2** 处：`#10` @ L9130、`#12` @ L14291；`S1Plus.js` 保留 **21** 处，含解构出口后的 `#11`）。
+2. **顶层声明零交集静态断言**：在 `scripts/check-release-artifact.js` 与 `tests/test-ui-lib-guardrails.js` 中静态解析主脚本与 Library 的顶层 `const`/`let`/`class`/`function` 声明名，断言 `S1Plus-UI.lib.js` 顶层仅暴露 `createS1pUiModule` 且与主脚本交集为空（防止 Tampermonkey 共享作用域抛出 `SyntaxError` 导致整份脚本加载失败）。
 3. **真机 Tampermonkey 冒烟脚本**：在真实 Tampermonkey 环境中加载主脚本 + `S1Plus-UI.lib.js`，断言工厂函数存在且设置弹窗、管理面板、同步设置与对话框均可正常打开。
 
 ---
 
 ## 3. 依赖面统计总览
 
-- 块外顶层声明被 UI 块引用总计：**306** 个
-  - `UPPER_SNAKE` 常量：**94** 个
+- 块外顶层声明被 UI 库引用总计：**308** 个（装配对象共注入 **317** 个键，含读写拆分访问器）
+  - `UPPER_SNAKE` 常量：**96** 个
   - 函数 / helper：**146** 个
   - 对象 / 值常量：**47** 个
   - 可变 `let` 绑定（必须经 getter/setter 访问器封装）：**19** 个
   - 未归类依赖：**0** 个
-- UI 块需向主脚本暴露的出口（Exports）：**36** 个
+- UI 块需向主脚本暴露的出口（Exports）：**37** 个
 
 ## 4. 需特别封装的可变 `let` 绑定（共 19 个）
 
@@ -66,48 +65,63 @@ deps.syncLocksAndScheduler.setSyncDirtyDuringSync(true); // 写入（仅对块�
 | `settingsModalEscKeydownHandler` | L3728 | `tooltipsAndModals` |
 | `syncExecutionSettlementDepth` | L3703 | `syncLocksAndScheduler` |
 
-## 5. UI Library 出口清单（Exports，共 36 个，按块外引用次数降序）
+### 4.1 三种依赖注入形态
+
+主脚本在调用 `createS1pUiModule({ ... })` 时，按目标绑定的生命周期与可变性严格区分三种注入形态：
+
+1. **直接值 / 函数透传**：用于装配点之前已完成初始化且不再重新绑定的 `const` 常量、工具函数与稳定对象（如 `SCRIPT_VERSION`、`escapeHTML`、`TOOLBAR_ICONS`），以同名属性直接传入分组。
+2. **可变 `let` 绑定的 `getXxx / setXxx` 闭包访问器**：用于上述 19 个块外 `let` 变量，按库内实际读写需求提供只读 `getXxx: () => x` 或读写成对 `getXxx / setXxx: (value) => { x = value; }`。
+3. **延后定义符号的晚绑定包装**：用于定义位置在 `createS1pUiModule({ ... })` 之后的 `const` 函数或门面对象，避免装配求值瞬间触发 TDZ `ReferenceError`。例如 `S1Plus.js` L44902 的 `createReadingProgressDetailModal: (...args) => createReadingProgressDetailModal(...args)` 包装位于 L45180 才定义的 `const createReadingProgressDetailModal`，以及 `getS1pSyncSystem: () => s1pSyncSystem`、`getS1pPageEnhancementProjection: () => s1pPageEnhancementProjection`。
+
+### 4.2 为什么可变 `let` 绑定禁止裸值注入
+
+- **解构捕获的是初始化快照**：`createS1pUiModule(deps)` 在主脚本初始化阶段执行一次，并在顶部通过 `const { ... } = <group>` 解构所有依赖；若以裸键传入 `let` 变量，库内拿到的只是装配那一刻的初始值（如 `false`、`null`、`0` 或初始 `{}`）。
+- **裸读静默拿到过期值**：后续主脚本对 `let` 变量重新赋值（如同步锁状态切换、NUX 检测收敛、防抖定时器更新）时，库内解构出的局部绑定不会随之更新，逻辑不会报错但会静默读到过期快照。
+- **库内写操作无法回传主脚本**：解构绑定与主脚本词法变量没有引用联动，即使在库内赋值也只会修改局部副本而不会更新主脚本状态。因此 19 个可变 `let` 绑定必须全部走闭包访问器，并由 `tests/test-ui-lib-contract.js`（B1）静态断言禁止任何裸键出现在装配对象中。
+
+## 5. UI Library 出口清单（Exports，共 37 个，按块外引用次数降序）
 
 `createS1pUiModule(deps)` 需向主脚本返回以下被块外引用的标识符（高频跨界热路径应优先纳入真机冒烟）：
 
-| 标识符 | 块外引用次数 | 类型 | 当前定义行 |
+| 标识符 | 块外引用次数 | 类型 | 库内定义行 |
 | --- | ---: | --- | ---: |
-| `showMessage` | 65 | `const_fn` | L44708 |
-| `getCurrentThreadId` | 24 | `const_fn` | L53381 |
-| `createAdvancedConfirmationModal` | 20 | `const_value` | L54553 |
-| `s1pReadingProgressSession` | 13 | `const_fn` | L56227 |
-| `handleManualSync` | 3 | `const_value` | L53416 |
-| `scheduleProgressJumpButtonsRefresh` | 3 | `const_fn` | L55909 |
-| `updateReadIndicatorUI` | 3 | `const_fn` | L55995 |
-| `createConfirmationModal` | 2 | `const_value` | L44801 |
-| `createInputModal` | 2 | `const_value` | L46031 |
-| `syncS1pRangeInputProgress` | 2 | `const_fn` | L46670 |
-| `createDatePicker` | 2 | `const_fn` | L46701 |
-| `openTokenExpiryConfigModal` | 2 | `const_fn` | L46935 |
-| `createManagementModal` | 2 | `const_fn` | L47104 |
-| `getGlobalToastRoot` | 1 | `const_fn` | L44627 |
-| `getDefaultManualSyncIntentCoordinator` | 1 | `const_fn` | L46005 |
-| `POPUP_SCOPE_POST_TOOLBAR` | 1 | `const_upper` | L46305 |
-| `removeProgressJumpButtons` | 1 | `const_fn` | L46586 |
-| `removeBlockButtonsFromThreads` | 1 | `const_fn` | L46590 |
-| `normalizeManualSyncPreferredDirection` | 1 | `const_fn` | L53400 |
-| `addBlockButtonsToThreadRows` | 1 | `const_fn` | L54719 |
-| `addBlockButtonsToThreads` | 1 | `const_fn` | L54900 |
-| `initializeTaggingPopover` | 1 | `const_fn` | L54910 |
-| `initializeGenericDisplayPopover` | 1 | `const_fn` | L55165 |
-| `isThreadListPage` | 1 | `const_fn` | L55720 |
-| `initializeReadProgressCrossTabRefresh` | 1 | `const_fn` | L55940 |
-| `addProgressJumpButtons` | 1 | `const_fn` | L55953 |
-| `addProgressJumpButtonsForRows` | 1 | `const_fn` | L55975 |
-| `refreshAllAuthiActions` | 1 | `const_fn` | L57284 |
-| `addActionsToSinglePost` | 1 | `const_fn` | L57598 |
-| `addActionsToPostFooter` | 1 | `const_fn` | L57937 |
-| `scheduleProfileHeaderBlockButtonRefresh` | 1 | `const_fn` | L57992 |
-| `addBlockButtonToUserProfileHeader` | 1 | `const_fn` | L58002 |
-| `handleNuxRecommendation` | 1 | `const_fn` | L58103 |
-| `autoSign` | 1 | `function` | L58308 |
-| `floatingControlsInteractionCleanupMap` | 1 | `const_obj` | L58536 |
-| `createCustomFloatingControls` | 1 | `const_fn` | L58702 |
+| `showMessage` | 65 | `const_fn` | L458 |
+| `getCurrentThreadId` | 24 | `const_fn` | L9136 |
+| `createAdvancedConfirmationModal` | 20 | `const_value` | L10309 |
+| `s1pReadingProgressSession` | 13 | `const_fn` | L11985 |
+| `handleManualSync` | 3 | `const_value` | L9171 |
+| `scheduleProgressJumpButtonsRefresh` | 3 | `const_fn` | L11665 |
+| `updateReadIndicatorUI` | 3 | `const_fn` | L11753 |
+| `createConfirmationModal` | 2 | `const_value` | L551 |
+| `createInputModal` | 2 | `const_value` | L1784 |
+| `syncS1pRangeInputProgress` | 2 | `const_fn` | L2423 |
+| `createDatePicker` | 2 | `const_fn` | L2454 |
+| `openTokenExpiryConfigModal` | 2 | `const_fn` | L2688 |
+| `createManagementModal` | 2 | `const_fn` | L2857 |
+| `getGlobalToastRoot` | 1 | `const_fn` | L377 |
+| `getDefaultManualSyncIntentCoordinator` | 1 | `const_fn` | L1755 |
+| `POPUP_SCOPE_POST_TOOLBAR` | 1 | `const_upper` | L2058 |
+| `removeProgressJumpButtons` | 1 | `const_fn` | L2339 |
+| `removeBlockButtonsFromThreads` | 1 | `const_fn` | L2343 |
+| `normalizeManualSyncPreferredDirection` | 1 | `const_fn` | L9155 |
+| `addBlockButtonsToThreadRows` | 1 | `const_fn` | L10475 |
+| `addBlockButtonsToThreads` | 1 | `const_fn` | L10656 |
+| `initializeTaggingPopover` | 1 | `const_fn` | L10666 |
+| `initializeGenericDisplayPopover` | 1 | `const_fn` | L10921 |
+| `isThreadListPage` | 1 | `const_fn` | L11476 |
+| `initializeReadProgressCrossTabRefresh` | 1 | `const_fn` | L11698 |
+| `addProgressJumpButtons` | 1 | `const_fn` | L11711 |
+| `addProgressJumpButtonsForRows` | 1 | `const_fn` | L11733 |
+| `refreshAllAuthiActions` | 1 | `const_fn` | L13041 |
+| `addActionsToSinglePost` | 1 | `const_fn` | L13355 |
+| `addActionsToPostFooter` | 1 | `const_fn` | L13694 |
+| `scheduleProfileHeaderBlockButtonRefresh` | 1 | `const_fn` | L13749 |
+| `addBlockButtonToUserProfileHeader` | 1 | `const_fn` | L13759 |
+| `handleNuxRecommendation` | 1 | `const_fn` | L13860 |
+| `autoSign` | 1 | `function` | L14067 |
+| `floatingControlsInteractionCleanupMap` | 1 | `const_obj` | L14295 |
+| `createCustomFloatingControls` | 1 | `const_fn` | L14461 |
+| `s1pCreateManualSyncIntentCoordinator` | 0 | `const_fn` | L675 |
 
 ## 6. 收敛后的 `deps` 分组契约（共 12 组，≤ 12 组）
 
@@ -155,11 +169,11 @@ deps.syncLocksAndScheduler.setSyncDirtyDuringSync(true); // 写入（仅对块�
 - **可变绑定（需访问器，1）**：`isS1NuxEnabled`
 - **函数（3）**：`applyNuxSegmentedContrastFix`, `applyNuxTransitionIsolationFix`, `applyNuxVineTabToneFix`
 
-### `deps.tooltipsAndModals` — tooltipsAndModals（悬浮提示、玻璃层壳体与 Esc 焦点辅助）（29 项）
+### `deps.tooltipsAndModals` — tooltipsAndModals（悬浮提示、玻璃层壳体与 Esc 焦点辅助）（30 项）
 
 - **可变绑定（需访问器，1）**：`settingsModalEscKeydownHandler`
 - **函数（9）**：`buildFirstLevelGlassClassName`, `buildModalCloseButtonHtml`, `buildS1pFullscreenModalClassName`, `buildS1pModalSurfaceClassName`, `createReadingProgressDetailModal`, `createS1pModalBackdropClickGuard`, `sanitizeAdvancedModalHtml`, `setCustomTooltip`, `unbindEscCloseForStyledModal`
-- **常量（11）**：`DEFAULT_TOOLBAR_TOOLTIP_DELAY_MS`, `GENERIC_TOOLTIP_ANCHOR_HEALTHCHECK_MS`, `GENERIC_TOOLTIP_GAP_PX`, `GENERIC_TOOLTIP_KIND_COMPACT`, `GENERIC_TOOLTIP_KIND_DOC`, `GENERIC_TOOLTIP_KIND_OVERFLOW`, `GENERIC_TOOLTIP_POSITION_SIDE`, `GENERIC_TOOLTIP_TARGET_SELECTOR`, `GENERIC_TOOLTIP_TEMPLATE_WIDTH_CACHE_LIMIT`, `GENERIC_TOOLTIP_VIEWPORT_PADDING_PX`, `S1P_DIALOG_CONTENT_CLASS`
+- **常量（12）**：`DEFAULT_GENERIC_TOOLTIP_BEHAVIOR`, `DEFAULT_TOOLBAR_TOOLTIP_DELAY_MS`, `GENERIC_TOOLTIP_ANCHOR_HEALTHCHECK_MS`, `GENERIC_TOOLTIP_GAP_PX`, `GENERIC_TOOLTIP_KIND_COMPACT`, `GENERIC_TOOLTIP_KIND_DOC`, `GENERIC_TOOLTIP_KIND_OVERFLOW`, `GENERIC_TOOLTIP_POSITION_SIDE`, `GENERIC_TOOLTIP_TARGET_SELECTOR`, `GENERIC_TOOLTIP_TEMPLATE_WIDTH_CACHE_LIMIT`, `GENERIC_TOOLTIP_VIEWPORT_PADDING_PX`, `S1P_DIALOG_CONTENT_CLASS`
 - **对象/值（8）**：`bindEscCloseForStyledModal`, `buildS1pDialogContentClassName`, `closeS1pLayeredModalWithSequence`, `closeS1pModalSurface`, `mountS1pModalSurface`, `resolveS1pModalSurfaceContext`, `runS1pLayeredModalOpenSequence`, `setTemplateTooltip`
 
 ### `deps.iconsAndTemplates` — iconsAndTemplates（静态图标、SVG 与 UI 模板资源）（12 项）
@@ -176,8 +190,8 @@ deps.syncLocksAndScheduler.setSyncDirtyDuringSync(true); // 写入（仅对块�
 - **函数（6）**：`applyGlobalLinkBehavior`, `applyImageSizeLimits`, `applyInterfaceCustomizations`, `applyUserThreadBlocklist`, `initializeNavbar`, `refreshDocumentTitle`
 - **对象/值（2）**：`restoreManagedVisibilityAfterDataImport`, `s1pPageEnhancementProjection`
 
-### `deps.runtimeAndDiagnostics` — runtimeAndDiagnostics（脚本元信息、运行态标志与日志/诊断面板入口）（12 项）
+### `deps.runtimeAndDiagnostics` — runtimeAndDiagnostics（脚本元信息、运行态标志与日志/诊断面板入口）（13 项）
 
 - **可变绑定（需访问器，4）**：`isAutoSignInFlight`, `readProgressListRefreshTimer`, `s1pAutoSignRetryTimer`, `s1pVerboseUntil`
 - **函数（4）**：`s1pNewDiagnosticOperation`, `s1pRecordDiagnosticEvent`, `shortHashForLog`, `toggleDebugUnifiedPanel`
-- **常量（4）**：`S1P_DEBUG_ENTRY_QUICK_ACCESS`, `SCRIPT_RELEASE_DATE`, `SCRIPT_VERSION`, `VERSION_HOVER_REVEAL_MS`
+- **常量（5）**：`IS_S1P_TEST_MODE`, `S1P_DEBUG_ENTRY_QUICK_ACCESS`, `SCRIPT_RELEASE_DATE`, `SCRIPT_VERSION`, `VERSION_HOVER_REVEAL_MS`

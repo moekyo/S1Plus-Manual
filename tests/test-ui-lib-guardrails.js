@@ -151,37 +151,39 @@ test("extractTopLevelDeclarations 精确提取顶层声明并忽略块内/注释
   ]);
 });
 
-test("真实 S1Plus.js 顶层声明数为 0，与独立 UI Library 工厂零交集", () => {
-  const mainDecls = extractTopLevelDeclarations(mainSourceCode);
-  assert.strictEqual(
-    mainDecls.length,
-    0,
-    `预期 S1Plus.js 顶层声明数为 0，实际发现: ${mainDecls.map((d) => d.name).join(", ")}`
+test("S1Plus-UI.lib.js 顶层声明严格为 1 个（createS1pUiModule），且与 S1Plus.js 零交集", () => {
+  assert.ok(
+    typeof uiLibSource === "string" && uiLibSource.length > 0,
+    "缺少真实 S1Plus-UI.lib.js 源码，无法执行顶层作用域护栏断言"
   );
 
-  const realOrMockUiLib =
-    uiLibSource ||
-    `
-    function createS1pUiModule(deps) {
-      "use strict";
-      const internalHelper = () => deps;
-      return { internalHelper };
-    }
-  `;
-  const uiLibDecls = extractTopLevelDeclarations(realOrMockUiLib);
-  assert.deepStrictEqual(
-    uiLibDecls.map((d) => d.name),
-    ["createS1pUiModule"],
-    "S1Plus-UI.lib.js 顶层只允许暴露 createS1pUiModule 工厂函数"
+  const uiLibDecls = extractTopLevelDeclarations(uiLibSource);
+  assert.strictEqual(
+    uiLibDecls.length,
+    1,
+    `预期 S1Plus-UI.lib.js 顶层声明数严格为 1，实际发现 ${uiLibDecls.length} 个: ${uiLibDecls
+      .map((d) => `${d.kind} ${d.name}@L${d.line}`)
+      .join(", ")}`
   );
+  assert.strictEqual(
+    uiLibDecls[0].name,
+    "createS1pUiModule",
+    `预期 S1Plus-UI.lib.js 唯一顶层声明为 createS1pUiModule，实际为: ${uiLibDecls[0].name}`
+  );
+
+  const mainDecls = extractTopLevelDeclarations(mainSourceCode);
+  console.log(
+    `  [info] S1Plus.js 顶层声明数 = ${mainDecls.length}（IIFE 封装，信息性输出）`
+  );
+
   const collisions = findTopLevelDeclarationCollisions([
-    { name: "S1Plus-UI.lib.js", source: realOrMockUiLib },
+    { name: "S1Plus-UI.lib.js", source: uiLibSource },
     { name: "S1Plus.js", source: mainSourceCode },
   ]);
   assert.deepStrictEqual(collisions, []);
   assert.strictEqual(
     assertZeroTopLevelDeclarationIntersection([
-      { name: "S1Plus-UI.lib.js", source: realOrMockUiLib },
+      { name: "S1Plus-UI.lib.js", source: uiLibSource },
       { name: "S1Plus.js", source: mainSourceCode },
     ]),
     true

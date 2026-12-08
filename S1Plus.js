@@ -44901,6 +44901,7 @@
       closeS1pModalSurface,
       createReadingProgressDetailModal: (...args) => createReadingProgressDetailModal(...args),
       createS1pModalBackdropClickGuard,
+      DEFAULT_GENERIC_TOOLTIP_BEHAVIOR,
       DEFAULT_TOOLBAR_TOOLTIP_DELAY_MS,
       GENERIC_TOOLTIP_ANCHOR_HEALTHCHECK_MS,
       GENERIC_TOOLTIP_GAP_PX,
