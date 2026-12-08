@@ -84,26 +84,26 @@
 **目标**：做 Greasy Fork 官方明确推荐的纯数据外置，为后续拆库扫清杂项（**不指望靠本阶段单独达标**）。
 
 1. 将 `S1Plus.js:L4132–L4520` 剩余的 `LINK_OPEN_MODE_TOOLTIP_TEMPLATE`、`SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE`、`AUTO_SYNC_INDICATOR_DEBUG_PANEL_GROUPS`（合计 ~16 KB）迁入 `S1Plus-static-data.json`（`@resource`）。
-2. **明确 UI Showcase（`L43260–L44400`，~41 KB）归属**：因取消 minify 构建步骤后不再有编译期 DCE，直接将 UI Showcase 划入 P2 一并迁入 `S1Plus-UI.lib.js`（随 `deps` 传入 `S1P_UI_SHOWCASE_DATA`）。
+2. **明确排除 UI Showcase 与调试控制台**：`UI Showcase`（`L43260–L44400`）与全局调试控制台留在主脚本，**不随 P2 一起搬迁**，避免把 12 个日志可变绑定与测试钩子 `#9` 拖入跨文件边界。
 3. **不删缩进、不删注释、不做代码压缩**。
 
 ---
 
-### P2（核心主线，预估 3–4 周，含前置依赖收敛）：拆出 `UI 创建` + `UI Showcase` 为 Greasy Fork 官方 Library
+### P2（核心主线，预估 3–4 周，含前置依赖收敛）：仅拆出 `UI 创建`（`L44621–L58826`）为 Greasy Fork 官方 Library
 **目标**：**一步解决 88,609 字符超限问题并彻底停用 minify 发布**。需诚实预期：本阶段的首要收益是**合规字符数达标**，而非自动获得架构完全解耦。
 
 #### 2.1 拆分方案（按可读字符数核算）
 
 | 产物 | 形态 | 预计可读字符数 | 距 2,097,152 上限余量 | 职责范围 |
 | --- | --- | --- | --- | --- |
-| **主脚本 `S1Plus.js`** | 非压缩可读源码 | **~1,620,000 字符** | **~477,000 字符（23%）** | 浏览核心、5 大 Facade、核心业务数据、同步引擎、导航栏、阅读进度、屏蔽过滤、NUX 深色 |
-| **Library：`S1Plus-UI.lib.js`** | Greasy Fork Library（非压缩可读源码，无 `@grant`/`@resource`） | **~575,000 字符** | **~1,522,000 字符（73%）** | `// --- UI 创建 ---`（`L44621–L58827`，523,347 字符）+ UI Showcase（`L43260–L44400`，~41 KB） |
+| **主脚本 `S1Plus.js`** | 非压缩可读源码 | **~1,662,440 字符** | **~434,712 字符（20.7%）** | 浏览核心、5 大 Facade、核心业务数据、同步引擎、导航栏、阅读进度、屏蔽过滤、NUX 深色、UI Showcase 与调试控制台 |
+| **Library：`S1Plus-UI.lib.js`** | Greasy Fork Library（非压缩可读源码，无 `@grant`/`@resource`） | **~523,321 字符**（+ 少量工厂包装） | **~1,573,831 字符（75.0%）** | 仅 `// --- UI 创建 ---`（`L44621–L58826`，14,206 行，仅含测试钩子 `#10`、`#11`、`#12`） |
 
 - **资源与权限归属固化**：`S1Plus-UI.lib.js` **不声明 `@resource`、不声明 `@grant`、不重复注入 CSS**；`S1Plus-static-data.json` 与 `S1Plus.css` 仍只由主脚本持有并经 `deps` 传入，避免重复拉取 90 KB 静态数据及样式注入顺序耦合。
 
 #### 2.2 P2 前置必做子任务：依赖面收敛（缺此步不开始搬文件）
-实测 `UI 创建` 区块（`L44621–L58827`）对块外标识符的真引用包含 **85 个 `UPPER_SNAKE` 常量 + 177 个 helper 函数（合计 260+ 项）**。如果直接裸搬，等于把 62k 行的紧耦合原样透传到装配对象，既不可审也不可测。
-- **前置动作（3–5 天）**：先在单文件内产出一份 deps 清单表，将这 260+ 项外部依赖按现有 5 大 Facade + 主题/诊断/同步锁/图标/提示等域归并为 **≤ 12 个命名分组对象**（如 `coreData`、`settings`、`syncSystem`、`syncLocks`、`diagnostics`、`theme`、`tooltips`、`icons`、`templates`、`imageViewer`），并完成一轮代码审查后再搬迁文件。
+通过可重跑扫描器 `node scripts/scan-ui-lib-deps.js --strict` 实测，`UI 创建`（`L44621–L58826`）引用了块外 **306** 个标识符（含 19 个可变 `let` 绑定），并需向主脚本回传 **36** 个出口。完整清单见 `docs/plans/p2-ui-lib-deps-inventory.md`。
+- **前置动作（3–5 天）**：按清单中的 **11 个命名分组对象**（`settings`、`coreData`、`syncSystem`、`diagnostics`、`themeAndNux`、`tooltipsAndModals`、`iconsAndTemplates`、`domAndSanitize`、`pageEffects`、`imageViewer`、`runtimeAndMeta`）完成依赖面收敛与可变绑定访问器封装，过审后再搬迁文件。
 
 #### 2.3 作用域假设、管理器兼容边界与防冲突硬护栏
 - **禁止**使用 `globalThis.__S1P_MODULES__` 注册表，避免向论坛页面上下文暴露注入面或破坏 `Core Business Data Interface` 封闭作用域不变量。
