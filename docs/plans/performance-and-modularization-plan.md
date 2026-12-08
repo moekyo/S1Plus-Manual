@@ -94,15 +94,16 @@
 
 #### 2.1 拆分方案（按可读字符数核算）
 
-| 产物 | 形态 | 预计可读字符数 | 距 2,097,152 上限余量 | 职责范围 |
+| 产物 | 形态 | 可读字符数（实测） | 距 2,097,152 上限余量 | 职责范围 |
 | --- | --- | --- | --- | --- |
-| **主脚本 `S1Plus.js`** | 非压缩可读源码 | **~1,662,440 字符** | **~434,712 字符（20.7%）** | 浏览核心、5 大 Facade、核心业务数据、同步引擎、导航栏、阅读进度、屏蔽过滤、NUX 深色、UI Showcase 与调试控制台 |
-| **Library：`S1Plus-UI.lib.js`** | Greasy Fork Library（非压缩可读源码，无 `@grant`/`@resource`） | **~523,321 字符**（+ 少量工厂包装） | **~1,573,831 字符（75.0%）** | 仅 `// --- UI 创建 ---`（`L44621–L58826`，14,206 行，仅含测试钩子 `#10`、`#11`、`#12`） |
+| **主脚本 `S1Plus.js`** | 非压缩可读源码 | **1,676,612 字符**（实测） | **420,540 字符（20.1%）** | 浏览核心、5 大 Facade、核心业务数据、同步引擎、导航栏、阅读进度、屏蔽过滤、NUX 深色、UI Showcase 与调试控制台 |
+| **Library：`S1Plus-UI.lib.js`** | Greasy Fork Library（非压缩可读源码，无 `@grant`/`@resource`） | **536,292 字符**（实测，含工厂包装） | **1,560,860 字符（74.4%）** | 仅 `// --- UI 创建 ---`（`L44621–L58826`，14,206 行，仅含 `#10`、`#12`（`#11` 保留在主脚本）） |
 
+- **拆库字符净增说明**：主脚本与 Library 合计 2,212,904 字符，较拆库前单文件（2,185,761 字符）净增 27,143 字符，为依赖名在装配对象与解构头部各列一次及访问器包装的固定成本。
 - **资源与权限归属固化**：`S1Plus-UI.lib.js` **不声明 `@resource`、不声明 `@grant`、不重复注入 CSS**；`S1Plus-static-data.json` 与 `S1Plus.css` 仍只由主脚本持有并经 `deps` 传入，避免重复拉取 90 KB 静态数据及样式注入顺序耦合。
 
 #### 2.2 P2 前置必做子任务：依赖面收敛（缺此步不开始搬文件）
-通过可重跑扫描器 `node scripts/scan-ui-lib-deps.js --strict` 实测，`UI 创建`（`L44621–L58826`）引用了块外 **306** 个标识符（含 19 个可变 `let` 绑定），并需向主脚本回传 **36** 个出口。完整清单见 `docs/plans/p2-ui-lib-deps-inventory.md`。
+通过可重跑扫描器 `node scripts/scan-ui-lib-deps.js --strict` 实测，`UI 创建`（`L44621–L58826`）引用了块外 **308** 个标识符（含 19 个可变 `let` 绑定），并需向主脚本回传 **37** 个出口。完整清单见 `docs/plans/p2-ui-lib-deps-inventory.md`。
 - **前置动作（3–5 天）**：按清单中的 **12 个命名分组对象**（`imageViewer`、`settings`、`coreData`、`syncLocksAndScheduler`、`syncIndicatorAndManual`、`syncTransport`、`themeAndNux`、`tooltipsAndModals`、`iconsAndTemplates`、`domAndSanitize`、`pageEffects`、`runtimeAndDiagnostics`）完成依赖面收敛与显式 `getXxx / setXxx` 访问器封装，过审后再搬迁文件。
 
 #### 2.3 作用域假设、管理器兼容边界与防冲突硬护栏
