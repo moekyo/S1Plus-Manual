@@ -12,7 +12,11 @@ const uiLibSourcePath = path.join(repoRoot, "S1Plus-UI.lib.js");
 const defaultRequireFiles = ["S1Plus-UI.lib.js"];
 const cssResourcePath = path.join(repoRoot, "S1Plus.css");
 const staticDataPath = path.join(repoRoot, "S1Plus-static-data.json");
-const sourceCode = fs.readFileSync(sourcePath, "utf8");
+const mainSourceCode = fs.readFileSync(sourcePath, "utf8");
+const uiLibSource = fs.existsSync(uiLibSourcePath)
+  ? fs.readFileSync(uiLibSourcePath, "utf8")
+  : "";
+const sourceCode = uiLibSource ? `${mainSourceCode}\n${uiLibSource}` : mainSourceCode;
 const cssSource = fs.readFileSync(cssResourcePath, "utf8");
 const staticDataSource = fs.readFileSync(staticDataPath, "utf8");
 const staticData = JSON.parse(staticDataSource);
@@ -55,7 +59,7 @@ const normalizeRequireEntries = (requireSources) => {
 
 const composeUserscriptRuntimeSource = ({
   requireSources,
-  mainSource = sourceCode,
+  mainSource = mainSourceCode,
   injectHooks = true,
 } = {}) => {
   const entries = normalizeRequireEntries(requireSources);
@@ -621,7 +625,7 @@ const createSandbox = ({
 const createHarness = ({
   hookErrorMessage = "未能从 S1Plus.js 暴露测试钩子。",
   requireSources,
-  mainSource = sourceCode,
+  mainSource = mainSourceCode,
   skipHookCheck = false,
   ...sandboxOptions
 } = {}) => {
@@ -649,7 +653,8 @@ const createHarness = ({
   return {
     ...runtime,
     hooks,
-    sourceCode: mainSource,
+    sourceCode,
+    mainSourceCode: mainSource,
     requireFiles,
   };
 };
@@ -658,6 +663,8 @@ const toPlainObject = (value) => JSON.parse(JSON.stringify(value));
 
 module.exports = {
   sourceCode,
+  mainSourceCode,
+  uiLibSource,
   uiLibSourcePath,
   defaultRequireFiles,
   cssSource,

@@ -6,7 +6,7 @@ const path = require("path");
 const vm = require("vm");
 const assert = require("assert/strict");
 const { webcrypto } = require("crypto");
-const { injectTestHooks } = require("./s1plus-test-hooks");
+const { composeUserscriptRuntimeSource } = require("./s1plus-test-helpers");
 
 const repoRoot = path.resolve(__dirname, "..");
 const sourcePath = path.join(repoRoot, "S1Plus.js");
@@ -183,7 +183,8 @@ const createSandbox = () => {
 const createHarness = () => {
   const { sandbox, store, timerControls } = createSandbox();
   vm.createContext(sandbox);
-  vm.runInContext(injectTestHooks(sourceCode), sandbox, {
+  const { combinedSource } = composeUserscriptRuntimeSource();
+  vm.runInContext(combinedSource, sandbox, {
     filename: "S1Plus.js",
     timeout: 20000,
   });

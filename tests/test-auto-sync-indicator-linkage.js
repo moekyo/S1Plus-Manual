@@ -1739,7 +1739,7 @@ const testAutoSyncEntryPointsBindIndicatorSources = () => {
     "运行态刷新不能取消已排队的结果态，否则快速前台拉取会在刷新前看不到成功。"
   );
   expectMatch(
-    /return manualSyncInFlightPromise\.finally\(\(\) => \{[\s\S]*?releaseManualSyncLock\(\);[\s\S]*?refreshAutoSyncIndicatorAfterManualLockRelease\(\);/,
+    /return (?:manualSyncInFlightPromise|currentManualSyncPromise)\.finally\(\(\) => \{[\s\S]*?releaseManualSyncLock\(\);[\s\S]*?refreshAutoSyncIndicatorAfterManualLockRelease\(\);/,
     "普通手动同步结束后未刷新自动同步指示器。"
   );
   expectMatch(

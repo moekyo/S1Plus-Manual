@@ -5,7 +5,8 @@ const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
 const {
-  sourceCode,
+  mainSourceCode,
+  uiLibSource,
   composeUserscriptRuntimeSource,
   createHarness,
 } = require("./s1plus-test-helpers");
@@ -83,16 +84,25 @@ test("createHarness 检测到 @require 与主脚本顶层声明冲突时立即�
 });
 
 test("createHarness 加载真实 S1Plus.js + 额外 @require 脚本可正常启动并暴露测试钩子", () => {
+  const extraRequires = uiLibSource
+    ? [
+        { filename: "S1Plus-UI.lib.js", code: uiLibSource },
+        {
+          filename: "S1Plus-UI.noop.js",
+          code: "function s1pGuardrailNoopFactory() { return Object.freeze({}); }",
+        },
+      ]
+    : [
+        {
+          filename: "S1Plus-UI.noop.js",
+          code: "function s1pGuardrailNoopFactory() { return Object.freeze({}); }",
+        },
+      ];
   const { hooks, requireFiles } = createHarness({
-    requireSources: [
-      {
-        filename: "S1Plus-UI.noop.js",
-        code: "function s1pGuardrailNoopFactory() { return Object.freeze({}); }",
-      },
-    ],
+    requireSources: extraRequires,
   });
 
-  assert.deepStrictEqual(requireFiles, ["S1Plus-UI.noop.js"]);
+  assert.ok(requireFiles.includes("S1Plus-UI.noop.js"));
   assert.strictEqual(typeof hooks.getSettings, "function");
 });
 
@@ -142,29 +152,37 @@ test("extractTopLevelDeclarations 精确提取顶层声明并忽略块内/注释
 });
 
 test("真实 S1Plus.js 顶层声明数为 0，与独立 UI Library 工厂零交集", () => {
-  const mainDecls = extractTopLevelDeclarations(sourceCode);
+  const mainDecls = extractTopLevelDeclarations(mainSourceCode);
   assert.strictEqual(
     mainDecls.length,
     0,
     `预期 S1Plus.js 顶层声明数为 0，实际发现: ${mainDecls.map((d) => d.name).join(", ")}`
   );
 
-  const mockUiLib = `
+  const realOrMockUiLib =
+    uiLibSource ||
+    `
     function createS1pUiModule(deps) {
       "use strict";
       const internalHelper = () => deps;
       return { internalHelper };
     }
   `;
+  const uiLibDecls = extractTopLevelDeclarations(realOrMockUiLib);
+  assert.deepStrictEqual(
+    uiLibDecls.map((d) => d.name),
+    ["createS1pUiModule"],
+    "S1Plus-UI.lib.js 顶层只允许暴露 createS1pUiModule 工厂函数"
+  );
   const collisions = findTopLevelDeclarationCollisions([
-    { name: "S1Plus-UI.lib.js", source: mockUiLib },
-    { name: "S1Plus.js", source: sourceCode },
+    { name: "S1Plus-UI.lib.js", source: realOrMockUiLib },
+    { name: "S1Plus.js", source: mainSourceCode },
   ]);
   assert.deepStrictEqual(collisions, []);
   assert.strictEqual(
     assertZeroTopLevelDeclarationIntersection([
-      { name: "S1Plus-UI.lib.js", source: mockUiLib },
-      { name: "S1Plus.js", source: sourceCode },
+      { name: "S1Plus-UI.lib.js", source: realOrMockUiLib },
+      { name: "S1Plus.js", source: mainSourceCode },
     ]),
     true
   );

@@ -18,7 +18,12 @@ const fs = require("fs");
 const path = require("path");
 
 const repoRoot = path.resolve(__dirname, "..");
-const source = fs.readFileSync(path.join(repoRoot, "S1Plus.js"), "utf8");
+const mainSource = fs.readFileSync(path.join(repoRoot, "S1Plus.js"), "utf8");
+const uiLibPath = path.join(repoRoot, "S1Plus-UI.lib.js");
+const uiLibSource = fs.existsSync(uiLibPath)
+  ? fs.readFileSync(uiLibPath, "utf8")
+  : "";
+const source = uiLibSource ? `${mainSource}\n${uiLibSource}` : mainSource;
 
 // 显式清单：改动这些结构必须同步更新数字，否则检查失败。
 const MANIFEST = Object.freeze({

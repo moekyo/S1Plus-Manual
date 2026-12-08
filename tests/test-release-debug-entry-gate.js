@@ -7,9 +7,14 @@ const path = require("path");
 
 const repoRoot = path.resolve(__dirname, "..");
 const sourcePath = path.join(repoRoot, "S1Plus.js");
+const uiLibPath = path.join(repoRoot, "S1Plus-UI.lib.js");
 const cssPath = path.join(repoRoot, "S1Plus.css");
 const artifactPath = path.join(repoRoot, "dist", "S1Plus.user.js");
-const source = fs.readFileSync(sourcePath, "utf8");
+const mainSource = fs.readFileSync(sourcePath, "utf8");
+const uiLibSource = fs.existsSync(uiLibPath)
+  ? fs.readFileSync(uiLibPath, "utf8")
+  : "";
+const source = uiLibSource ? `${mainSource}\n${uiLibSource}` : mainSource;
 const css = fs.readFileSync(cssPath, "utf8");
 
 // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区（一次点击），

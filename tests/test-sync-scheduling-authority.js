@@ -8,6 +8,7 @@
 const assert = require("assert/strict");
 const {
   createHarness: createBaseHarness,
+  sourceCode,
   toPlainObject,
 } = require("./s1plus-test-helpers");
 
@@ -372,12 +373,7 @@ const testImportBasedActionsDoNotBindExportGeneration = () => {
 const testCoveredGenerationIsCapturedBeforeSnapshotExport = () => {
   // exportLocalDataObject 内部有 await（哈希）：等它返回再抓代数会让
   // “覆盖代数”比被推送的内容更新，形成 false-clean。必须先抓后导出。
-  const fs = require("fs");
-  const path = require("path");
-  const source = fs.readFileSync(
-    path.join(__dirname, "..", "S1Plus.js"),
-    "utf8"
-  );
+  const source = sourceCode;
   const captureIndex = source.indexOf("captureCoveredContentGeneration();");
   const exportIndex = source.indexOf('"export_local_data",');
   assert.ok(captureIndex > 0 && exportIndex > 0);
