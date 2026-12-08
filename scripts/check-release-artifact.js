@@ -15,6 +15,7 @@
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
+const { checkLibsAndMainScope } = require("./check-top-level-scope");
 
 const repoRoot = path.resolve(__dirname, "..");
 const args = process.argv.slice(2);
@@ -22,12 +23,24 @@ const readArg = (name, fallback) => {
   const index = args.indexOf(name);
   return index >= 0 && args[index + 1] ? args[index + 1] : fallback;
 };
+const readMultiArg = (name) => {
+  const values = [];
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === name && args[i + 1]) {
+      values.push(args[i + 1]);
+      i += 1;
+    }
+  }
+  return values;
+};
 
 const sourcePath = path.resolve(repoRoot, readArg("--source", "S1Plus.js"));
 const artifactPath = path.resolve(
   repoRoot,
   readArg("--artifact", "dist/S1Plus.user.js")
 );
+const libArgs = readMultiArg("--lib");
+const checkLibsOnly = args.includes("--check-libs-only");
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_CHARACTERS = 2 * 1024 * 1024;
 
@@ -43,6 +56,34 @@ const readUserscriptHeader = (file, source) => {
   }
   return match[0];
 };
+
+try {
+  const scopeResult = checkLibsAndMainScope({
+    sourcePath,
+    libPaths: libArgs,
+    runSyntax: true,
+    rootDir: repoRoot,
+  });
+  if (checkLibsOnly) {
+    const mainSyntax = spawnSync(
+      process.execPath,
+      ["--check", path.relative(repoRoot, sourcePath)],
+      { cwd: repoRoot, encoding: "utf8" }
+    );
+    if (mainSyntax.status !== 0) {
+      process.stderr.write(mainSyntax.stderr || "");
+      fail(`${path.relative(repoRoot, sourcePath)} failed node --check`);
+    }
+    console.log(
+      `[check-release-artifact] OK (libs-only): ` +
+        `${path.relative(repoRoot, sourcePath)} (${scopeResult.mainCharacters} chars) + ` +
+        `${scopeResult.effectiveLibPaths.length} lib(s), 0 top-level declaration collisions`
+    );
+    process.exit(0);
+  }
+} catch (err) {
+  fail(err.message);
+}
 
 const source = fs.readFileSync(sourcePath, "utf8");
 if (!fs.existsSync(artifactPath)) {

@@ -8,6 +8,8 @@ const { injectTestHooks } = require("./s1plus-test-hooks");
 
 const repoRoot = path.resolve(__dirname, "..");
 const sourcePath = path.join(repoRoot, "S1Plus.js");
+const uiLibSourcePath = path.join(repoRoot, "S1Plus-UI.lib.js");
+const defaultRequireFiles = ["S1Plus-UI.lib.js"];
 const cssResourcePath = path.join(repoRoot, "S1Plus.css");
 const staticDataPath = path.join(repoRoot, "S1Plus-static-data.json");
 const sourceCode = fs.readFileSync(sourcePath, "utf8");
@@ -17,6 +19,55 @@ const staticData = JSON.parse(staticDataSource);
 const staticDataTemplates = Object.values(staticData.templates || {}).join("\n");
 const sourceCodeWithCss = `${sourceCode}\n${cssSource}`;
 const sourceCodeWithResources = `${sourceCode}\n${cssSource}\n${staticDataSource}\n${staticDataTemplates}`;
+
+const resolveDefaultRequireEntries = () =>
+  defaultRequireFiles
+    .map((filename) => {
+      const fullPath = path.join(repoRoot, filename);
+      if (!fs.existsSync(fullPath)) return null;
+      return {
+        filename,
+        code: fs.readFileSync(fullPath, "utf8"),
+      };
+    })
+    .filter(Boolean);
+
+const normalizeRequireEntries = (requireSources) => {
+  if (requireSources === undefined) {
+    return resolveDefaultRequireEntries();
+  }
+  if (!Array.isArray(requireSources)) {
+    throw new TypeError("requireSources must be an array of source strings or { filename, code } objects");
+  }
+  return requireSources.map((entry, index) => {
+    if (typeof entry === "string") {
+      return { filename: `@require[${index}]`, code: entry };
+    }
+    if (entry && typeof entry === "object" && typeof entry.code === "string") {
+      return {
+        filename: String(entry.filename || `@require[${index}]`),
+        code: entry.code,
+      };
+    }
+    throw new TypeError(`Invalid requireSources entry at index ${index}`);
+  });
+};
+
+const composeUserscriptRuntimeSource = ({
+  requireSources,
+  mainSource = sourceCode,
+  injectHooks = true,
+} = {}) => {
+  const entries = normalizeRequireEntries(requireSources);
+  const segments = entries.map((entry) =>
+    injectHooks ? injectTestHooks(entry.code) : entry.code
+  );
+  segments.push(injectHooks ? injectTestHooks(mainSource) : mainSource);
+  return {
+    requireFiles: entries.map((entry) => entry.filename),
+    combinedSource: segments.join("\n;\n"),
+  };
+};
 
 const noop = () => {};
 
@@ -569,24 +620,37 @@ const createSandbox = ({
 
 const createHarness = ({
   hookErrorMessage = "未能从 S1Plus.js 暴露测试钩子。",
+  requireSources,
+  mainSource = sourceCode,
+  skipHookCheck = false,
   ...sandboxOptions
 } = {}) => {
   const runtime = createSandbox(sandboxOptions);
   vm.createContext(runtime.sandbox);
-  vm.runInContext(injectTestHooks(sourceCode), runtime.sandbox, {
-    filename: "S1Plus.js",
+  const { requireFiles, combinedSource } = composeUserscriptRuntimeSource({
+    requireSources,
+    mainSource,
+    injectHooks: true,
+  });
+  const filename =
+    requireFiles.length > 0
+      ? `${requireFiles.join(" + ")} + S1Plus.js`
+      : "S1Plus.js";
+  vm.runInContext(combinedSource, runtime.sandbox, {
+    filename,
     timeout: 20000,
   });
 
   const hooks = runtime.sandbox.__S1P_TEST_HOOKS__;
-  if (!hooks) {
+  if (!skipHookCheck && !hooks) {
     throw new Error(hookErrorMessage);
   }
 
   return {
     ...runtime,
     hooks,
-    sourceCode,
+    sourceCode: mainSource,
+    requireFiles,
   };
 };
 
@@ -594,10 +658,13 @@ const toPlainObject = (value) => JSON.parse(JSON.stringify(value));
 
 module.exports = {
   sourceCode,
+  uiLibSourcePath,
+  defaultRequireFiles,
   cssSource,
   staticDataSource,
   sourceCodeWithCss,
   sourceCodeWithResources,
+  composeUserscriptRuntimeSource,
   createHarness,
   toPlainObject,
 };
