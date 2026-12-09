@@ -56,9 +56,9 @@
 - `hasComparableValueChanged` 为纯 JS 逻辑，脚本内已内置 `hasComparableValueChangedLegacy` 同机 A/B 对照组（1,000 条 × 500 次，同机实测稳定提速 **~2.5×–2.9×**，同引用场景 O(1) 短路）。
 
 ### 2.4 测试基建现状（影响拆库工作量的关键实测）
-- 全量测试：**64 个测试文件**（63 个顶层 `tests/test-*.js` & `tests/check-*.js` + `tests/settings-migration/test-settings-migration.js`），当前全部通过。
-- `tests/s1plus-test-hooks.js`：源码中共有 **23 处** `/*__S1P_TEST_HOOK_N__*/` 注入点，其中 **4 处**（`20`、`10`、`11`、`12`）位于 `L44500–L59000`。
-- `tests/check-sync-architectural-invariants.js`：**直接 `fs.readFileSync` 读取 `S1Plus.js` 源码文本做静态断言**（第 21 行），拆库时必须同步改造为扫描全部源文件。
+- 全量测试：**68 个测试文件**（67 个顶层 `tests/test-*.js` & `tests/check-*.js` + `tests/settings-migration/test-settings-migration.js`），当前全部通过。
+- `tests/s1plus-test-hooks.js`：源码中共有 **23 处** `/*__S1P_TEST_HOOK_N__*/` 注入点；拆库后其中 **2 处**（`#10`、`#12`）随 `UI 创建` 迁入 `S1Plus-UI.lib.js`，`#11`、`#20` 保留在主脚本。
+- `tests/check-sync-architectural-invariants.js`：原本直接 `fs.readFileSync` 读取单文件源码做静态断言，拆库后已改为扫描主脚本 + Library 全部源文件。
 
 ---
 
@@ -92,10 +92,10 @@
 
 | 产物 | 形态 | 可读字符数（实测） | 距 2,097,152 上限余量 | 职责范围 |
 | --- | --- | --- | --- | --- |
-| **主脚本 `S1Plus.js`** | 非压缩可读源码 | **1,676,612 字符**（实测） | **420,540 字符（20.1%）** | 浏览核心、5 大 Facade、核心业务数据、同步引擎、导航栏、阅读进度、屏蔽过滤、NUX 深色、UI Showcase 与调试控制台 |
-| **Library：`S1Plus-UI.lib.js`** | Greasy Fork Library（非压缩可读源码，无 `@grant`/`@resource`） | **536,292 字符**（实测，含工厂包装） | **1,560,860 字符（74.4%）** | 仅 `// --- UI 创建 ---`（`L44621–L58826`，14,206 行，仅含 `#10`、`#12`（`#11` 保留在主脚本）） |
+| **主脚本 `S1Plus.js`** | 非压缩可读源码 | **1,677,994 字符**（实测） | **419,158 字符（20.0%）** | 浏览核心、5 大 Facade、核心业务数据、同步引擎、导航栏、阅读进度、屏蔽过滤、NUX 深色、UI Showcase 与调试控制台 |
+| **Library：`S1Plus-UI.lib.js`** | Greasy Fork Library（非压缩可读源码，无 `@grant`/`@resource`） | **536,558 字符**（实测，含元数据头与工厂包装） | **1,560,594 字符（74.4%）** | 仅 `// --- UI 创建 ---`（`L44621–L58826`，14,206 行，仅含 `#10`、`#12`（`#11`、`#20` 保留在主脚本）） |
 
-- **拆库字符净增说明**：主脚本与 Library 合计 2,212,904 字符，较拆库前单文件（2,185,761 字符）净增 27,143 字符，为依赖名在装配对象与解构头部各列一次及访问器包装的固定成本。
+- **拆库字符净增说明**：主脚本与 Library 合计 2,214,552 字符，较拆库前单文件（2,185,761 字符）净增 28,791 字符，为依赖名在装配对象与解构头部各列一次、访问器包装、Library 元数据头与主脚本 `@require` 行的固定成本。
 - **资源与权限归属固化**：`S1Plus-UI.lib.js` **不声明 `@resource`、不声明 `@grant`、不重复注入 CSS**；`S1Plus-static-data.json` 与 `S1Plus.css` 仍只由主脚本持有并经 `deps` 传入，避免重复拉取 90 KB 静态数据及样式注入顺序耦合。
 
 #### 2.2 P2 前置必做子任务：依赖面收敛（缺此步不开始搬文件）
@@ -109,13 +109,27 @@
 - **顶层重名 = SyntaxError 护栏（Tampermonkey 特有硬约束）**：
   - 共享顶层词法作用域意味着主脚本与 Library 的顶层 `const`/`let`/`class`/`function` 只要出现**任意一个同名标识符**，真机加载时即直接抛出 `SyntaxError` 导致整份脚本失效。
   - **必加护栏 1**：`scripts/check-release-artifact.js` 增加静态校验，解析并断言主脚本与 Library 的顶层声明集合**零交集**。
-  - **必加护栏 2**：改造 `tests/s1plus-test-helpers.js`，按 `@require` 顺序将 `S1Plus-UI.lib.js` + `S1Plus.js` **拼接为单个 vm 脚本**求值，让顶层重名冲突在 CI 即刻暴露；同时在两份源码中正确展开 23 处 `__S1P_TEST_HOOK_*`（含迁入 UI 库的 4 处：`20`、`10`、`11`、`12`）。
+  - **必加护栏 2**：改造 `tests/s1plus-test-helpers.js`，按 `@require` 顺序将 `S1Plus-UI.lib.js` + `S1Plus.js` **拼接为单个 vm 脚本**求值，让顶层重名冲突在 CI 即刻暴露；同时在两份源码中正确展开 23 处 `__S1P_TEST_HOOK_*`（其中迁入 UI 库的 2 处：`#10`、`#12`；`#11`、`#20` 保留在主脚本）。
   - **必加护栏 3（真机冒烟）**：搬迁完成后在真实 Tampermonkey 环境中加载主脚本 + Library，验证 `typeof createS1pUiModule === "function"` 且设置弹窗/同步诊断/UI Showcase 均可正常打开（Node vm 无法替代真机沙箱验证）。
 
 #### 2.4 其余工程成本与发版变更
 1. **`tests/check-sync-architectural-invariants.js` 改造**：当前第 21 行直接 `fs.readFileSync("S1Plus.js")`，拆库时须改为扫描主脚本 + Library 全部源码文件。
 2. **发版与 Greasy Fork 同步链路**：为 `S1Plus-UI.lib.js` 在 Greasy Fork 建立独立 Library 条目与同步 webhook；停用 `scripts/build-release-artifact.js` 的 Terser minify 与 `release-min` 发布；修改 Library 时严格遵循「先发 Library → 更新主脚本 `@require` 固定版本号 → 再发主脚本」的强序发版流程。
 3. **首屏加载 Trade-off（诚实告知）**：`@require` 是同步阻塞加载，拆出 1 个 Library 会使首次安装或 Library 升级时多 1 次对 `update.greasyfork.org` 的跨域拉取（之后由脚本管理器本地缓存）；需在 `README.md` 与发版说明中透明记录。
+
+#### 2.5 自用观察期与合并门槛（当前状态）
+
+**状态**：代码已全部落地并推送到 `refactor/compliant-ui-lib`（`main` 保持可安装、可热修），**暂不合入 `main`、暂不发布**。
+
+**观察期退出条件（全部满足才合并/发布）**：
+
+1. 控制台无 `S1 Plus: 初始化失败 (phase): …` 记录（拆分后 `deps` 缺项的唯一真机症状）。
+2. 设置弹窗逐页签可用，同步页签的 token 过期日期选择器可开可回填。
+3. 标签/通用显示浮层、toast、楼层按钮、阅读进度跳转、浮动控件在真实 DOM 下正常。
+4. 验证页零痕迹（`s1p-` 节点为 0）且滑块可正常通过；**发帖页触发验证时 S1Plus 仍运行**（尚未覆盖）。
+5. `@require` 的 `<LIB_ID>` 已替换为真实 Greasy Fork Library 数字 ID，且版本三方一致。
+
+**合并前置**：以上 1–5 全绿，且 `node scripts/check-release-artifact.js` 退出码为 0（当前因 `<LIB_ID>` 占位符按预期 exit 1）。
 
 ---
 
@@ -131,7 +145,7 @@
 
 ## 4. 防回归工程护栏
 
-1. **全量 64 测试门禁**：每个阶段改动合入前，必须全量跑通全部 64 个 Node 测试（含 `check-sync-architectural-invariants.js` 与 `test-safe-sync-execution.js`）。
+1. **全量 68 测试门禁**：每个阶段改动合入前，必须全量跑通全部 68 个 Node 测试（含 `check-sync-architectural-invariants.js` 与 `test-safe-sync-execution.js`）。
 2. **字符上限硬断言**：P2 完成后，`tests/test-release-artifact-size.js` 直接校验可读源码 `S1Plus.js` 与 `S1Plus-UI.lib.js` 各自 `Array.from(code).length <= 2_097_152`，且禁止 minify。
 3. **热点次数回归栅栏**：保留 `scripts/bench-hotspots.js` 并在单元测试中锁定关键调用次数上限，避免全页 `body *` 扫描或深色模式读写抖动回退。
 4. **独立原子 Commit**：将本轮已完成的运行时热点优化、测试补充与计划文档按主题拆分为独立 commit，便于审查与 `git bisect`。
