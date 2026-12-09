@@ -46,9 +46,23 @@ const loadGenerator = () => import("../scripts/generate-local-loader.mjs");
     const requires = metadata.get("require") || [];
     const resources = metadata.get("resource") || [];
 
+    const uiLibRequireIndex = requires.findIndex(
+      (value) => value.startsWith("file:") && value.endsWith("/S1Plus-UI.lib.js")
+    );
+    const mainRequireIndex = requires.findIndex(
+      (value) => value.startsWith("file:") && value.endsWith("/S1Plus.js")
+    );
     assert.ok(
-      requires.some((value) => value.startsWith("file:") && value.endsWith("/S1Plus.js")),
+      uiLibRequireIndex >= 0,
+      `${fileName} must require the local S1Plus-UI.lib.js library`
+    );
+    assert.ok(
+      mainRequireIndex >= 0,
       `${fileName} must require the local main S1Plus.js source`
+    );
+    assert.ok(
+      uiLibRequireIndex < mainRequireIndex,
+      `${fileName} must require S1Plus-UI.lib.js before S1Plus.js`
     );
     assert.ok(
       resources.some((value) => value.startsWith("s1p-base-css file:")),

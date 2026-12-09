@@ -5,8 +5,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const scriptPath = fileURLToPath(import.meta.url);
 export const repoRoot = path.resolve(path.dirname(scriptPath), "..");
 
+const UI_LIB_SCRIPT = "S1Plus-UI.lib.js";
 const MAIN_SCRIPT = "S1Plus.js";
-const LOADER_VERSION = "99.9.10";
+const LOADER_VERSION = "99.9.11";
 const LOCAL_RESOURCE_FILES = new Map([
   ["s1p-base-css", "S1Plus.css"],
   ["s1p-static-data", "S1Plus-static-data.json"],
@@ -76,6 +77,7 @@ export const buildLocalLoader = ({
   platform = process.platform,
 } = {}) => {
   const config = getPlatformConfig(platform);
+  const uiLibScriptPath = requireFile(projectRoot, UI_LIB_SCRIPT);
   const mainScriptPath = requireFile(projectRoot, MAIN_SCRIPT);
   const mainMetadata = readMetadata(fs.readFileSync(mainScriptPath, "utf8"));
   const mainResources = new Map(
@@ -97,6 +99,7 @@ export const buildLocalLoader = ({
     `// @description  ${config.description}`,
     "// @author       Antigravity",
     ...(mainMetadata.get("match") || []).map((value) => `// @match        ${value}`),
+    `// @require      ${toLocalFileUrl(uiLibScriptPath)}`,
     `// @require      ${toLocalFileUrl(mainScriptPath)}`,
     ...[...LOCAL_RESOURCE_FILES].map(([resourceName, fileName]) =>
       `// @resource     ${resourceName} ${toLocalFileUrl(path.join(projectRoot, fileName))}`
