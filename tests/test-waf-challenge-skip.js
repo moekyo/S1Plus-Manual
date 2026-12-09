@@ -28,6 +28,12 @@ const runRuntimeScenario = ({
 
   const noop = () => {};
   const createStubElement = () => ({
+    id: "",
+    className: "",
+    // 若干初始化流程会读写 dataset（如 initializeGenericDisplayPopover 的
+    // s1pInitialized 标记）；缺省会抛 TypeError 并从测试输出里冒出误导性的
+    // “初始化失败”日志。这里给一个最小可写对象。
+    dataset: {},
     style: { setProperty: noop, removeProperty: noop },
     classList: { add: noop, remove: noop, toggle: noop, contains: () => false },
     appendChild: noop,
@@ -87,6 +93,9 @@ const runRuntimeScenario = ({
       },
       appendChild: noop,
       removeChild: noop,
+      addEventListener: noop,
+      removeEventListener: noop,
+      contains: () => false,
     },
     getElementById,
     querySelector,
