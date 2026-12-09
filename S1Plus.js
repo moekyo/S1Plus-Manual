@@ -28,6 +28,49 @@
   const IS_S1P_TEST_MODE =
     typeof globalThis !== "undefined" && globalThis.__S1P_TEST_MODE__ === true;
 
+  // 论坛同域名下可能出现独立的人机验证页面，此时页面并非 Discuz 论坛内容。
+  // 为避免样式注入、标题更新或同步逻辑干扰正常页面交互，在所有副作用之前提前退出。
+  const isS1pStandaloneVerificationPage = (
+    doc = typeof document !== "undefined" ? document : null
+  ) => {
+    if (!doc) {
+      return false;
+    }
+    try {
+      const bodyId = String(doc.body?.id || "").toLowerCase();
+      const hasForumShell = Boolean(
+        bodyId.startsWith("nv_") ||
+          doc.getElementById?.("hd") ||
+          doc.getElementById?.("wp") ||
+          doc.getElementById?.("nv") ||
+          doc.getElementById?.("ct") ||
+          doc.getElementById?.("postlist") ||
+          doc.getElementById?.("threadlist")
+      );
+      if (hasForumShell) {
+        return false;
+      }
+      if (
+        doc.getElementById?.("aliyunCaptcha-window-embed") ||
+        doc.getElementById?.("aliyunCaptcha-sliding-wrapper") ||
+        doc.querySelector?.("#captcha-element.nc-container, .aliyun-captcha") ||
+        doc.querySelector?.('script[src*="AliyunCaptcha"]')
+      ) {
+        return true;
+      }
+      const title = String(doc.title || "").trim();
+      if (title.includes("滑动验证")) {
+        return true;
+      }
+    } catch (error) {
+      return false;
+    }
+    return false;
+  };
+  if (!IS_S1P_TEST_MODE && isS1pStandaloneVerificationPage()) {
+    return;
+  }
+
   const SCRIPT_VERSION = "7.2.6";
   const SCRIPT_RELEASE_DATE = "2026-12-02";
   // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区，一次点击即可打开；
