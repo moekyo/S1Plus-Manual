@@ -48330,8 +48330,62 @@
     }
   };
 
+  const S1P_INIT_IDLE_TIMEOUT_MS = 1500;
+  const S1P_INIT_IDLE_FALLBACK_DELAY_MS = 0;
+
+  const scheduleInitializationIdleCallback = (
+    callback,
+    { timeoutMs = S1P_INIT_IDLE_TIMEOUT_MS } = {}
+  ) => {
+    const runSafely = () => {
+      callback();
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      const normalizedTimeout = Number(timeoutMs);
+      const options =
+        Number.isFinite(normalizedTimeout) && normalizedTimeout > 0
+          ? { timeout: normalizedTimeout }
+          : undefined;
+      return options
+        ? window.requestIdleCallback(runSafely, options)
+        : window.requestIdleCallback(runSafely);
+    }
+    return window.setTimeout(runSafely, S1P_INIT_IDLE_FALLBACK_DELAY_MS);
+  };
+
   const runInitializationTask = async (phaseName, task, context) => {
     const taskLabel = getInitializationTaskLabel(phaseName, task);
+    if (task.deferToIdle === true) {
+      const idlePromise = new Promise((resolve) => {
+        scheduleInitializationIdleCallback(
+          () => {
+            Promise.resolve()
+              .then(() =>
+                runInitializationTaskWithRetry(phaseName, task, context)
+              )
+              .then(resolve, (error) => {
+                reportInitializationFailureOnce(
+                  error,
+                  taskLabel,
+                  "S1 Plus: 初始化任务失败（空闲延后）"
+                );
+                resolve(undefined);
+              });
+          },
+          { timeoutMs: task.idleTimeoutMs }
+        );
+      });
+      if (task.contextKey) {
+        context[task.contextKey] = idlePromise;
+      }
+      context.backgroundTasks.set(taskLabel, idlePromise);
+      idlePromise.finally(() => {
+        if (context.backgroundTasks.get(taskLabel) === idlePromise) {
+          context.backgroundTasks.delete(taskLabel);
+        }
+      });
+      return undefined;
+    }
     const taskPromise = runInitializationTaskWithRetry(phaseName, task, context);
     if (task.blocking === false) {
       const guardedTaskPromise = taskPromise.catch((error) => {
@@ -48346,7 +48400,9 @@
       }
       context.backgroundTasks.set(taskLabel, guardedTaskPromise);
       guardedTaskPromise.finally(() => {
-        context.backgroundTasks.delete(taskLabel);
+        if (context.backgroundTasks.get(taskLabel) === guardedTaskPromise) {
+          context.backgroundTasks.delete(taskLabel);
+        }
       });
       return undefined;
     }
@@ -48448,6 +48504,8 @@
       [
         {
           name: "register auto-sync indicator debug api",
+          optional: true,
+          deferToIdle: true,
           run: () => registerAutoSyncIndicatorDebugApi(),
         },
         {
@@ -48971,6 +49029,7 @@
         {
           name: "auto-show debug panel if enabled",
           optional: true,
+          deferToIdle: true,
           run: () => {
             if (isDebugConsolePersistentlyVisible()) {
               initializeDebugUnifiedPanel({ persistVisible: false });
@@ -49108,6 +49167,7 @@
         {
           name: "start debug log collector",
           optional: true,
+          deferToIdle: true,
           run: () => {
             if (isDebugConsolePersistentlyVisible()) {
               startLogCollector();
