@@ -1,12 +1,12 @@
 # S1 Plus 合规瘦身、性能优化与模块化演进方案
 
-- **日期**：2026-12-08（P2 已于 2026-12-09 收口落地）
-- **状态**：**P0（1–3）与 P2 已完成；P1 已评估跳过；P0-4 独立待定**——彻底回到非压缩可读源码发布（`≤ 2,097,152` 字符）
+- **日期**：2026-12-08（P2 与 P0-4 第一批已于 2026-12-09 落地）
+- **状态**：**P0（1–3 及 4 第一批）与 P2 已完成；P1 已评估跳过；P0-4 第二批（同步初始化 idle 等价性）待定**——彻底回到非压缩可读源码发布（`≤ 2,097,152` 字符）
 - **适用范围**：`S1Plus.js`、`S1Plus-static-data.json`、`docs/adr/0002-release-artifact-minification.md`、`scripts/`、`tests/` 及后续 Greasy Fork Library
 - **目标**：
   1. 消除 Greasy Fork 书面规则下的下架风险（彻底停止用 Terser minify 绕过体积限制，回到非压缩可读源码发布）；
   2. 通过拆出 `UI 创建` 为 Greasy Fork 官方 Library，一步把主脚本可读源码压回 **~164 万字符**（距离 2,097,152 字符上限留出 ~45 万字符安全余量）；
-  3. 保持并固化运行时热点优化成果，以全量 68 个测试与架构不变量门禁保障重构零回归。
+  3. 保持并固化运行时热点优化成果，以全量 69 个测试与架构不变量门禁保障重构零回归。
 
 ---
 
@@ -56,7 +56,7 @@
 - `hasComparableValueChanged` 为纯 JS 逻辑，脚本内已内置 `hasComparableValueChangedLegacy` 同机 A/B 对照组（1,000 条 × 500 次，同机实测稳定提速 **~2.5×–2.9×**，同引用场景 O(1) 短路）。
 
 ### 2.4 测试基建现状（影响拆库工作量的关键实测）
-- 全量测试：**68 个测试文件**（67 个顶层 `tests/test-*.js` & `tests/check-*.js` + `tests/settings-migration/test-settings-migration.js`），当前全部通过。
+- 全量测试：**69 个测试文件**（68 个顶层 `tests/test-*.js` & `tests/check-*.js` + `tests/settings-migration/test-settings-migration.js`），当前全部通过。
 - `tests/s1plus-test-hooks.js`：源码中共有 **23 处** `/*__S1P_TEST_HOOK_N__*/` 注入点；拆库后其中 **2 处**（`#10`、`#12`）随 `UI 创建` 迁入 `S1Plus-UI.lib.js`，`#11`、`#20` 保留在主脚本。
 - `tests/check-sync-architectural-invariants.js`：原本直接 `fs.readFileSync` 读取单文件源码做静态断言，拆库后已改为扫描主脚本 + Library 全部源文件。
 
@@ -64,7 +64,7 @@
 
 ## 3. 重排后的分阶段执行路线
 
-### P0（已完成 1–3；4 独立待定）：校准红线、文档与回归栅栏（不拆代码）
+### P0（已完成 1–3 及 4 第一批；4 第二批待定）：校准红线、文档与回归栅栏（不拆代码）
 **目标**：先把仓库的合规口径、测试断言和 ADR 对齐到 Greasy Fork 真实规则。
 
 1. **[已完成]** **同步修订所有受「停止 minify 发布」影响的文档与发布脚本清单**：
@@ -74,9 +74,9 @@
    - `tests/test-release-artifact-size.js` 已切换为硬断言：`S1Plus.js` 与 `S1Plus-UI.lib.js` 各自 `Array.from(code).length <= 2_097_152`，且禁止 minify（行数 ≥ 1000、最长行 ≤ 2000、无 `sourceMappingURL`）。
    - 已启用固定版本 Greasy Fork Library `@require` 白名单校验。
 3. **[已完成]** **补齐自动化次数栅栏**：已在 `scripts/bench-hotspots.js` 与测试套件中固化关键调用次数上限与读写分相位断言。
-4. **[未做 / 独立]** **首屏轻量化收尾（仅限零时序风险项）**：
-   - 第一批可延后 `start debug log collector` 与 `register auto-sync indicator debug api` 等纯调试/UI 项至 `requestIdleCallback`（与拆库独立，后续按需推进）。
-   - `initialize sync system` 及跨标签同步初始化牵动 `startup sync freshness` / foreground probe gate 时序，待具备「idle 延后等价性」专项测试后再评估。
+4. **[已完成第一批 / 第二批待定]** **首屏轻量化收尾（仅限零时序风险项）**：
+   - **[已完成]** 第一批：在 `runInitializationTask` 中新增 `deferToIdle` + `scheduleInitializationIdleCallback`（`requestIdleCallback(..., { timeout: 1500 })`，不支持时回退 `setTimeout(..., 0)`），将 `start debug log collector`、`register auto-sync indicator debug api`、`auto-show debug panel if enabled` 3 项纯调试/UI 任务延后至 idle，并补充 `tests/test-init-idle-deferral.js` 覆盖调度行为与同步边界守卫。
+   - **[待定]** 第二批：`initialize sync system` 及跨标签同步初始化牵动 `startup sync freshness` / foreground probe gate 时序，待具备「idle 延后等价性」专项测试后再评估。
 
 ---
 
@@ -145,7 +145,7 @@
 
 ## 4. 防回归工程护栏
 
-1. **全量 68 测试门禁**：每个阶段改动合入前，必须全量跑通全部 68 个 Node 测试（含 `check-sync-architectural-invariants.js` 与 `test-safe-sync-execution.js`）。
+1. **全量 69 测试门禁**：每个阶段改动合入前，必须全量跑通全部 69 个 Node 测试（含 `check-sync-architectural-invariants.js`、`test-safe-sync-execution.js` 与 `test-init-idle-deferral.js`）。
 2. **字符上限硬断言**：P2 完成后，`tests/test-release-artifact-size.js` 直接校验可读源码 `S1Plus.js` 与 `S1Plus-UI.lib.js` 各自 `Array.from(code).length <= 2_097_152`，且禁止 minify。
 3. **热点次数回归栅栏**：保留 `scripts/bench-hotspots.js` 并在单元测试中锁定关键调用次数上限，避免全页 `body *` 扫描或深色模式读写抖动回退。
 4. **独立原子 Commit**：将本轮已完成的运行时热点优化、测试补充与计划文档按主题拆分为独立 commit，便于审查与 `git bisect`。
