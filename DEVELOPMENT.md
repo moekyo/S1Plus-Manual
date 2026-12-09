@@ -4,9 +4,9 @@
 
 ## 1. 项目形态与约束
 
-- 架构：单文件用户脚本（`S1Plus.js`）
-- 构建：无打包/编译步骤，直接编辑源码
-- 运行环境：Tampermonkey / Violentmonkey / Greasemonkey
+- 架构：主脚本（`S1Plus.js`）+ 共享作用域 UI 库（`S1Plus-UI.lib.js`，作为 Greasy Fork Library）
+- 构建：无打包/编译/压缩步骤，直接编辑可读源码（发布前仅由 `scripts/build-release-source.js` 单点翻转调试开关生成 `dist/S1Plus.release.js`）
+- 运行环境：Tampermonkey / Violentmonkey ≥ 2.21（依赖 `@require` 共享词法作用域）
 - 核心依赖：Greasemonkey API（`GM_*`）+ 浏览器 DOM API
 
 这意味着所有改动都应以“可直接在浏览器执行”为前提，避免引入构建期依赖。
@@ -116,7 +116,7 @@ node tests/test-category-c-and-image-viewer-glass-css.js
 
 代码中保留了可复用的浮动调试面板框架，现整合为统一的 `#s1p-debug-unified-panel`，通过 tabs 组织三个子面板，默认不自动显示。
 
-**入口方式**：两套构建都保留原来的「页脚悬停 5s 出现小圆点，再点击」入口；本地开发版还在版本号左侧额外提供不可见命中区（「调试面板」按钮不绘制描边和文字，仍响应点击与键盘聚焦），一次点击直接打开。发布产物由 `scripts/build-release-artifact.js` 把 `S1P_DEBUG_ENTRY_QUICK_ACCESS` 翻成 `false`，命中区和点击委托不会进入 `dist/S1Plus.user.js`。「同步状态快照」区展开期间每 2s 自检一次，行内容变化时自动重绘（`DEBUG_DIAGNOSTICS_AUTO_REFRESH_MS`）；快照区默认折叠，折叠时自检停链，行内容不变不重绘，避免滚读时看到旧值或闪烁。
+**入口方式**：两套构建都保留原来的「页脚悬停 5s 出现小圆点，再点击」入口；本地开发版还在版本号左侧额外提供不可见命中区（「调试面板」按钮不绘制描边和文字，仍响应点击与键盘聚焦），一次点击直接打开。发布源由 `scripts/build-release-source.js` 把 `S1P_DEBUG_ENTRY_QUICK_ACCESS` 翻成 `false`，生成可读的 `dist/S1Plus.release.js` 推到 `release` 分支，命中区和点击委托不会在发布版生效。「同步状态快照」区展开期间每 2s 自检一次，行内容变化时自动重绘（`DEBUG_DIAGNOSTICS_AUTO_REFRESH_MS`）；快照区默认折叠，折叠时自检停链，行内容不变不重绘，避免滚读时看到旧值或闪烁。
 
 **面板结构**：
 
@@ -763,13 +763,13 @@ sequenceDiagram
 
 ## 9. 发布清单
 
-1. 更新脚本元数据版本（`@version`）
-2. 更新 `SCRIPT_VERSION` 与 `SCRIPT_RELEASE_DATE`
+1. 同步更新主脚本 `S1Plus.js` 与 UI 库 `S1Plus-UI.lib.js` 的元数据版本（`@version` 保持一致）
+2. 更新 `SCRIPT_VERSION`、`SCRIPT_RELEASE_DATE` 与主脚本 `@require` 中的固定版本号
 3. 更新 `CHANGELOG.md`
 4. 更新欢迎弹窗文案 `showFirstTimeWelcomeIfNeeded`
-5. 回归测试关键链路（屏蔽/阅读进度/同步/图片查看器）
+5. 运行全量测试与发布校验（`node scripts/build-release-source.js && node scripts/check-release-artifact.js`）
 6. 更新 `README.md` 与本开发文档（若行为变更）
-7. 发布到 GreasyFork
+7. 先发布 `S1Plus-UI.lib.js` 到 Greasy Fork Library，再通过 `scripts/publish-release-source.sh --version X.Y.Z` 推送 `release` 分支发布主脚本
 
 ## 10. 常见坑位
 

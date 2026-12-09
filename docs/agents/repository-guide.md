@@ -4,12 +4,12 @@ Detailed guidance for AI coding agents working in this repository. Read this fil
 
 ## Project Shape
 
-S1 Plus is a single-file Tampermonkey/Greasemonkey userscript that enhances the Stage1st forum. All runtime logic lives in `S1Plus.js`; there is no build system, bundler, compilation step, lint, or typecheck.
+S1 Plus is a non-minified userscript (`S1Plus.js`) paired with a shared-lexical-scope UI library (`S1Plus-UI.lib.js`, published as a Greasy Fork Library) for Tampermonkey and Violentmonkey ≥ 2.21. There is no bundler, compilation step, minifier, lint, or typecheck.
 
 ## Development Commands
 
-- Edit `S1Plus.js` directly.
-- Local dev loader: use `S1Plus-Local-Mac.user.js` or `S1Plus-Local-Windows.user.js` as the Tampermonkey loader that `@require`s local `S1Plus.js`.
+- Edit `S1Plus.js` and `S1Plus-UI.lib.js` directly.
+- Local dev loader: run `node scripts/generate-local-loader.mjs` to generate `S1Plus-Local-Mac.user.js` or `S1Plus-Local-Windows.user.js`, which `@require`s local `S1Plus-UI.lib.js` and `S1Plus.js` in order.
 - Settings migration test: `node tests/settings-migration/test-settings-migration.js`
 - Settings semantics test: `node tests/test-settings-semantics-module.js`
 - Core Business Data module test: `node tests/test-core-business-data-module.js`
@@ -196,16 +196,14 @@ Fallback polling (`initializeSettingsFallbackSync`) polls settings if `GM_addVal
 
 Use the `s1plus-release` skill for the metadata steps:
 
-1. `@version` metadata in `S1Plus.js`
-2. `SCRIPT_VERSION` and `SCRIPT_RELEASE_DATE`
+1. `@version` metadata in `S1Plus.js` and `S1Plus-UI.lib.js` (kept equal)
+2. `SCRIPT_VERSION`, `SCRIPT_RELEASE_DATE`, and pinned `@require` version in `S1Plus.js`
 3. `CHANGELOG.md`
 4. Welcome popup text in `showFirstTimeWelcomeIfNeeded`
 
-Use the `userscript-release` skill to publish. Note on Greasy Fork compliance: Greasy Fork's **2,097,152-character** ceiling applies to **non-minified readable source** (minifying a script body to fit under the limit violates Greasy Fork `code-rules`). The legacy `release-min` minified pipeline is deprecated and being retired in favor of splitting `S1Plus-UI.lib.js` as a non-minified Greasy Fork Library (see `docs/plans/performance-and-modularization-plan.md` and `docs/adr/0002-release-artifact-minification.md`); `@resource` pin freshness still applies. Pushing `main` never publishes.
+Use the `userscript-release` skill to publish. Greasy Fork's **2,097,152-character** ceiling applies to **non-minified readable source** for both `S1Plus.js` and `S1Plus-UI.lib.js`. `scripts/build-release-source.js` performs a single-point `S1P_DEBUG_ENTRY_QUICK_ACCESS = false` flip to generate `dist/S1Plus.release.js`, `scripts/check-release-artifact.js` validates both files and their `@require`/`@resource` pins, and `scripts/publish-release-source.sh` pushes a linear commit to `release`. `release-min` and `terser` minification are retired. Pushing `main` never publishes.
 
-When `S1Plus-static-data.json` changes, the `@resource s1p-static-data` commit pin is intentionally left for the release commit: re-pin it in the same commit that updates `tests/test-release-artifact-size.js`. The local dev loader reads the working-tree resource directly, so development is unaffected.
-
-Legacy minified release scripts (`scripts/build-release-artifact.js`, `scripts/check-release-artifact.js`, `scripts/publish-release-min.sh`) remain in the tree only until the P2 Greasy Fork Library split completes; see `docs/release-artifact-minification.md`.
+When `S1Plus-static-data.json` or `S1Plus.css` changes, the `@resource` commit pin is updated for release in `S1Plus.js` and `tests/test-release-artifact-size.js` in the same commit. The local dev loader reads the working-tree resources directly, so development is unaffected.
 
 ## Gotchas
 

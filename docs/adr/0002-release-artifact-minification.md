@@ -133,9 +133,9 @@ is now the publishing flow.
 
 Supersedes the "Until then, keep the readable-source webhook flow" line above.
 
-## Superseding Notice — Return to Readable-Source Publishing (2026-12-08)
+## Superseding Notice — Return to Readable-Source Publishing (2026-12-08 / Completed 2026-12-09)
 
-**Status: deprecated (pending P2 Greasy Fork Library split).**
+**Status: superseded & retired.**
 
 Direct review of Greasy Fork's official `code-rules` (`https://greasyfork.org/en/help/code-rules`)
 and Rails `ScriptVersion` (`MAX_CODE_LENGTH = 2.megabytes`, validated by character count) confirmed
@@ -147,10 +147,21 @@ two constraints that contradict the v7.1.1 assumption above:
    retained … Scripts may not be minified to fit under this limit"*). Minification is only allowed
    for external CDN libraries.
 
-Although Greasy Fork's `do_lenient_saving` has automatically accepted updates on `release-min`,
-publishing a single-line minified script remains a written-policy deletion risk. Per
-`docs/plans/performance-and-modularization-plan.md`, the repository is transitioning back to
-non-minified readable-source publishing by splitting `UI 创建` + `UI Showcase` into a non-minified
-Greasy Fork Library (`S1Plus-UI.lib.js`). Once P2 lands, `release-min` and `terser` minification
-will be retired.
+Per `docs/plans/performance-and-modularization-plan.md`, P2 has now landed:
+
+- `S1Plus-UI.lib.js` was extracted as a non-minified Greasy Fork Library (~536K characters).
+- `S1Plus.js` (~1.68M characters) stays well below the 2,097,152-character limit and loads the
+  library via a version-pinned `@require`.
+- `scripts/build-release-source.js` and `scripts/publish-release-source.sh` replaced
+  `build-release-artifact.js` and `publish-release-min.sh`, publishing non-minified readable
+  source (`dist/S1Plus.release.js`) to the `release` branch. `release-min` and `terser`
+  minification are retired.
+
+**Executed file changes (2026-12-09):**
+
+- Removed: `scripts/build-release-artifact.js`, `scripts/publish-release-min.sh`
+- Added: `scripts/build-release-source.js`, `scripts/publish-release-source.sh`
+- Replaced: `tests/test-release-artifact-size.js` now validates readable sources
+  (`S1Plus.js`, `S1Plus-UI.lib.js`) instead of `dist/S1Plus.user.js`
+- `release-min` branch: kept as archive only; no script references it
 

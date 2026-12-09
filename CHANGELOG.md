@@ -8,6 +8,11 @@
 
 - **Tampermonkey 冒烟结果**：`@require` UI Library 共享作用域加载正常（论坛页 `s1p-` 节点 1948，`s1p-theme-dark` / `s1p-nux-enabled` 生效）；滑动验证页守卫命中，`s1p-` 节点为 0 且滑块可正常通过，4 条判定信号（`AliyunCaptcha` 脚本、两个 captcha 容器、标题「滑动验证」）全部命中；图片查看器与悬停提示正常。未覆盖：发帖页触发验证、设置弹窗逐页签、toast。
 
+### 📦 发布链路与合规
+
+- **拆出非压缩 UI Library 并停用 minify 发布**：将 `UI 创建` 拆为独立 Greasy Fork Library `S1Plus-UI.lib.js`（约 53.7 万字符），主脚本 `S1Plus.js` 降至约 167.8 万字符，两者均保持可读非压缩源码并低于 2,097,152 字符上限；主脚本通过固定版本 `@require` 引入 UI 库（库/主脚本/`@require` 三方 `@version` 统一），正式支持 Tampermonkey 与 Violentmonkey ≥ 2.21。
+- **发布脚本与硬护栏切换**：移除 `terser` 压缩构建（`build-release-artifact.js` / `publish-release-min.sh`）与 `release-min` 流程，改由 `scripts/build-release-source.js` 单点翻转 `S1P_DEBUG_ENTRY_QUICK_ACCESS = false` 输出可读的 `dist/S1Plus.release.js`，经 `scripts/check-release-artifact.js` 与 `tests/test-release-artifact-size.js` 校验后由 `scripts/publish-release-source.sh` 推至 `release` 分支。
+
 ---
 
 ## [v7.2.6] - 2026-12-02

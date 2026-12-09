@@ -93,14 +93,17 @@ node scripts/generate-local-loader.mjs
 
 ## 开发
 
-- 仓库没有构建步骤，直接编辑 `S1Plus.js`；样式与静态数据在 `S1Plus.css`、`S1Plus-static-data.json`。
+- 仓库没有编译或压缩步骤，直接编辑 `S1Plus.js` 与 UI 库 `S1Plus-UI.lib.js`；样式与静态数据在 `S1Plus.css`、`S1Plus-static-data.json`。
 - 全量测试：
 
   ```bash
   for t in tests/test-*.js tests/settings-migration/test-*.js; do node "$t"; done
   ```
 
-- 发布产物由 `release-min` 分支承载，`main` 保留可读源码；发布流程见 [DEVELOPMENT.md](DEVELOPMENT.md) 与 `.agents/skills/`。
+- 发布源码由 `release` 分支承载（非压缩可读源码，仅将调试快入口开关 `S1P_DEBUG_ENTRY_QUICK_ACCESS` 翻为 `false`）；UI 库 `S1Plus-UI.lib.js` 作为 Greasy Fork Library 独立发布，由主脚本 `@require` 固定版本引用。发布流程见 [DEVELOPMENT.md](DEVELOPMENT.md) 与 `.agents/skills/`。
+
+> `@require` 里的 `<LIB_ID>` 填好之前，`main` 分支的 `S1Plus.js` 不能直接安装（会拉不到 UI 库）。
+> 本地开发请用 `S1Plus-Local-*.user.js`（自带 `file://` 的 `@require`）。
 
 ## 常见问题
 
@@ -116,8 +119,8 @@ node scripts/generate-local-loader.mjs
 
 ## 版本与发布
 
-- 当前发布：`v7.2.5`（2026-11-29）。
-- Greasy Fork 产物由 `release-min` 分支发布（压缩版，约 1.4MB）；`main` 保留可读源码，可能包含尚未发布的改动。
+- 当前发布：`v7.2.6`（2026-12-02）。
+- Greasy Fork 主脚本由 `release` 分支发布（非压缩可读源码，约 168 万字符），UI 库 `S1Plus-UI.lib.js`（约 54 万字符）作为 Greasy Fork Library 通过固定版本 `@require` 加载；`main` 可能包含尚未发布的改动。
 
 ## 反馈
 

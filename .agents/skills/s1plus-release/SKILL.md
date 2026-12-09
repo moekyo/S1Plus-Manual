@@ -30,8 +30,10 @@ Run this workflow when the user gives a target version (for example `6.4.0`).
    - Explicitly ask for confirmation before continuing.
    - If user requests changes, iterate only this popup draft until approved.
    - Do not proceed to version bump, changelog roll, commit, or tag until approval is received.
-4. Update `S1Plus.js` after popup draft is approved.
-   - Set `// @version` to the target version.
+4. Update `S1Plus.js` and `S1Plus-UI.lib.js` after popup draft is approved.
+   - Set `// @version` in `S1Plus-UI.lib.js` to the target version.
+   - Set `// @version` in `S1Plus.js` to the target version.
+   - Update the `@require` pin URL in `S1Plus.js` to the target version.
    - Set `const SCRIPT_VERSION` to the target version.
    - Set `const SCRIPT_RELEASE_DATE` to today's date.
    - Write the approved popup highlights into `showFirstTimeWelcomeIfNeeded`.
@@ -49,16 +51,14 @@ Run this workflow when the user gives a target version (for example `6.4.0`).
    - Verify versions and release date are consistent across edited content.
    - Verify approved `showFirstTimeWelcomeIfNeeded` highlights align with the released changelog and are written for general users.
 8. Create release commit and tag.
-   - Stage release files: `git add S1Plus.js CHANGELOG.md README.md`.
+   - Stage release files: `git add S1Plus.js S1Plus-UI.lib.js CHANGELOG.md README.md`.
    - Check recent commit style with `git log -n 3 --oneline`.
    - Commit with exact message: `release: vX.Y.Z`.
    - Create tag with exact name: `vX.Y.Z`.
 9. Report completion.
    - Summarize changed files, commit hash, and tag.
    - Ask whether to push with `git push` and `git push --tags`.
-   - Publishing also fast-forwards the readable `release` branch and creates the
-     GitHub Release; both are owned by `userscript-release`. A pushed tag alone
-     does not update the Releases page.
+   - Publishing `S1Plus-UI.lib.js` to Greasy Fork Library, pushing the `release` branch via `scripts/publish-release-source.sh`, and creating the GitHub Release are owned by `userscript-release`. A pushed tag alone does not update the Releases page.
 
 ## Guardrails
 
@@ -67,4 +67,4 @@ Run this workflow when the user gives a target version (for example `6.4.0`).
 - Re-read target files before editing when content may have changed.
 - Preserve changelog conventions (`Unreleased` on top, version sections below, `---` separators).
 - Do not push commits or tags unless the user explicitly confirms.
-- Do not report the release as complete until `userscript-release` has updated `release-min`, the `release` branch and the GitHub Release (or the user explicitly waives them).
+- Do not report the release as complete until `userscript-release` has published `S1Plus-UI.lib.js`, updated the `release` branch, and created the GitHub Release (or the user explicitly waives them).

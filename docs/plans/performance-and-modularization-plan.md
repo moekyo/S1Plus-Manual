@@ -1,7 +1,7 @@
 # S1 Plus 合规瘦身、性能优化与模块化演进方案
 
-- **日期**：2026-12-08
-- **状态**：已定调——**彻底合规路线（放弃 minify 发布，回到可读源码 ≤ 2,097,152 字符）**
+- **日期**：2026-12-08（P2 已于 2026-12-09 收口落地）
+- **状态**：**P0（1–3）与 P2 已完成；P1 已评估跳过；P0-4 独立待定**——彻底回到非压缩可读源码发布（`≤ 2,097,152` 字符）
 - **适用范围**：`S1Plus.js`、`S1Plus-static-data.json`、`docs/adr/0002-release-artifact-minification.md`、`scripts/`、`tests/` 及后续 Greasy Fork Library
 - **目标**：
   1. 消除 Greasy Fork 书面规则下的下架风险（彻底停止用 Terser minify 绕过体积限制，回到非压缩可读源码发布）；
@@ -64,33 +64,29 @@
 
 ## 3. 重排后的分阶段执行路线
 
-### P0（1–2 天）：校准红线、文档与回归栅栏（不拆代码）
+### P0（已完成 1–3；4 独立待定）：校准红线、文档与回归栅栏（不拆代码）
 **目标**：先把仓库的合规口径、测试断言和 ADR 对齐到 Greasy Fork 真实规则。
 
-1. **同步修订所有受「停止 minify 发布」影响的文档与发布脚本清单**：
-   - ADR 与文档：`docs/adr/0002-release-artifact-minification.md`（标注废弃/替代）、`docs/release-artifact-minification.md`、`docs/agents/repository-guide.md:204`（修正「2 MiB 仅约束产物不约束可读源码」的旧表述）、`.agents/skills/userscript-release/SKILL.md`。
-   - 构建与发布链路：规划 `scripts/build-release-artifact.js`、`scripts/check-release-artifact.js`、`scripts/publish-release-min.sh`、`release-min` 分支去留，以及 Greasy Fork `sync_identifier` 切回可读源码入口。
-2. **对齐尺寸测试口径**：
-   - 更新 `tests/test-release-artifact-size.js`（移除 `readable source ... (not limited)` 旧表述并处理停用 `dist/` 产物后的断言，避免误报）：明确校验目标为**可读源码的 Rails 字符数**（`Array.from(code).length <= 2_097_152`）；P2 落地前先作为超额字符进度追踪，P2 落地后切换为硬断言。
-   - 预留 `@require` 白名单机制（仅允许 `https://update.greasyfork.org/scripts/<id>/<version>/<name>.js` 固定版本链接）。
-3. **补齐自动化次数栅栏**：在测试套件中为 `getComputedStyle` 调用次数上限和 `applyNuxDarkTextContrastFix` 读写分相位加上断言，防止后续改动退化。
-4. **首屏轻量化收尾（仅限零时序风险项）**：
-   - 第一批只延后 `start debug log collector` 与 `register auto-sync indicator debug api` 等纯调试/UI 项至 `requestIdleCallback`。
-   - `initialize sync system` 及跨标签同步初始化牵动 `startup sync freshness` / foreground probe gate 时序，**不在 P0 改动**，待具备「idle 延后等价性」专项测试后再评估。
+1. **[已完成]** **同步修订所有受「停止 minify 发布」影响的文档与发布脚本清单**：
+   - ADR 与文档：`docs/adr/0002-release-artifact-minification.md`（标注已替代/退役）、`docs/release-artifact-minification.md`、`docs/agents/repository-guide.md`、`.agents/skills/userscript-release/SKILL.md`、`.agents/skills/s1plus-release/SKILL.md`、`README.md`、`DEVELOPMENT.md`。
+   - 构建与发布链路：已移除 `scripts/build-release-artifact.js`、`scripts/publish-release-min.sh` 与 `release-min` 流程，切换为 `scripts/build-release-source.js` + `scripts/check-release-artifact.js` + `scripts/publish-release-source.sh`（发布可读源码至 `release` 分支）。
+2. **[已完成]** **对齐尺寸测试口径**：
+   - `tests/test-release-artifact-size.js` 已切换为硬断言：`S1Plus.js` 与 `S1Plus-UI.lib.js` 各自 `Array.from(code).length <= 2_097_152`，且禁止 minify（行数 ≥ 1000、最长行 ≤ 2000、无 `sourceMappingURL`）。
+   - 已启用固定版本 Greasy Fork Library `@require` 白名单校验。
+3. **[已完成]** **补齐自动化次数栅栏**：已在 `scripts/bench-hotspots.js` 与测试套件中固化关键调用次数上限与读写分相位断言。
+4. **[未做 / 独立]** **首屏轻量化收尾（仅限零时序风险项）**：
+   - 第一批可延后 `start debug log collector` 与 `register auto-sync indicator debug api` 等纯调试/UI 项至 `requestIdleCallback`（与拆库独立，后续按需推进）。
+   - `initialize sync system` 及跨标签同步初始化牵动 `startup sync freshness` / foreground probe gate 时序，待具备「idle 延后等价性」专项测试后再评估。
 
 ---
 
-### P1（2–3 天，可选前置清理）：低成本外置剩余纯数据
-**目标**：做 Greasy Fork 官方明确推荐的纯数据外置，为后续拆库扫清杂项（**不指望靠本阶段单独达标**）。
-
-1. 将 `S1Plus.js:L4132–L4520` 剩余的 `LINK_OPEN_MODE_TOOLTIP_TEMPLATE`、`SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE`、`AUTO_SYNC_INDICATOR_DEBUG_PANEL_GROUPS`（合计 ~16 KB）迁入 `S1Plus-static-data.json`（`@resource`）。
-2. **明确排除 UI Showcase 与调试控制台**：`UI Showcase`（`L43260–L44400`）与全局调试控制台留在主脚本，**不随 P2 一起搬迁**，避免把 12 个日志可变绑定与测试钩子 `#9` 拖入跨文件边界。
-3. **不删缩进、不删注释、不做代码压缩**。
+### P1（已评估跳过）：低成本外置剩余纯数据
+**状态**：**已评估跳过**。P2 拆出 `S1Plus-UI.lib.js` 后主脚本已留出 ~41.9 万字符余量，无需再把剩余 ~16 KB 静态模板迁入 `S1Plus-static-data.json`。
 
 ---
 
-### P2（核心主线，预估 3–4 周，本估时按依赖收敛路径计）：仅拆出 `UI 创建`（`L44621–L58826`）为 Greasy Fork 官方 Library
-**目标**：**一步解决 88,609 字符超限问题并彻底停用 minify 发布**。需诚实预期：本阶段的首要收益是**合规字符数达标**，而非自动获得架构完全解耦。
+### P2（已完成）：仅拆出 `UI 创建` 为 Greasy Fork 官方 Library（`S1Plus-UI.lib.js`）
+**目标**：**一步解决 88,609 字符超限问题并彻底停用 minify 发布**。已全部落地：`S1Plus-UI.lib.js` 已补齐 Library 元数据块，`S1Plus.js` 已接入固定版本 `@require`（待填入 Greasy Fork 创建 Library 后的真实数字 `<LIB_ID>`），去压缩化构建/校验/发布脚本与测试护栏全部切换完成。
 
 #### 2.1 拆分方案（按可读字符数核算）
 
