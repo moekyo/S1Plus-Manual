@@ -1,3 +1,12 @@
+// ==UserScript==
+// @name         S1Plus UI Library
+// @namespace    http://tampermonkey.net/
+// @version      7.2.6
+// @description  S1 Plus 的 UI 库：设置弹窗、确认/输入对话框、日期选择器、标签与显示浮层、楼层按钮、阅读进度 UI、自动签到与浮动控件
+// @author       moekyo
+// @license      MIT
+// ==/UserScript==
+
 /**
  * S1 Plus UI Library (Non-minified Greasy Fork Library)
  * Version: 7.2.6

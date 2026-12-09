@@ -2,20 +2,23 @@
 "use strict";
 
 /**
- * Verifies that the minified release artifact is safe to publish to Greasy Fork:
- * - userscript metadata header is copied verbatim from the readable source
- * - @version matches the source
- * - Greasy Fork payload ceiling (both characters and UTF-8 bytes)
- * - no sourceMappingURL / @require / inline Base64 regressions
- * - `node --check` passes
- *
- * Run after `node scripts/build-release-artifact.js` and before publishing.
+ * Verifies that the readable main script (S1Plus.js / --source) and UI Library
+ * (S1Plus-UI.lib.js) are safe to publish to Greasy Fork:
+ * - both files have valid ==UserScript== headers and matching X.Y.Z @version
+ * - S1Plus.js @require pins the exact same version on Greasy Fork with a numeric script ID
+ * - Greasy Fork payload ceiling (both characters and UTF-8 bytes <= 2,097,152) on each file
+ * - no sourceMappingURL / sourceURL / inline Base64 regressions on either file
+ * - S1Plus-UI.lib.js has no @grant / @resource / @match and strictly 1 top-level declaration
+ * - `node --check` and zero top-level declaration intersection pass
  */
 
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
-const { checkLibsAndMainScope } = require("./check-top-level-scope");
+const {
+  checkLibsAndMainScope,
+  extractTopLevelDeclarations,
+} = require("./check-top-level-scope");
 
 const repoRoot = path.resolve(__dirname, "..");
 const args = process.argv.slice(2);
@@ -35,10 +38,6 @@ const readMultiArg = (name) => {
 };
 
 const sourcePath = path.resolve(repoRoot, readArg("--source", "S1Plus.js"));
-const artifactPath = path.resolve(
-  repoRoot,
-  readArg("--artifact", "dist/S1Plus.user.js")
-);
 const libArgs = readMultiArg("--lib");
 const checkLibsOnly = args.includes("--check-libs-only");
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -85,81 +84,103 @@ try {
   fail(err.message);
 }
 
+const checkFileSafety = (label, filePath, code) => {
+  const bytes = Buffer.byteLength(code);
+  const characters = Array.from(code).length;
+  if (bytes > MAX_BYTES) {
+    fail(`${label} is ${bytes} bytes > ${MAX_BYTES} byte ceiling`);
+  }
+  if (characters > MAX_CHARACTERS) {
+    fail(`${label} is ${characters} characters > ${MAX_CHARACTERS} Greasy Fork ceiling`);
+  }
+  if (/sourceMappingURL|sourceURL/.test(code)) {
+    fail(`${label} contains a sourceMappingURL/sourceURL reference`);
+  }
+  if (/base64/i.test(code)) {
+    fail(`${label} contains inline Base64 content`);
+  }
+  const syntaxCheck = spawnSync(
+    process.execPath,
+    ["--check", path.relative(repoRoot, filePath)],
+    { cwd: repoRoot, encoding: "utf8" }
+  );
+  if (syntaxCheck.status !== 0) {
+    process.stderr.write(syntaxCheck.stderr || "");
+    fail(`${label} failed node --check`);
+  }
+  return { bytes, characters };
+};
+
 const source = fs.readFileSync(sourcePath, "utf8");
-if (!fs.existsSync(artifactPath)) {
-  fail(
-    `artifact not found: ${path.relative(repoRoot, artifactPath)} ` +
-      "(run `node scripts/build-release-artifact.js` first)"
-  );
-}
-const artifact = fs.readFileSync(artifactPath, "utf8");
-
 const sourceHeader = readUserscriptHeader(sourcePath, source);
-const artifactHeader = readUserscriptHeader(artifactPath, artifact);
-if (artifactHeader !== sourceHeader) {
-  fail(
-    "artifact metadata header differs from source; the build script must copy " +
-      "the header verbatim (including @version, @match, @grant, @connect, @resource)"
-  );
-}
-
 const sourceVersion = sourceHeader.match(/^\/\/ @version\s+(.+)$/m)?.[1]?.trim();
-const artifactVersion = artifactHeader
-  .match(/^\/\/ @version\s+(.+)$/m)?.[1]
-  ?.trim();
-if (!sourceVersion || !artifactVersion) {
-  fail("missing @version in source or artifact metadata");
+if (!sourceVersion) {
+  fail("missing @version in main script metadata");
 }
-if (sourceVersion !== artifactVersion) {
-  fail(`@version mismatch: source ${sourceVersion}, artifact ${artifactVersion}`);
+if (!/^\d+\.\d+\.\d+$/.test(sourceVersion)) {
+  fail(`main script @version is not X.Y.Z: ${sourceVersion}`);
 }
-if (!/^\d+\.\d+\.\d+$/.test(artifactVersion)) {
-  fail(`@version is not X.Y.Z: ${artifactVersion}`);
-}
+const mainStats = checkFileSafety(path.relative(repoRoot, sourcePath), sourcePath, source);
 
-const artifactBytes = Buffer.byteLength(artifact);
-const artifactCharacters = Array.from(artifact).length;
-if (artifactBytes > MAX_BYTES) {
-  fail(`artifact is ${artifactBytes} bytes > ${MAX_BYTES} byte ceiling`);
+const uiLibPath = path.resolve(repoRoot, libArgs[0] || "S1Plus-UI.lib.js");
+if (!fs.existsSync(uiLibPath)) {
+  fail(`library file not found: ${path.relative(repoRoot, uiLibPath)}`);
 }
-if (artifactCharacters > MAX_CHARACTERS) {
+const uiLibSource = fs.readFileSync(uiLibPath, "utf8");
+const uiLibHeader = readUserscriptHeader(uiLibPath, uiLibSource);
+if (/^\/\/ @(?:grant|resource|match)\b/m.test(uiLibHeader)) {
+  fail("S1Plus-UI.lib.js metadata must not contain @grant, @resource, or @match");
+}
+const libVersion = uiLibHeader.match(/^\/\/ @version\s+(.+)$/m)?.[1]?.trim();
+if (!libVersion) {
+  fail("missing @version in S1Plus-UI.lib.js metadata");
+}
+if (libVersion !== sourceVersion) {
+  fail(`@version mismatch: main ${sourceVersion}, S1Plus-UI.lib.js ${libVersion}`);
+}
+const uiLibDecls = extractTopLevelDeclarations(uiLibSource);
+if (uiLibDecls.length !== 1) {
   fail(
-    `artifact is ${artifactCharacters} characters > ${MAX_CHARACTERS} ` +
-      "Greasy Fork ceiling"
+    `S1Plus-UI.lib.js must have strictly 1 top-level declaration, found ${uiLibDecls.length}: ` +
+      uiLibDecls.map((d) => d.name).join(", ")
   );
 }
+const libStats = checkFileSafety(path.relative(repoRoot, uiLibPath), uiLibPath, uiLibSource);
 
-if (artifactBytes >= Buffer.byteLength(source)) {
-  fail(
-    `artifact (${artifactBytes} bytes) is not smaller than the readable source ` +
-      `(${Buffer.byteLength(source)} bytes); minification likely did not run`
-  );
+const requireUrls = [
+  ...sourceHeader.matchAll(/^\/\/ @require\s+(\S+)\s*$/gm),
+].map((match) => match[1]);
+if (requireUrls.length === 0) {
+  fail("main script metadata must include @require for S1Plus-UI.lib.js");
 }
-if (/sourceMappingURL|sourceURL/.test(artifact)) {
-  fail("artifact contains a sourceMappingURL/sourceURL reference");
+const GREASY_FORK_PINNED_LIB_RE =
+  /^https:\/\/update\.greasyfork\.org\/scripts\/(\d+)\/(\d+\.\d+\.\d+)\/([A-Za-z0-9._-]+\.js)$/;
+let matchedUiLibRequire = false;
+for (const url of requireUrls) {
+  if (url.includes("<LIB_ID>")) {
+    fail("@require still contains placeholder <LIB_ID>; replace with numeric Greasy Fork script ID before releasing");
+  }
+  const m = url.match(GREASY_FORK_PINNED_LIB_RE);
+  if (!m) {
+    fail(`@require URL is not an allowed pinned Greasy Fork library URL: ${url}`);
+  }
+  const reqVersion = m[2];
+  if (reqVersion !== sourceVersion) {
+    fail(`@require version mismatch: main ${sourceVersion}, @require ${reqVersion} (${url})`);
+  }
+  if (m[3] === "S1Plus-UI.lib.js") {
+    matchedUiLibRequire = true;
+  }
 }
-if (/@require\s+/.test(artifactHeader)) {
-  fail("artifact metadata must not add @require entries");
-}
-if (/base64/i.test(artifact)) {
-  fail("artifact contains inline Base64 content");
-}
-
-const syntaxCheck = spawnSync(
-  process.execPath,
-  ["--check", path.relative(repoRoot, artifactPath)],
-  { cwd: repoRoot, encoding: "utf8" }
-);
-if (syntaxCheck.status !== 0) {
-  process.stderr.write(syntaxCheck.stderr || "");
-  fail("artifact failed node --check");
+if (!matchedUiLibRequire) {
+  fail("missing @require entry for S1Plus-UI.lib.js");
 }
 
 const resourcePins = [
-  ...artifactHeader.matchAll(/^\/\/ @resource\s+s1p-[^\s]+\s+(\S+)$/gm),
+  ...sourceHeader.matchAll(/^\/\/ @resource\s+s1p-[^\s]+\s+(\S+)$/gm),
 ].map((match) => match[1]);
 if (resourcePins.length !== 2) {
-  fail(`expected 2 @resource pins in artifact header, found ${resourcePins.length}`);
+  fail(`expected 2 @resource pins in main header, found ${resourcePins.length}`);
 }
 resourcePins.forEach((url) => {
   if (!/^https:\/\/raw\.githubusercontent\.com\/moekyo\/S1Plus-Manual\/[0-9a-f]{40}\//.test(url)) {
@@ -168,8 +189,8 @@ resourcePins.forEach((url) => {
 });
 
 console.log(
-  `[check-release-artifact] OK @version ${artifactVersion}: ` +
-    `${artifactBytes} bytes / ${artifactCharacters} characters ` +
-    `(source ${Buffer.byteLength(source)} bytes); ` +
-    `${resourcePins.length} @resource pins verifiable`
+  `[check-release-artifact] OK @version ${sourceVersion}: ` +
+    `${path.relative(repoRoot, sourcePath)} ${mainStats.characters} chars (${mainStats.bytes} bytes); ` +
+    `${path.relative(repoRoot, uiLibPath)} ${libStats.characters} chars (${libStats.bytes} bytes); ` +
+    `${resourcePins.length} @resource pins + ${requireUrls.length} @require pin verifiable`
 );

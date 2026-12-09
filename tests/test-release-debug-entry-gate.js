@@ -9,7 +9,7 @@ const repoRoot = path.resolve(__dirname, "..");
 const sourcePath = path.join(repoRoot, "S1Plus.js");
 const uiLibPath = path.join(repoRoot, "S1Plus-UI.lib.js");
 const cssPath = path.join(repoRoot, "S1Plus.css");
-const artifactPath = path.join(repoRoot, "dist", "S1Plus.user.js");
+const artifactPath = path.join(repoRoot, "dist", "S1Plus.release.js");
 const mainSource = fs.readFileSync(sourcePath, "utf8");
 const uiLibSource = fs.existsSync(uiLibPath)
   ? fs.readFileSync(uiLibPath, "utf8")
@@ -18,7 +18,7 @@ const source = uiLibSource ? `${mainSource}\n${uiLibSource}` : mainSource;
 const css = fs.readFileSync(cssPath, "utf8");
 
 // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区（一次点击），
-// 发布产物由 scripts/build-release-artifact.js 把开关翻成 false，回落到
+// 发布源由 scripts/build-release-source.js 把开关翻成 false，回落到
 // 原来的「页脚悬停 5 秒出现小圆点，再点击」入口。
 assert.equal(
   (source.match(/const\s+S1P_DEBUG_ENTRY_QUICK_ACCESS\s*=\s*true\s*;/g) || [])
@@ -85,24 +85,36 @@ assert.match(
   "深色主题应覆盖圆点颜色"
 );
 
-let artifactSummary = "artifact not built (source invariants only)";
+let artifactSummary = "release source not built (source invariants only)";
 if (fs.existsSync(artifactPath)) {
-  const artifact = fs.readFileSync(artifactPath, "utf8");
+  const releaseSource = fs.readFileSync(artifactPath, "utf8");
   assert.equal(
-    artifact.includes("s1p-debug-footer-entry"),
+    /const\s+S1P_DEBUG_ENTRY_QUICK_ACCESS\s*=\s*true\s*;/.test(releaseSource),
     false,
-    "发布产物不应包含本地开发版的隐藏命中区"
-  );
-  assert.equal(
-    artifact.includes("data-s1p-debug-entry"),
-    false,
-    "发布产物不应绑定隐藏命中区的点击委托"
+    "发布源不应保留 S1P_DEBUG_ENTRY_QUICK_ACCESS = true"
   );
   assert.ok(
-    artifact.includes("s1p-debug-console-dot"),
-    "发布产物应保留原来的悬停圆点入口"
+    /const\s+S1P_DEBUG_ENTRY_QUICK_ACCESS\s*=\s*false\s*;/.test(releaseSource),
+    "发布源应将 S1P_DEBUG_ENTRY_QUICK_ACCESS 翻为 false"
   );
-  artifactSummary = `artifact ${Buffer.byteLength(artifact)} bytes clean`;
+  const lines = releaseSource.split(/\r?\n/);
+  assert.ok(
+    lines.length >= 1000,
+    `发布源应保持可读非压缩格式（行数 ${lines.length} < 1000）`
+  );
+  let maxLineLen = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    if (lines[i].length > maxLineLen) maxLineLen = lines[i].length;
+  }
+  assert.ok(
+    maxLineLen <= 2000,
+    `发布源最长行过长（${maxLineLen} > 2000），疑似被压缩`
+  );
+  assert.ok(
+    (uiLibSource || releaseSource).includes("s1p-debug-console-dot"),
+    "发布源或 UI 库应保留原来的悬停圆点入口"
+  );
+  artifactSummary = `release source ${Buffer.byteLength(releaseSource)} bytes (${lines.length} lines) clean`;
 }
 
 console.log(`[release-debug-entry] ${artifactSummary}.`);
