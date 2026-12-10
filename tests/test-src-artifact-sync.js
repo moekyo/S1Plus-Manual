@@ -31,13 +31,18 @@ const pkgJson = JSON.parse(fs.readFileSync(path.join(repoRoot, "package.json"), 
 
 const mainHeaderVersion = mainHeader.match(/^\/\/ @version\s+(\S+)/m)?.[1];
 const uiLibHeaderVersion = uiLibHeader.match(/^\/\/ @version\s+(\S+)/m)?.[1];
-const requireVersion = mainHeader.match(/^\/\/ @require\s+\S+\/(\d+\.\d+\.\d+)\/S1Plus-UI\.lib\.js/m)?.[1];
+const requireMatch = mainHeader.match(/^\/\/ @require\s+\S+\/(\d+\.\d+\.\d+)\/([A-Za-z0-9._-]+\.js)\s*$/m);
+const requireVersion = requireMatch?.[1];
+const requireFile = requireMatch?.[2];
 const scriptVersion = mainEntry.match(/const SCRIPT_VERSION = "([^"]+)";/)?.[1];
+const scriptReleaseDate = mainEntry.match(/const SCRIPT_RELEASE_DATE = "([^"]+)";/)?.[1];
 
 assert.ok(mainHeaderVersion, "src/main/header.txt missing @version");
 assert.equal(uiLibHeaderVersion, mainHeaderVersion, "src/ui-lib/header.txt @version must match src/main/header.txt");
 assert.equal(requireVersion, mainHeaderVersion, "src/main/header.txt @require version must match @version");
+assert.equal(requireFile, "S1Plus-UI.lib.js", "src/main/header.txt @require must target S1Plus-UI.lib.js");
 assert.equal(scriptVersion, mainHeaderVersion, "src/main/index.js SCRIPT_VERSION must match @version");
+assert.match(scriptReleaseDate || "", /^\d{4}-\d{2}-\d{2}$/, "src/main/index.js SCRIPT_RELEASE_DATE must be YYYY-MM-DD");
 assert.equal(pkgJson.version, mainHeaderVersion, "package.json version must match @version");
 
 // 3. Verify theme delete-hover icon asset wiring is never silently dropped (MAJOR 2 guardrail).

@@ -150,7 +150,12 @@ const { hooks } = createHarness({
   const start = src.indexOf("const resolveNuxRenderedThemeEvidence =");
   const end = src.indexOf("const injectNuxCompatibilityStyles =");
   assert.ok(
-    colorCode.length > 0 && start > 0 && end > start,
+    colorCode.length > 0 &&
+      colorCode.endsWith("};") &&
+      colorCode.includes("parseRgbaColor") &&
+      colorCode.includes("blendRgbaOver") &&
+      start > 0 &&
+      end > start,
     "未能定位深色对比度修复代码块。"
   );
   const contrastFixCode = colorCode + "\n" + src.slice(start, end);

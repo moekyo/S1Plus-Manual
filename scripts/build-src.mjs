@@ -32,49 +32,6 @@ const createWatchExtraFilesPlugin = (extraRelPaths) => ({
   },
 });
 
-const indentNonEmptyLines = (code, prefix = "  ") =>
-  code
-    .split("\n")
-    .map((line) => (line.length > 0 ? prefix + line : line))
-    .join("\n");
-
-const createMainIifeFormattingPlugin = () => ({
-  name: "s1p-main-iife-formatting",
-  transform(code, id) {
-    const rel = path.relative(repoRoot, id).replace(/\\/g, "/");
-    if (rel === "src/main/index.js") return null;
-    // Pure 0-indent ES modules: shift every non-empty line by 2 spaces so the IIFE body is uniformly indented.
-    if (rel.startsWith("src/shared/") || rel === "src/main/floating-controls/index.js") {
-      return { code: indentNonEmptyLines(code, "  "), map: null };
-    }
-    // Modules migrated from the original IIFE whose bodies are already at 2-space indent:
-    // align only col-0 wrapper lines (excluding import/export specifiers stripped by Rollup).
-    if (rel.startsWith("src/main/")) {
-      const aligned = code
-        .split("\n")
-        .map((line) => {
-          if (line.length === 0 || line.startsWith(" ")) return line;
-          if (/^(import|export)\s*\{/.test(line)) return line;
-          return "  " + line;
-        })
-        .join("\n");
-      return { code: aligned, map: null };
-    }
-    return null;
-  },
-  renderChunk(code) {
-    const iifeMarker = "(function () {\n";
-    const iifeIdx = code.indexOf(iifeMarker);
-    if (iifeIdx < 0) return code;
-    const head = code.slice(0, iifeIdx + iifeMarker.length);
-    let body = code.slice(iifeIdx + iifeMarker.length);
-    body = body
-      .replace(/^'use strict';\n/, '  "use strict";\n')
-      .replace(/^(const |let |function |async function |\/\/ |\/\*\*)/gm, "  $1");
-    return head + body;
-  },
-});
-
 const getBuildTargets = () => [
   {
     name: "S1Plus.js",
@@ -86,10 +43,7 @@ const getBuildTargets = () => [
       return {
         input: path.join(repoRoot, "src/main/index.js"),
         treeshake: false,
-        plugins: [
-          createWatchExtraFilesPlugin(this.extraWatchFiles),
-          createMainIifeFormattingPlugin(),
-        ],
+        plugins: [createWatchExtraFilesPlugin(this.extraWatchFiles)],
         onwarn(warning, warn) {
           if (warning.code === "THIS_IS_UNDEFINED") return;
           warn(warning);
@@ -98,7 +52,7 @@ const getBuildTargets = () => [
           file: this.outputFile,
           format: "iife",
           strict: true,
-          indent: false,
+          indent: "  ",
           sourcemap: false,
           banner,
           intro,

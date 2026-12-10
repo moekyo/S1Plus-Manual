@@ -89,7 +89,7 @@ src/
   - 字符数与拆前基线基本持平（波动 `< 1%`）。
 
 ### Phase 2（1–2 天）：抽离低耦合叶子模块（✅ 已完成）
-- 实际拆离：`src/shared/`（4 模块）→ `src/main/editor-paste/`（1,891 行）→ `src/main/floating-controls/`（36 行；悬浮控件主体 UI 已在 P2 迁入 `S1Plus-UI.lib.js`，主脚本仅剩 `manageFloatingControls` 调度入口）→ `src/main/theme/`（1,123 行）。
+- 实际拆离：`src/shared/`（4 模块）→ `src/main/editor-paste/`（1,894 行）→ `src/main/floating-controls/`（36 行；悬浮控件主体 UI 已在 P2 迁入 `S1Plus-UI.lib.js`，主脚本仅剩 `manageFloatingControls` 调度入口）→ `src/main/theme/`（1,122 行）。
 - **实测结果**：`src/main/index.js` 从 49,148 行降至 45,952 行（净减 3,196 行，整文件相对拆前 49,231 行净减 3,279 行），全量测试（70/70，含新增 `test-src-artifact-sync.js`）与 `scripts/verify-pure-move.js` 纯搬迁校验通过。
 
 ### Phase 3（2–3 天）：抽离中大型业务子系统

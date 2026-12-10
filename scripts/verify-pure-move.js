@@ -9,10 +9,16 @@
  * and the current working tree) so large code-move commits can prove that no
  * unintended logic edits slipped into the generated artifact.
  *
+ * Known blind spot: because every line is trimmed before comparison, leading
+ * or trailing whitespace changes inside multi-line template literals are
+ * invisible to this script. Do not use text/regex post-processing on chunks;
+ * rely on Rollup's AST-aware `output.indent`.
+ *
  * Usage:
- *   node scripts/verify-pure-move.js <baseRef> [headRef] [--file S1Plus.js]
+ *   node scripts/verify-pure-move.js <baseRef> [headRef] [--file S1Plus.js] [--strict] [--max-delta N]
  *
  * If [headRef] is omitted, compares <baseRef> against the working tree file.
+ * With --strict, exits with code 1 if total multiset delta exceeds --max-delta (default 0).
  */
 
 const fs = require("fs");
@@ -23,10 +29,18 @@ const repoRoot = path.resolve(__dirname, "..");
 const argv = process.argv.slice(2);
 
 let targetFile = "S1Plus.js";
+let strict = false;
+let maxDelta = 0;
 const positional = [];
 for (let i = 0; i < argv.length; i += 1) {
   if (argv[i] === "--file" && argv[i + 1]) {
     targetFile = argv[i + 1];
+    i += 1;
+  } else if (argv[i] === "--strict") {
+    strict = true;
+  } else if (argv[i] === "--max-delta" && argv[i + 1]) {
+    maxDelta = Number.parseInt(argv[i + 1], 10);
+    if (!Number.isFinite(maxDelta) || maxDelta < 0) maxDelta = 0;
     i += 1;
   } else {
     positional.push(argv[i]);
@@ -104,4 +118,12 @@ if (removed.length > 0) {
 if (added.length > 0) {
   console.log("\n+++ Added lines +++");
   added.forEach((l) => console.log(`+ ${l}`));
+}
+
+const totalDelta = removed.length + added.length;
+if (strict && totalDelta > maxDelta) {
+  console.error(
+    `[verify-pure-move] FAIL: multiset delta ${totalDelta} exceeds --max-delta ${maxDelta}`
+  );
+  process.exit(1);
 }
