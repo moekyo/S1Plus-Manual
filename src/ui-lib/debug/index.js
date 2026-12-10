@@ -1,4 +1,6 @@
-export const createDebugModule = ({
+export const createUiDebugModule = ({
+  IS_S1P_TEST_MODE,
+  isS1pStandaloneVerificationPage,
   SCRIPT_VERSION,
   S1P_UI_SHOWCASE_DATA,
   getS1pStaticIcon,
