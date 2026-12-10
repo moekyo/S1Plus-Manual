@@ -1,7 +1,7 @@
 # S1 Plus 合规瘦身、性能优化与模块化演进方案
 
-- **日期**：2026-12-08（P2 与 P0-4 第一批已于 2026-12-09 落地）
-- **状态**：**P0（1–3 及 4 第一批）与 P2 已完成；P1 已评估跳过；P0-4 第二批（同步初始化 idle 等价性）待定**——彻底回到非压缩可读源码发布（`≤ 2,097,152` 字符）
+- **日期**：2026-12-08（P2、P0-4 第一批与 bootstrap 埋点已于 2026-12-09 落地）
+- **状态**：**P0（1–3 及 4 第一批）与 P2 已完成；P1 已评估跳过；P0-4 第二批已取消；源码层模块化方案已定稿（见 `docs/plans/source-modularization-plan.md`）**——彻底回到非压缩可读源码发布（`≤ 2,097,152` 字符）
 - **适用范围**：`S1Plus.js`、`S1Plus-static-data.json`、`docs/adr/0002-release-artifact-minification.md`、`scripts/`、`tests/` 及后续 Greasy Fork Library
 - **目标**：
   1. 消除 Greasy Fork 书面规则下的下架风险（彻底停止用 Terser minify 绕过体积限制，回到非压缩可读源码发布）；
@@ -74,9 +74,9 @@
    - `tests/test-release-artifact-size.js` 已切换为硬断言：`S1Plus.js` 与 `S1Plus-UI.lib.js` 各自 `Array.from(code).length <= 2_097_152`，且禁止 minify（行数 ≥ 1000、最长行 ≤ 2000、无 `sourceMappingURL`）。
    - 已启用固定版本 Greasy Fork Library `@require` 白名单校验。
 3. **[已完成]** **补齐自动化次数栅栏**：已在 `scripts/bench-hotspots.js` 与测试套件中固化关键调用次数上限与读写分相位断言。
-4. **[已完成第一批 / 第二批待定]** **首屏轻量化收尾（仅限零时序风险项）**：
-   - **[已完成]** 第一批：在 `runInitializationTask` 中新增 `deferToIdle` + `scheduleInitializationIdleCallback`（`requestIdleCallback(..., { timeout: 1500 })`，不支持时回退 `setTimeout(..., 0)`），将 `start debug log collector`、`register auto-sync indicator debug api`、`auto-show debug panel if enabled` 3 项纯调试/UI 任务延后至 idle，并补充 `tests/test-init-idle-deferral.js` 覆盖调度行为与同步边界守卫。
-   - **[待定]** 第二批：`initialize sync system` 及跨标签同步初始化牵动 `startup sync freshness` / foreground probe gate 时序，待具备「idle 延后等价性」专项测试后再评估。
+4. **[已完成第一批 / 第二批已取消]** **首屏轻量化收尾（仅限零时序风险项）**：
+   - **[已完成]** 第一批：在 `runInitializationTask` 中新增 `deferToIdle` + `scheduleInitializationIdleCallback`（`requestIdleCallback(..., { timeout: 1500 })`，不支持时回退 `setTimeout(..., 0)`），将 `start debug log collector`、`register auto-sync indicator debug api`、`auto-show debug panel if enabled` 3 项纯调试/UI 任务延后至 idle，并补充 `tests/test-init-idle-deferral.js` 覆盖调度行为与同步边界守卫；同时已补齐 `initialization.bootstrap_ready` 埋点（`scriptStartMs` / `initStartMs` / `moduleLoadMs`）。
+   - **[已取消]** 第二批：真机诊断已证实 `services-ready` 整体仅 ~14ms，延后收益上限极低且牵动 `startup sync freshness` / foreground probe gate 时序，直接放弃。
 
 ---
 
@@ -130,6 +130,11 @@
 5. `@require` 的 `<LIB_ID>` 已替换为真实 Greasy Fork Library 数字 ID，且版本三方一致。
 
 **合并前置**：以上 1–5 全绿，且 `node scripts/check-release-artifact.js` 退出码为 0（当前因 `<LIB_ID>` 占位符按预期 exit 1）。
+
+---
+
+### 后续演进：源码层 `src/` 拆分 + Rollup 可读构建（方案已定稿）
+在不做浏览器扩展、不新增更多运行时 `@require` Library 的前提下，为解决 `S1Plus.js`（49,231 行）与 `S1Plus-UI.lib.js`（14,635 行）的单文件维护负担，下一步演进采用「开发态 `src/` 多文件 ES 模块 + 构建态 Rollup 无压缩扁平拼接回根目录两份合规源码」路线。详细目录规划、Phase 0–6 分阶段实施步骤与防呆护栏见 **`docs/plans/source-modularization-plan.md`**。
 
 ---
 
