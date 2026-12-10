@@ -61,6 +61,7 @@ export const createUiImageViewerModule = ({
   const S1P_LAYERED_MODAL_OPENING_CLASS = "s1p-modal-opening";
   const S1P_LAYERED_MODAL_CLOSING_CLASS = "s1p-modal-closing";
   const S1P_LAYERED_MODAL_ANIMATION_FALLBACK_GAP_MS = 60;
+  // --- 图片查看器图标 ---
   const SVG_ICON_ZOOM_OUT = getS1pStaticIcon("SVG_ICON_ZOOM_OUT");
   const SVG_ICON_ZOOM_IN = getS1pStaticIcon("SVG_ICON_ZOOM_IN");
   const SVG_ICON_CHEVRON_UP = getS1pStaticIcon("SVG_ICON_CHEVRON_UP");

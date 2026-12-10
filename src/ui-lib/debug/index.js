@@ -66,6 +66,7 @@ export const createUiDebugModule = ({
   createDatePicker,
   openTokenExpiryConfigModal,
 }) => {
+  // --- 通用 UI 图标 ---
   const SVG_ICON_RESIZE_DIAGONAL = getS1pStaticIcon("SVG_ICON_RESIZE_DIAGONAL");
   // --- 全局调试控制台 ---
   const DEBUG_MODE = false;

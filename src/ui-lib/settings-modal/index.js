@@ -167,6 +167,7 @@ export const createUiSettingsModalModule = ({
 }) => {
   const BOOKMARK_PANEL_PREVIEW_MAX_LENGTH = 150;
   const LINK_OPEN_MODE_HELP_TOOLTIP_TEXT = "查看各分类的适用范围";
+  // --- 通用 UI 图标 ---
   const SVG_ICON_HELP_CIRCLE = getS1pStaticIcon("SVG_ICON_HELP_CIRCLE");
   const SVG_ICON_EXTERNAL_LINK = getS1pStaticIcon("SVG_ICON_EXTERNAL_LINK");
   const SVG_ICON_SEARCH = getS1pStaticIcon("SVG_ICON_SEARCH");

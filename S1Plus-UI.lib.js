@@ -2760,6 +2760,7 @@ function createS1pUiModule(deps) {
   }) => {
     const BOOKMARK_PANEL_PREVIEW_MAX_LENGTH = 150;
     const LINK_OPEN_MODE_HELP_TOOLTIP_TEXT = "查看各分类的适用范围";
+    // --- 通用 UI 图标 ---
     const SVG_ICON_HELP_CIRCLE = getS1pStaticIcon("SVG_ICON_HELP_CIRCLE");
     const SVG_ICON_EXTERNAL_LINK = getS1pStaticIcon("SVG_ICON_EXTERNAL_LINK");
     const SVG_ICON_SEARCH = getS1pStaticIcon("SVG_ICON_SEARCH");
@@ -18213,6 +18214,7 @@ function createS1pUiModule(deps) {
     const S1P_LAYERED_MODAL_OPENING_CLASS = "s1p-modal-opening";
     const S1P_LAYERED_MODAL_CLOSING_CLASS = "s1p-modal-closing";
     const S1P_LAYERED_MODAL_ANIMATION_FALLBACK_GAP_MS = 60;
+    // --- 图片查看器图标 ---
     const SVG_ICON_ZOOM_OUT = getS1pStaticIcon("SVG_ICON_ZOOM_OUT");
     const SVG_ICON_ZOOM_IN = getS1pStaticIcon("SVG_ICON_ZOOM_IN");
     const SVG_ICON_CHEVRON_UP = getS1pStaticIcon("SVG_ICON_CHEVRON_UP");
@@ -22019,6 +22021,7 @@ function createS1pUiModule(deps) {
     createDatePicker,
     openTokenExpiryConfigModal,
   }) => {
+    // --- 通用 UI 图标 ---
     const SVG_ICON_RESIZE_DIAGONAL = getS1pStaticIcon("SVG_ICON_RESIZE_DIAGONAL");
     // --- 全局调试控制台 ---
     const DEBUG_MODE = false;
@@ -24723,6 +24726,7 @@ function createS1pUiModule(deps) {
     maxWidth: "min(560px, calc(100vw - 20px))",
     templateId: LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
   });
+  // --- 通用 UI 图标 ---
   const SVG_ICON_KEBAB = getS1pStaticIcon("SVG_ICON_KEBAB");
   const SVG_ICON_CHECK = getS1pStaticIcon("SVG_ICON_CHECK");
   const {

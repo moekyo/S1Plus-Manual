@@ -316,6 +316,7 @@ function createS1pUiModule(deps) {
     maxWidth: "min(560px, calc(100vw - 20px))",
     templateId: LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
   });
+  // --- 通用 UI 图标 ---
   const SVG_ICON_KEBAB = getS1pStaticIcon("SVG_ICON_KEBAB");
   const SVG_ICON_CHECK = getS1pStaticIcon("SVG_ICON_CHECK");
   const {
