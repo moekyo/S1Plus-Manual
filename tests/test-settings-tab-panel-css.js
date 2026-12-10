@@ -84,10 +84,9 @@ assert.match(
   /position:\s*absolute;[\s\S]*inset:\s*0;[\s\S]*background:\s*color-mix\(in srgb,\s*var\(--s1p-settings-content-bg,\s*var\(--s1p-bg\)\) 18%,\s*transparent\);/,
   "设置内二级弹窗应作为设置面板内部覆盖层，而不是全屏蒙版。"
 );
-assert.ok(
-  sourceCode.includes(
-    'modal.className = buildSettingsSecondaryModalClassName(\n      "s1p-confirm-modal",\n      "s1p-reading-progress-modal"'
-  ),
+assert.match(
+  sourceCode,
+  /modal\.className = buildSettingsSecondaryModalClassName\(\s*"s1p-confirm-modal",\s*"s1p-reading-progress-modal"/,
   "阅读记录详情应复用通用设置内二级弹窗结构。"
 );
 const secondaryGlassSelector =
@@ -115,10 +114,9 @@ assert.ok(
   ),
   "Token 配置必须使用标准二级内容壳的 compact 尺寸。"
 );
-assert.ok(
-  sourceCode.includes(
-    'content.className = buildS1pDialogContentClassName(\n      surfaceContext,\n      "wide"\n    );'
-  ),
+assert.match(
+  sourceCode,
+  /content\.className = buildS1pDialogContentClassName\(\s*surfaceContext,\s*"wide"\s*\);/,
   "阅读记录详情必须使用标准二级内容壳的 wide 尺寸。"
 );
 assert.ok(
