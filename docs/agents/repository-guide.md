@@ -4,11 +4,13 @@ Detailed guidance for AI coding agents working in this repository. Read this fil
 
 ## Project Shape
 
-S1 Plus is a non-minified userscript (`S1Plus.js`) paired with a shared-lexical-scope UI library (`S1Plus-UI.lib.js`, published as a Greasy Fork Library) for Tampermonkey and Violentmonkey ≥ 2.21. There is no bundler, compilation step, minifier, lint, or typecheck.
+S1 Plus is a non-minified userscript (`S1Plus.js`) paired with a shared-lexical-scope UI library (`S1Plus-UI.lib.js`, published as a Greasy Fork Library) for Tampermonkey and Violentmonkey ≥ 2.21. Source code lives as ES modules under `src/` (`src/shared/`, `src/main/`, `src/ui-lib/`) and is bundled into readable non-minified root artifacts via Rollup (`scripts/build-src.mjs`, no minifier/lint/typecheck).
 
 ## Development Commands
 
-- Edit `S1Plus.js` and `S1Plus-UI.lib.js` directly.
+- Edit source files under `src/` (never hand-edit generated `S1Plus.js` / `S1Plus-UI.lib.js`), then run `npm run build` (or `npm run watch` during local dev) and verify with `npm run build:check`.
+- Source/artifact sync & version lock test: `node tests/test-src-artifact-sync.js`
+- Pure-move refactor verifier: `node scripts/verify-pure-move.js <baseRef> [headRef]`
 - Local dev loader: run `node scripts/generate-local-loader.mjs` to generate `S1Plus-Local-Mac.user.js` or `S1Plus-Local-Windows.user.js`, which `@require`s local `S1Plus-UI.lib.js` and `S1Plus.js` in order.
 - Settings migration test: `node tests/settings-migration/test-settings-migration.js`
 - Settings semantics test: `node tests/test-settings-semantics-module.js`
@@ -194,16 +196,17 @@ Fallback polling (`initializeSettingsFallbackSync`) polls settings if `GM_addVal
 
 ## Release Workflow
 
-Use the `s1plus-release` skill for the metadata steps:
+Use the `s1plus-release` skill for the metadata steps (edit `src/` + `package.json`, then run `npm run build && npm run build:check`):
 
-1. `@version` metadata in `S1Plus.js` and `S1Plus-UI.lib.js` (kept equal)
-2. `SCRIPT_VERSION`, `SCRIPT_RELEASE_DATE`, and pinned `@require` version in `S1Plus.js`
+1. `@version` metadata in `src/main/header.txt` and `src/ui-lib/header.txt`, plus `version` in `package.json` (all kept equal)
+2. `SCRIPT_VERSION`, `SCRIPT_RELEASE_DATE` in `src/main/index.js`, and pinned `@require` version in `src/main/header.txt`
 3. `CHANGELOG.md`
-4. Welcome popup text in `showFirstTimeWelcomeIfNeeded`
+4. Welcome popup text in `showFirstTimeWelcomeIfNeeded` (`src/main/index.js`)
+5. Regenerate `S1Plus.js` and `S1Plus-UI.lib.js` with `npm run build` and verify `npm run build:check`
 
-Use the `userscript-release` skill to publish. Greasy Fork's **2,097,152-character** ceiling applies to **non-minified readable source** for both `S1Plus.js` and `S1Plus-UI.lib.js`. `scripts/build-release-source.js` performs a single-point `S1P_DEBUG_ENTRY_QUICK_ACCESS = false` flip to generate `dist/S1Plus.release.js`, `scripts/check-release-artifact.js` validates both files and their `@require`/`@resource` pins, and `scripts/publish-release-source.sh` pushes a linear commit to `release`. `release-min` and `terser` minification are retired. Pushing `main` never publishes.
+Use the `userscript-release` skill to publish. Greasy Fork's **2,097,152-character** ceiling applies to **non-minified readable source** for both `S1Plus.js` and `S1Plus-UI.lib.js`. `scripts/build-release-source.js` performs a single-point `S1P_DEBUG_ENTRY_QUICK_ACCESS = false` flip to generate `dist/S1Plus.release.js`, `scripts/check-release-artifact.js` runs `scripts/build-src.mjs --check` and validates both files, `package.json` version alignment, and `@require`/`@resource` pins, and `scripts/publish-release-source.sh` pushes a linear commit to `release`. `release-min` and `terser` minification are retired. Pushing `main` never publishes.
 
-When `S1Plus-static-data.json` or `S1Plus.css` changes, the `@resource` commit pin is updated for release in `S1Plus.js` and `tests/test-release-artifact-size.js` in the same commit. The local dev loader reads the working-tree resources directly, so development is unaffected.
+When `S1Plus-static-data.json` or `S1Plus.css` changes, the `@resource` commit pin is updated for release in `src/main/header.txt` (then `npm run build`) and `tests/test-release-artifact-size.js` in the same commit. The local dev loader reads the working-tree resources directly, so development is unaffected.
 
 ## Gotchas
 

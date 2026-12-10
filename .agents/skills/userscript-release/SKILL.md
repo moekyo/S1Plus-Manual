@@ -25,11 +25,17 @@ it.
 
 ## Facts that drive the steps
 
+- **Source-of-truth & build**: `S1Plus.js` and `S1Plus-UI.lib.js` are non-minified
+  readable Rollup outputs generated from `src/` via `npm run build` (`scripts/build-src.mjs`).
+  Always edit `src/main/header.txt`, `src/ui-lib/header.txt`, `src/main/index.js`, and
+  `package.json`, then run `npm run build && npm run build:check` — never hand-edit the
+  generated root files.
 - **Publish order is strict**: `S1Plus-UI.lib.js` @version `X.Y.Z` MUST be published
   to Greasy Fork Library **before** `S1Plus.js` `X.Y.Z` (whose `@require` pins
   `.../scripts/<LIB_ID>/X.Y.Z/S1Plus-UI.lib.js`).
-- **Three-way version lock**: `S1Plus-UI.lib.js` `@version` === `S1Plus.js` `@version`
-  === `@require` pin version in `S1Plus.js`.
+- **Four-way version lock**: `S1Plus-UI.lib.js` `@version` === `S1Plus.js` `@version`
+  === `@require` pin version in `S1Plus.js` === `package.json` `version` (plus
+  `SCRIPT_VERSION` in `src/main/index.js`).
 - Greasy Fork matches a push by ref: it builds
   `https://raw.githubusercontent.com/moekyo/S1Plus-Manual/<ref>/S1Plus.js` and
   compares that against the script's `sync_identifier`
@@ -53,21 +59,25 @@ it.
 
 ## Workflow
 
-1. Preflight. Read `S1Plus.js`, `S1Plus-UI.lib.js`, `CHANGELOG.md`, `README.md`;
-   confirm `// @version` in `S1Plus.js` equals `SCRIPT_VERSION` and `S1Plus-UI.lib.js`
-   `// @version`, `@require` has a numeric `<LIB_ID>`, the target version differs,
-   and the tree is clean. Stop and report on any mismatch or missing `<LIB_ID>`.
+1. Preflight. Run `npm run build:check` and read `src/main/header.txt`,
+   `src/ui-lib/header.txt`, `src/main/index.js`, `package.json`, `CHANGELOG.md`,
+   and `README.md`; confirm `// @version` in both headers equals `SCRIPT_VERSION`
+   and `package.json` `version`, `@require` has a numeric `<LIB_ID>`, the target
+   version differs, and the tree is clean. Stop and report on any mismatch or
+   missing `<LIB_ID>`.
 
-2. Guard the release invariants (after the version bump, before publishing):
+2. Guard the release invariants (after bumping `src/` + `package.json` and running `npm run build`, before publishing):
    ```bash
+   npm run build:check
    node scripts/build-release-source.js
    node scripts/check-release-artifact.js
    node tests/test-release-artifact-size.js
    node tests/test-release-debug-entry-gate.js
    ```
-   `check-release-artifact.js` verifies both `S1Plus.js` and `S1Plus-UI.lib.js`
-   stay within `2,097,152` characters/bytes, have zero top-level declaration
-   collisions, match the 3-way `@version` + `@require` pin, have valid `@resource`
+   `check-release-artifact.js` automatically runs `scripts/build-src.mjs --check`,
+   verifies both `S1Plus.js` and `S1Plus-UI.lib.js` stay within `2,097,152`
+   characters/bytes, have zero top-level declaration collisions, match the 4-way
+   `@version` + `@require` pin + `package.json` version, have valid `@resource`
    immutable commit URLs, and pass `node --check`. `build-release-source.js`
    flips `S1P_DEBUG_ENTRY_QUICK_ACCESS` to `false` in `dist/S1Plus.release.js`
    while preserving non-minified readable formatting.

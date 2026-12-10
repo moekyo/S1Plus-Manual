@@ -56,6 +56,21 @@ const readUserscriptHeader = (file, source) => {
   return match[0];
 };
 
+// Enforce src/ <-> generated root artifact byte-for-byte sync when checking default artifacts.
+const isCheckingDefaultArtifacts =
+  sourcePath === path.resolve(repoRoot, "S1Plus.js") && libArgs.length === 0;
+if (isCheckingDefaultArtifacts) {
+  const buildCheck = spawnSync(
+    process.execPath,
+    ["scripts/build-src.mjs", "--check"],
+    { cwd: repoRoot, encoding: "utf8" }
+  );
+  if (buildCheck.status !== 0) {
+    process.stderr.write(buildCheck.stderr || buildCheck.stdout || "");
+    fail("src/ and generated root artifacts are out of sync (scripts/build-src.mjs --check failed)");
+  }
+}
+
 try {
   const scopeResult = checkLibsAndMainScope({
     sourcePath,
@@ -137,6 +152,13 @@ if (!libVersion) {
 }
 if (libVersion !== sourceVersion) {
   fail(`@version mismatch: main ${sourceVersion}, S1Plus-UI.lib.js ${libVersion}`);
+}
+const pkgJsonPath = path.join(repoRoot, "package.json");
+if (fs.existsSync(pkgJsonPath)) {
+  const pkgVersion = JSON.parse(fs.readFileSync(pkgJsonPath, "utf8")).version;
+  if (pkgVersion !== sourceVersion) {
+    fail(`version mismatch: main @version ${sourceVersion}, package.json ${pkgVersion}`);
+  }
 }
 const uiLibDecls = extractTopLevelDeclarations(uiLibSource);
 if (uiLibDecls.length !== 1) {

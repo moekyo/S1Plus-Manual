@@ -1,0 +1,52 @@
+#!/usr/bin/env node
+"use strict";
+
+const assert = require("assert/strict");
+const fs = require("fs");
+const path = require("path");
+const { spawnSync } = require("child_process");
+
+const repoRoot = path.resolve(__dirname, "..");
+
+// 1. Verify src/ <-> root generated artifacts (S1Plus.js, S1Plus-UI.lib.js) are byte-for-byte in sync
+//    and all 23 test hooks are intact.
+const buildCheck = spawnSync(
+  process.execPath,
+  ["scripts/build-src.mjs", "--check"],
+  { cwd: repoRoot, encoding: "utf8" }
+);
+assert.equal(
+  buildCheck.status,
+  0,
+  `scripts/build-src.mjs --check failed:\n${buildCheck.stderr || buildCheck.stdout}`
+);
+
+// 2. Verify 4-way version lock across source-of-truth files:
+//    src/main/header.txt (@version + @require), src/ui-lib/header.txt (@version),
+//    src/main/index.js (SCRIPT_VERSION), and package.json (version).
+const mainHeader = fs.readFileSync(path.join(repoRoot, "src/main/header.txt"), "utf8");
+const uiLibHeader = fs.readFileSync(path.join(repoRoot, "src/ui-lib/header.txt"), "utf8");
+const mainEntry = fs.readFileSync(path.join(repoRoot, "src/main/index.js"), "utf8");
+const pkgJson = JSON.parse(fs.readFileSync(path.join(repoRoot, "package.json"), "utf8"));
+
+const mainHeaderVersion = mainHeader.match(/^\/\/ @version\s+(\S+)/m)?.[1];
+const uiLibHeaderVersion = uiLibHeader.match(/^\/\/ @version\s+(\S+)/m)?.[1];
+const requireVersion = mainHeader.match(/^\/\/ @require\s+\S+\/(\d+\.\d+\.\d+)\/S1Plus-UI\.lib\.js/m)?.[1];
+const scriptVersion = mainEntry.match(/const SCRIPT_VERSION = "([^"]+)";/)?.[1];
+
+assert.ok(mainHeaderVersion, "src/main/header.txt missing @version");
+assert.equal(uiLibHeaderVersion, mainHeaderVersion, "src/ui-lib/header.txt @version must match src/main/header.txt");
+assert.equal(requireVersion, mainHeaderVersion, "src/main/header.txt @require version must match @version");
+assert.equal(scriptVersion, mainHeaderVersion, "src/main/index.js SCRIPT_VERSION must match @version");
+assert.equal(pkgJson.version, mainHeaderVersion, "package.json version must match @version");
+
+// 3. Verify theme delete-hover icon asset wiring is never silently dropped (MAJOR 2 guardrail).
+assert.match(
+  mainEntry,
+  /configureThemeAssets\(\{\s*deleteHoverIcon:\s*SVG_ICON_DELETE_HOVER\s*\}\);/,
+  "src/main/index.js must wire SVG_ICON_DELETE_HOVER into configureThemeAssets()"
+);
+
+console.log(
+  `[test-src-artifact-sync] OK: src/ <-> root artifacts synced, 5-point version=${mainHeaderVersion} aligned, theme asset wiring intact`
+);

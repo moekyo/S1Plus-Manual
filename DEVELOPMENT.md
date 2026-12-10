@@ -4,12 +4,12 @@
 
 ## 1. 项目形态与约束
 
-- 架构：主脚本（`S1Plus.js`）+ 共享作用域 UI 库（`S1Plus-UI.lib.js`，作为 Greasy Fork Library）
-- 构建：无打包/编译/压缩步骤，直接编辑可读源码（发布前仅由 `scripts/build-release-source.js` 单点翻转调试开关生成 `dist/S1Plus.release.js`）
+- 架构：源码位于 `src/`（`src/shared/`、`src/main/`、`src/ui-lib/`），经 Rollup 非压缩扁平拼接生成根目录主脚本（`S1Plus.js`）+ 共享作用域 UI 库（`S1Plus-UI.lib.js`，作为 Greasy Fork Library）
+- 构建：`npm run build`（`node scripts/build-src.mjs`）生成可读源码产物，`npm run watch` 支持本地开发保存即重建，`npm run build:check` 校验源码与产物逐字节同步；发布前由 `scripts/build-release-source.js` 单点翻转调试开关生成 `dist/S1Plus.release.js`（不做压缩/混淆）
 - 运行环境：Tampermonkey / Violentmonkey ≥ 2.21（依赖 `@require` 共享词法作用域）
 - 核心依赖：Greasemonkey API（`GM_*`）+ 浏览器 DOM API
 
-这意味着所有改动都应以“可直接在浏览器执行”为前提，避免引入构建期依赖。
+注意：不要直接手改生成的 `S1Plus.js` / `S1Plus-UI.lib.js`，所有修改应在 `src/` 中完成并运行 `npm run build` 重新生成。
 
 ## 2. 本地开发（保存即生效）
 
@@ -763,13 +763,12 @@ sequenceDiagram
 
 ## 9. 发布清单
 
-1. 同步更新主脚本 `S1Plus.js` 与 UI 库 `S1Plus-UI.lib.js` 的元数据版本（`@version` 保持一致）
-2. 更新 `SCRIPT_VERSION`、`SCRIPT_RELEASE_DATE` 与主脚本 `@require` 中的固定版本号
+1. 在源码处同步更新版本号：`src/main/header.txt`（`@version` 与 `@require` 固定版本段）、`src/ui-lib/header.txt`（`@version`）、`src/main/index.js`（`SCRIPT_VERSION` 与 `SCRIPT_RELEASE_DATE`）以及 `package.json`（`version`）
+2. 更新欢迎弹窗文案 `showFirstTimeWelcomeIfNeeded`（`src/main/index.js`）并运行 `npm run build && npm run build:check` 重新生成 `S1Plus.js` 与 `S1Plus-UI.lib.js`
 3. 更新 `CHANGELOG.md`
-4. 更新欢迎弹窗文案 `showFirstTimeWelcomeIfNeeded`
-5. 运行全量测试与发布校验（`node scripts/build-release-source.js && node scripts/check-release-artifact.js`）
-6. 更新 `README.md` 与本开发文档（若行为变更）
-7. 先发布 `S1Plus-UI.lib.js` 到 Greasy Fork Library，再通过 `scripts/publish-release-source.sh --version X.Y.Z` 推送 `release` 分支发布主脚本
+4. 运行全量测试与发布校验（`node scripts/build-release-source.js && node scripts/check-release-artifact.js`）
+5. 更新 `README.md` 与本开发文档（若行为变更）
+6. 先发布 `S1Plus-UI.lib.js` 到 Greasy Fork Library，再通过 `scripts/publish-release-source.sh --version X.Y.Z` 推送 `release` 分支发布主脚本
 
 ## 10. 常见坑位
 

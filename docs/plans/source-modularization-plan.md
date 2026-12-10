@@ -1,7 +1,7 @@
 # S1 Plus 源码层模块化拆分与 Rollup 可读构建方案
 
 - **日期**：2026-12-09
-- **状态**：**方案已定稿，待进入 Phase 1**（前置建议：`refactor/compliant-ui-lib` 完成自用观察期或另开独立分支推进）
+- **状态**：**Phase 1 + Phase 2 已完成（`refactor/source-modularization` 分支），待进入 Phase 3**
 - **关联文档**：`docs/plans/performance-and-modularization-plan.md`、`docs/plans/p2-ui-lib-deps-inventory.md`
 - **适用范围**：`src/`（新增源码目录）、`S1Plus.js`、`S1Plus-UI.lib.js`、`package.json`、`scripts/build-src.mjs`、`scripts/check-release-artifact.js`、`tests/`
 
@@ -31,6 +31,7 @@ P2 拆出 `S1Plus-UI.lib.js` 后，Greasy Fork 的合规与体积红线已经解
 2. **双产物作用域契约不变**：
    - `S1Plus.js`：`format: "iife"` + `banner` 注入 `src/main/header.txt`，维持顶层 0 声明。
    - `S1Plus-UI.lib.js`：通过薄包装/后处理确保顶层严格 **1 个声明**（`function createS1pUiModule(deps) { ... }`），无 `@grant`/`@resource`/`@match`，直接通过 `scripts/check-release-artifact.js` 与 `scripts/check-top-level-scope.js`。
+   - **双产物共享工具的刻意保留**：`escapeHTML`、`sanitizeRecordObject` 等基础函数在 `S1Plus.js`（来自 `src/shared/`）和 `S1Plus-UI.lib.js`（位于 `createS1pUiModule` 闭包内）各保留一份；由于两份脚本需独立加载且 UI 库受限于「顶层严格 1 个声明」，后续 Phase 5 不得尝试跨产物去重而破坏该硬约束。
 3. **不破坏既有 CommonJS 测试环境**：`package.json` 显式声明 `"type": "commonjs"`，确保全部 69 个 CommonJS 测试行为不变（并消除 Node 24 向上目录探测 `package.json` 的问题）；构建脚本采用 `.mjs`。
 4. **测试钩子完整保留**：构建脚本在写出产物后校验 23 处 `/*__S1P_TEST_HOOK_0__*/`–`/*__S1P_TEST_HOOK_22__*/` 注释均完好存在，防止 Rollup 优化误删或移动。
 5. **不削弱任何同步架构不变量**：`syncBaselineBoundary`、`s1pSyncImportBoundary` 等隔离闭包形态在拆分后原样保留，`tests/check-sync-architectural-invariants.js` 的 INV-1..INV-6 必须原样通过。
@@ -87,9 +88,9 @@ src/
   - 全量 **69 / 69** 测试、`scripts/check-top-level-scope.js`、`scripts/bench-hotspots.js` 全部通过；
   - 字符数与拆前基线基本持平（波动 `< 1%`）。
 
-### Phase 2（1–2 天）：抽离低耦合叶子模块
-- 拆离顺序：`src/shared/` → `src/main/editor-paste/`（~1,900 行）→ `src/main/floating-controls/`（~1,260 行）→ `src/main/theme/`（~1,200 行）。
-- **验收标准**：验证 Rollup 跨文件 `import`/`export` 的命名稳定性与可读性，主入口率先减少 ~5,000+ 行，全量 69 测试全绿。
+### Phase 2（1–2 天）：抽离低耦合叶子模块（✅ 已完成）
+- 实际拆离：`src/shared/`（4 模块）→ `src/main/editor-paste/`（1,891 行）→ `src/main/floating-controls/`（36 行；悬浮控件主体 UI 已在 P2 迁入 `S1Plus-UI.lib.js`，主脚本仅剩 `manageFloatingControls` 调度入口）→ `src/main/theme/`（1,123 行）。
+- **实测结果**：`src/main/index.js` 从 49,148 行降至 45,952 行（净减 3,196 行，整文件相对拆前 49,231 行净减 3,279 行），全量测试（70/70，含新增 `test-src-artifact-sync.js`）与 `scripts/verify-pure-move.js` 纯搬迁校验通过。
 
 ### Phase 3（2–3 天）：抽离中大型业务子系统
 - 拆离顺序：`src/main/debug/` → `src/main/navbar/` → `src/main/image-viewer/` → `src/main/page-effects/` → `src/main/init/`。

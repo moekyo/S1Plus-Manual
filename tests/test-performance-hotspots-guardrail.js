@@ -127,16 +127,33 @@ const { hooks } = createHarness({
 
 // 3. Guardrail: applyNuxDarkTextContrastFix must batch reads before writes (<= 1 forced style recalc).
 {
-  const colorStart = src.indexOf("const parseRgbaColor =");
-  const blendStart = src.indexOf("const blendRgbaOver =", colorStart);
-  const colorEnd = blendStart > 0 ? src.indexOf("\n};", blendStart) + 3 : -1;
+  const extractBalancedBlock = (source, startMarker, endFnMarker) => {
+    const startIdx = source.indexOf(startMarker);
+    const fnIdx = startIdx >= 0 ? source.indexOf(endFnMarker, startIdx) : -1;
+    if (startIdx < 0 || fnIdx < 0) return "";
+    const braceStart = source.indexOf("{", fnIdx);
+    if (braceStart < 0) return "";
+    let depth = 0;
+    for (let i = braceStart; i < source.length; i += 1) {
+      if (source[i] === "{") depth += 1;
+      else if (source[i] === "}") {
+        depth -= 1;
+        if (depth === 0) {
+          const semi = source[i + 1] === ";" ? i + 2 : i + 1;
+          return source.slice(startIdx, semi);
+        }
+      }
+    }
+    return "";
+  };
+  const colorCode = extractBalancedBlock(src, "const parseRgbaColor =", "const blendRgbaOver =");
   const start = src.indexOf("const resolveNuxRenderedThemeEvidence =");
   const end = src.indexOf("const injectNuxCompatibilityStyles =");
   assert.ok(
-    colorStart > 0 && colorEnd > colorStart && start > 0 && end > start,
+    colorCode.length > 0 && start > 0 && end > start,
     "未能定位深色对比度修复代码块。"
   );
-  const contrastFixCode = src.slice(colorStart, colorEnd) + "\n" + src.slice(start, end);
+  const contrastFixCode = colorCode + "\n" + src.slice(start, end);
 
   let styleRecalcTriggers = 0;
   let styleDirty = false;

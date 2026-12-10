@@ -1,4 +1,4 @@
-// --- [新增] 悬浮控件管理器 ---
+// --- 悬浮控件管理器 ---
 export const createFloatingControlsManager = ({
   getSettings,
   createCustomFloatingControls,

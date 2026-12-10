@@ -25,7 +25,7 @@
 // ==/UserScript==
 
 (function () {
-'use strict';
+  "use strict";
 
   // 记录脚本主体开始执行的时刻（performance.now 以 navigationStart 为原点）。
   // 只读内存时间，不触碰 DOM/GM 存储，保证验证页早退路径仍是零副作用。
@@ -80,176 +80,176 @@
     return;
   }
 
-// --- [新增] SHA-256 哈希计算库 (基于 Web Crypto API) ---
-/**
- * 计算字符串的 SHA-256 哈希值。
- * @param {string} message - 要计算哈希的字符串。
- * @returns {Promise<string>} 64个字符的十六进制哈希字符串。
- */
-const sha256 = async (message) => {
-  // 将消息编码为 Uint8Array
-  const msgUint8 = new TextEncoder().encode(message);
-  // 使用 subtle.digest 进行哈希计算
-  const hashBuffer = await crypto.subtle.digest("SHA-256", msgUint8);
-  // 将 ArrayBuffer 转换为字节数组
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  // 将字节数组转换为十六进制字符串
-  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
-};
+  // --- [新增] SHA-256 哈希计算库 (基于 Web Crypto API) ---
+  /**
+   * 计算字符串的 SHA-256 哈希值。
+   * @param {string} message - 要计算哈希的字符串。
+   * @returns {Promise<string>} 64个字符的十六进制哈希字符串。
+   */
+  const sha256 = async (message) => {
+    // 将消息编码为 Uint8Array
+    const msgUint8 = new TextEncoder().encode(message);
+    // 使用 subtle.digest 进行哈希计算
+    const hashBuffer = await crypto.subtle.digest("SHA-256", msgUint8);
+    // 将 ArrayBuffer 转换为字节数组
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    // 将字节数组转换为十六进制字符串
+    return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+  };
 
-// --- [新增] 确定性JSON序列化与哈希计算辅助函数 ---
+  // --- [新增] 确定性JSON序列化与哈希计算辅助函数 ---
 
-/**
- * 对对象进行深度排序，确保键的顺序一致，以便生成稳定的哈希值。
- * @param {any} obj 要排序的对象。
- * @returns {any} 键已排序的对象。
- */
-const deterministicSort = (obj) => {
-  if (typeof obj !== "object" || obj === null) {
-    return obj;
-  }
-  if (Array.isArray(obj)) {
-    return obj.map(deterministicSort);
-  }
-  const sortedKeys = Object.keys(obj).sort();
-  const newObj = Object.create(null);
-  for (const key of sortedKeys) {
-    newObj[key] = deterministicSort(obj[key]);
-  }
-  return newObj;
-};
-
-/**
- * HTML 文本节点转义，避免将用户数据直接作为 HTML 解析。
- * @param {any} value
- * @returns {string}
- */
-const escapeHTML = (value) =>
-  String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-
-/**
- * HTML 属性值转义（当前与文本转义策略一致，语义上便于区分用途）。
- * @param {any} value
- * @returns {string}
- */
-const escapeAttr = (value) => escapeHTML(value);
-
-// 绝对链接白名单策略（收紧版）：
-// 1) 允许任意 https 链接；
-// 2) 允许同源 http 链接（兼容极少数同源回退场景）；
-// 3) 不允许 mailto/tel/ftp 等协议，降低钓鱼或非预期跳转面。
-const isAllowedAbsoluteUrl = (parsedUrl) => {
-  if (parsedUrl.protocol === "https:") {
-    return true;
-  }
-  if (parsedUrl.protocol === "http:") {
-    return parsedUrl.origin === window.location.origin;
-  }
-  return false;
-};
-
-const getSafeUrlAttributeValue = (
-  value,
-  { allowEmpty = true } = {}
-) => {
-  const trimmedValue = String(value ?? "").trim();
-  if (!trimmedValue) {
-    return allowEmpty ? "" : null;
-  }
-
-  // 协议相对 URL 会继承当前协议，容易引入不受控跳转，按不安全处理。
-  if (/^\/\//.test(trimmedValue)) {
-    return null;
-  }
-
-  // 锚点与站内相对路径默认允许。
-  if (
-    /^#/.test(trimmedValue) ||
-    /^\//.test(trimmedValue) ||
-    /^\?/.test(trimmedValue) ||
-    /^\.\.?\//.test(trimmedValue)
-  ) {
-    return trimmedValue;
-  }
-
-  try {
-    const parsedUrl = new URL(trimmedValue, window.location.origin);
-    return isAllowedAbsoluteUrl(parsedUrl) ? trimmedValue : null;
-  } catch (e) {
-    return null;
-  }
-};
-
-const isSafeUrlAttributeValue = (value, options = undefined) =>
-  getSafeUrlAttributeValue(value, options) !== null;
-
-const isObjectRecord = (value) =>
-  Boolean(value) && typeof value === "object" && !Array.isArray(value);
-
-// 避免通过导入数据中的特殊键污染对象原型链。
-const UNSAFE_RECORD_KEYS = new Set(["__proto__", "prototype", "constructor"]);
-
-const isUnsafeRecordKey = (key) => UNSAFE_RECORD_KEYS.has(String(key));
-
-const hasUnsafeRecordKeys = (value) =>
-  isObjectRecord(value) &&
-  Object.keys(value).some((key) => isUnsafeRecordKey(key));
-
-const sanitizeRecordObject = (value) => {
-  if (!isObjectRecord(value)) {
-    return {};
-  }
-  const sanitized = {};
-  Object.keys(value).forEach((key) => {
-    if (isUnsafeRecordKey(key)) {
-      return;
+  /**
+   * 对对象进行深度排序，确保键的顺序一致，以便生成稳定的哈希值。
+   * @param {any} obj 要排序的对象。
+   * @returns {any} 键已排序的对象。
+   */
+  const deterministicSort = (obj) => {
+    if (typeof obj !== "object" || obj === null) {
+      return obj;
     }
-    sanitized[key] = value[key];
-  });
-  return sanitized;
-};
+    if (Array.isArray(obj)) {
+      return obj.map(deterministicSort);
+    }
+    const sortedKeys = Object.keys(obj).sort();
+    const newObj = Object.create(null);
+    for (const key of sortedKeys) {
+      newObj[key] = deterministicSort(obj[key]);
+    }
+    return newObj;
+  };
 
-const normalizeCustomNavLinks = (links = []) => {
-  if (!Array.isArray(links)) {
-    return [];
-  }
+  /**
+   * HTML 文本节点转义，避免将用户数据直接作为 HTML 解析。
+   * @param {any} value
+   * @returns {string}
+   */
+  const escapeHTML = (value) =>
+    String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
 
-  return links.reduce((acc, link) => {
-    if (!isObjectRecord(link)) {
+  /**
+   * HTML 属性值转义（当前与文本转义策略一致，语义上便于区分用途）。
+   * @param {any} value
+   * @returns {string}
+   */
+  const escapeAttr = (value) => escapeHTML(value);
+
+  // 绝对链接白名单策略（收紧版）：
+  // 1) 允许任意 https 链接；
+  // 2) 允许同源 http 链接（兼容极少数同源回退场景）；
+  // 3) 不允许 mailto/tel/ftp 等协议，降低钓鱼或非预期跳转面。
+  const isAllowedAbsoluteUrl = (parsedUrl) => {
+    if (parsedUrl.protocol === "https:") {
+      return true;
+    }
+    if (parsedUrl.protocol === "http:") {
+      return parsedUrl.origin === window.location.origin;
+    }
+    return false;
+  };
+
+  const getSafeUrlAttributeValue = (
+    value,
+    { allowEmpty = true } = {}
+  ) => {
+    const trimmedValue = String(value ?? "").trim();
+    if (!trimmedValue) {
+      return allowEmpty ? "" : null;
+    }
+
+    // 协议相对 URL 会继承当前协议，容易引入不受控跳转，按不安全处理。
+    if (/^\/\//.test(trimmedValue)) {
+      return null;
+    }
+
+    // 锚点与站内相对路径默认允许。
+    if (
+      /^#/.test(trimmedValue) ||
+      /^\//.test(trimmedValue) ||
+      /^\?/.test(trimmedValue) ||
+      /^\.\.?\//.test(trimmedValue)
+    ) {
+      return trimmedValue;
+    }
+
+    try {
+      const parsedUrl = new URL(trimmedValue, window.location.origin);
+      return isAllowedAbsoluteUrl(parsedUrl) ? trimmedValue : null;
+    } catch (e) {
+      return null;
+    }
+  };
+
+  const isSafeUrlAttributeValue = (value, options = undefined) =>
+    getSafeUrlAttributeValue(value, options) !== null;
+
+  const isObjectRecord = (value) =>
+    Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
+  // 避免通过导入数据中的特殊键污染对象原型链。
+  const UNSAFE_RECORD_KEYS = new Set(["__proto__", "prototype", "constructor"]);
+
+  const isUnsafeRecordKey = (key) => UNSAFE_RECORD_KEYS.has(String(key));
+
+  const hasUnsafeRecordKeys = (value) =>
+    isObjectRecord(value) &&
+    Object.keys(value).some((key) => isUnsafeRecordKey(key));
+
+  const sanitizeRecordObject = (value) => {
+    if (!isObjectRecord(value)) {
+      return {};
+    }
+    const sanitized = {};
+    Object.keys(value).forEach((key) => {
+      if (isUnsafeRecordKey(key)) {
+        return;
+      }
+      sanitized[key] = value[key];
+    });
+    return sanitized;
+  };
+
+  const normalizeCustomNavLinks = (links = []) => {
+    if (!Array.isArray(links)) {
+      return [];
+    }
+
+    return links.reduce((acc, link) => {
+      if (!isObjectRecord(link)) {
+        return acc;
+      }
+
+      const name = String(link.name ?? "").trim();
+      const href = getSafeUrlAttributeValue(link.href, { allowEmpty: false });
+      if (!name || !href) {
+        return acc;
+      }
+
+      acc.push({ name, href });
       return acc;
-    }
+    }, []);
+  };
 
-    const name = String(link.name ?? "").trim();
-    const href = getSafeUrlAttributeValue(link.href, { allowEmpty: false });
-    if (!name || !href) {
-      return acc;
-    }
+  const normalizeNumericId = (value) => {
+    const normalized = String(value ?? "").trim();
+    return /^\d+$/.test(normalized) ? normalized : "";
+  };
 
-    acc.push({ name, href });
-    return acc;
-  }, []);
-};
+  const extractUidFromProfileHref = (href) => {
+    const uidMatch = String(href || "").match(/space-uid-(\d+)/);
+    return uidMatch && uidMatch[1] ? uidMatch[1] : "";
+  };
 
-const normalizeNumericId = (value) => {
-  const normalized = String(value ?? "").trim();
-  return /^\d+$/.test(normalized) ? normalized : "";
-};
-
-const extractUidFromProfileHref = (href) => {
-  const uidMatch = String(href || "").match(/space-uid-(\d+)/);
-  return uidMatch && uidMatch[1] ? uidMatch[1] : "";
-};
-
-const createEditorPasteModule = ({
+  const createEditorPasteModule = ({
   s1pRecordDiagnosticEvent,
   showMessage,
   getGlobalToastRoot,
-}) => {
+  }) => {
   // --- 剪贴板图片上传兼容补丁 ---
   // 论坛快速回复上传器把 paste 绑定在 document.body 上，并固定把附件代码写进
   // #fastpostmessage；浮动回复弹窗（#fwin_content_reply）的 #postmessage 没有自己的上传器。
@@ -2138,147 +2138,147 @@ const createEditorPasteModule = ({
     initializeReplyPopupImagePaste,
     initializeAdvancedEditorImagePaste,
   };
-};
+  };
 
-// --- [新增] 悬浮控件管理器 ---
-const createFloatingControlsManager = ({
-  getSettings,
-  createCustomFloatingControls,
-  floatingControlsInteractionCleanupMap,
-}) => {
-  const manageFloatingControls = () => {
-    const settings = getSettings();
-    const shouldEnableEnhancedControls =
-      settings.enableGeneralSettings === true &&
-      settings.enhanceFloatingControls === true;
-    // 根据设置，切换body上的class，从而激活不同的CSS规则
-    document.body.classList.toggle(
-      "s1p-enhanced-controls-active",
-      shouldEnableEnhancedControls
-    );
+  // --- 悬浮控件管理器 ---
+  const createFloatingControlsManager = ({
+    getSettings,
+    createCustomFloatingControls,
+    floatingControlsInteractionCleanupMap,
+  }) => {
+    const manageFloatingControls = () => {
+      const settings = getSettings();
+      const shouldEnableEnhancedControls =
+        settings.enableGeneralSettings === true &&
+        settings.enhanceFloatingControls === true;
+      // 根据设置，切换body上的class，从而激活不同的CSS规则
+      document.body.classList.toggle(
+        "s1p-enhanced-controls-active",
+        shouldEnableEnhancedControls
+      );
 
-    if (shouldEnableEnhancedControls) {
-      // 如果设置为开启，则调用创建函数（它内部有防重复机制）
-      createCustomFloatingControls();
-    } else {
-      // 如果设置为关闭，则确保移除脚本创建的控件
-      const existingWrapper = document.getElementById("s1p-floating-controls-wrapper");
-      if (existingWrapper instanceof HTMLElement) {
-        const cleanupInteraction =
-          floatingControlsInteractionCleanupMap.get(existingWrapper);
-        if (typeof cleanupInteraction === "function") {
-          cleanupInteraction();
+      if (shouldEnableEnhancedControls) {
+        // 如果设置为开启，则调用创建函数（它内部有防重复机制）
+        createCustomFloatingControls();
+      } else {
+        // 如果设置为关闭，则确保移除脚本创建的控件
+        const existingWrapper = document.getElementById("s1p-floating-controls-wrapper");
+        if (existingWrapper instanceof HTMLElement) {
+          const cleanupInteraction =
+            floatingControlsInteractionCleanupMap.get(existingWrapper);
+          if (typeof cleanupInteraction === "function") {
+            cleanupInteraction();
+          }
+          existingWrapper.remove();
         }
-        existingWrapper.remove();
       }
-    }
-  };
-
-  return { manageFloatingControls };
-};
-
-const parseRgbaColor = (colorText) => {
-  const colorTextSafe = String(colorText || "").trim();
-  const namedColorMap = {
-    black: "#000000",
-    white: "#ffffff",
-    transparent: "rgba(0, 0, 0, 0)",
-  };
-  if (Object.prototype.hasOwnProperty.call(namedColorMap, colorTextSafe.toLowerCase())) {
-    return parseRgbaColor(namedColorMap[colorTextSafe.toLowerCase()]);
-  }
-  const bareHexMatch = colorTextSafe.match(/^([0-9a-f]{3}|[0-9a-f]{6})$/i);
-  if (bareHexMatch) {
-    return parseRgbaColor(`#${bareHexMatch[1]}`);
-  }
-  const hexMatch = colorTextSafe.match(/^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i);
-  if (hexMatch) {
-    const hex = hexMatch[1];
-    const expandHex = (input) =>
-      input.length <= 4
-        ? input
-          .split("")
-          .map((char) => `${char}${char}`)
-          .join("")
-        : input;
-    const normalizedHex = expandHex(hex);
-    const hasAlpha = normalizedHex.length === 8;
-    const alphaHex = hasAlpha ? normalizedHex.slice(6, 8) : "ff";
-    return {
-      r: Number.parseInt(normalizedHex.slice(0, 2), 16),
-      g: Number.parseInt(normalizedHex.slice(2, 4), 16),
-      b: Number.parseInt(normalizedHex.slice(4, 6), 16),
-      a: Number.parseInt(alphaHex, 16) / 255,
     };
-  }
-  const rgbMatch = colorTextSafe.match(
-    /^rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)(?:\s*,\s*(\d*\.?\d+))?\s*\)$/i
-  );
-  if (!rgbMatch) {
-    return null;
-  }
 
-  const toChannel = (raw) =>
-    Math.max(0, Math.min(255, Math.round(Number.parseFloat(raw))));
-  const alphaRaw = Number.parseFloat(rgbMatch[4]);
-  return {
-    r: toChannel(rgbMatch[1]),
-    g: toChannel(rgbMatch[2]),
-    b: toChannel(rgbMatch[3]),
-    a: Number.isFinite(alphaRaw) ? Math.max(0, Math.min(1, alphaRaw)) : 1,
+    return { manageFloatingControls };
   };
-};
 
-const toLinearSrgb = (channel) => {
-  const normalized = Math.max(0, Math.min(255, channel)) / 255;
-  return normalized <= 0.04045
-    ? normalized / 12.92
-    : ((normalized + 0.055) / 1.055) ** 2.4;
-};
+  const parseRgbaColor = (colorText) => {
+    const colorTextSafe = String(colorText || "").trim();
+    const namedColorMap = {
+      black: "#000000",
+      white: "#ffffff",
+      transparent: "rgba(0, 0, 0, 0)",
+    };
+    if (Object.prototype.hasOwnProperty.call(namedColorMap, colorTextSafe.toLowerCase())) {
+      return parseRgbaColor(namedColorMap[colorTextSafe.toLowerCase()]);
+    }
+    const bareHexMatch = colorTextSafe.match(/^([0-9a-f]{3}|[0-9a-f]{6})$/i);
+    if (bareHexMatch) {
+      return parseRgbaColor(`#${bareHexMatch[1]}`);
+    }
+    const hexMatch = colorTextSafe.match(/^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i);
+    if (hexMatch) {
+      const hex = hexMatch[1];
+      const expandHex = (input) =>
+        input.length <= 4
+          ? input
+            .split("")
+            .map((char) => `${char}${char}`)
+            .join("")
+          : input;
+      const normalizedHex = expandHex(hex);
+      const hasAlpha = normalizedHex.length === 8;
+      const alphaHex = hasAlpha ? normalizedHex.slice(6, 8) : "ff";
+      return {
+        r: Number.parseInt(normalizedHex.slice(0, 2), 16),
+        g: Number.parseInt(normalizedHex.slice(2, 4), 16),
+        b: Number.parseInt(normalizedHex.slice(4, 6), 16),
+        a: Number.parseInt(alphaHex, 16) / 255,
+      };
+    }
+    const rgbMatch = colorTextSafe.match(
+      /^rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)(?:\s*,\s*(\d*\.?\d+))?\s*\)$/i
+    );
+    if (!rgbMatch) {
+      return null;
+    }
 
-const getRelativeLuminance = (color) =>
-  0.2126 * toLinearSrgb(color.r) +
-  0.7152 * toLinearSrgb(color.g) +
-  0.0722 * toLinearSrgb(color.b);
-
-const getContrastRatio = (colorA, colorB) => {
-  const luminanceA = getRelativeLuminance(colorA);
-  const luminanceB = getRelativeLuminance(colorB);
-  const lighter = Math.max(luminanceA, luminanceB);
-  const darker = Math.min(luminanceA, luminanceB);
-  return (lighter + 0.05) / (darker + 0.05);
-};
-
-const blendRgbaOver = (foreground, background) => {
-  const fgAlpha = Math.max(0, Math.min(1, Number(foreground.a) || 0));
-  const bgAlpha = Math.max(0, Math.min(1, Number(background.a) || 1));
-  const outAlpha = fgAlpha + bgAlpha * (1 - fgAlpha);
-  if (outAlpha <= 0) {
-    return { r: 0, g: 0, b: 0, a: 0 };
-  }
-  return {
-    r: Math.round(
-      (foreground.r * fgAlpha + background.r * bgAlpha * (1 - fgAlpha)) /
-      outAlpha
-    ),
-    g: Math.round(
-      (foreground.g * fgAlpha + background.g * bgAlpha * (1 - fgAlpha)) /
-      outAlpha
-    ),
-    b: Math.round(
-      (foreground.b * fgAlpha + background.b * bgAlpha * (1 - fgAlpha)) /
-      outAlpha
-    ),
-    a: outAlpha,
+    const toChannel = (raw) =>
+      Math.max(0, Math.min(255, Math.round(Number.parseFloat(raw))));
+    const alphaRaw = Number.parseFloat(rgbMatch[4]);
+    return {
+      r: toChannel(rgbMatch[1]),
+      g: toChannel(rgbMatch[2]),
+      b: toChannel(rgbMatch[3]),
+      a: Number.isFinite(alphaRaw) ? Math.max(0, Math.min(1, alphaRaw)) : 1,
+    };
   };
-};
 
-let s1pThemeDeleteHoverIcon = "";
-const configureThemeAssets = ({ deleteHoverIcon } = {}) => {
+  const toLinearSrgb = (channel) => {
+    const normalized = Math.max(0, Math.min(255, channel)) / 255;
+    return normalized <= 0.04045
+      ? normalized / 12.92
+      : ((normalized + 0.055) / 1.055) ** 2.4;
+  };
+
+  const getRelativeLuminance = (color) =>
+    0.2126 * toLinearSrgb(color.r) +
+    0.7152 * toLinearSrgb(color.g) +
+    0.0722 * toLinearSrgb(color.b);
+
+  const getContrastRatio = (colorA, colorB) => {
+    const luminanceA = getRelativeLuminance(colorA);
+    const luminanceB = getRelativeLuminance(colorB);
+    const lighter = Math.max(luminanceA, luminanceB);
+    const darker = Math.min(luminanceA, luminanceB);
+    return (lighter + 0.05) / (darker + 0.05);
+  };
+
+  const blendRgbaOver = (foreground, background) => {
+    const fgAlpha = Math.max(0, Math.min(1, Number(foreground.a) || 0));
+    const bgAlpha = Math.max(0, Math.min(1, Number(background.a) || 1));
+    const outAlpha = fgAlpha + bgAlpha * (1 - fgAlpha);
+    if (outAlpha <= 0) {
+      return { r: 0, g: 0, b: 0, a: 0 };
+    }
+    return {
+      r: Math.round(
+        (foreground.r * fgAlpha + background.r * bgAlpha * (1 - fgAlpha)) /
+        outAlpha
+      ),
+      g: Math.round(
+        (foreground.g * fgAlpha + background.g * bgAlpha * (1 - fgAlpha)) /
+        outAlpha
+      ),
+      b: Math.round(
+        (foreground.b * fgAlpha + background.b * bgAlpha * (1 - fgAlpha)) /
+        outAlpha
+      ),
+      a: outAlpha,
+    };
+  };
+
+  let s1pThemeDeleteHoverIcon = "";
+  const configureThemeAssets = ({ deleteHoverIcon } = {}) => {
   if (typeof deleteHoverIcon === "string") {
     s1pThemeDeleteHoverIcon = deleteHoverIcon;
   }
-};
+  };
 
   // --- S1 NUX 兼容性检测 ---
   let isS1NuxEnabled = false;
@@ -3369,7 +3369,7 @@ const configureThemeAssets = ({ deleteHoverIcon } = {}) => {
     return isEnabled;
   };
 
-const SCRIPT_VERSION = "7.2.6";
+  const SCRIPT_VERSION = "7.2.6";
   const SCRIPT_RELEASE_DATE = "2026-12-02";
   // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区，一次点击即可打开；
   // 发布产物由 scripts/build-release-artifact.js 把这里翻成 false，回落到原来的

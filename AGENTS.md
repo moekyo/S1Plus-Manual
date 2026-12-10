@@ -4,10 +4,9 @@ Compact entry guide for AI coding agents in this repository. Default to this fil
 
 ## Project Snapshot
 
-- S1 Plus is a single-file Tampermonkey/Greasemonkey userscript for the Stage1st forum.
-- Main source: `S1Plus.js`.
-- No build step, bundler, lint, or typecheck.
-- Edit source directly and verify with focused Node tests or manual browser testing.
+- S1 Plus is a non-minified Tampermonkey/Violentmonkey userscript (`S1Plus.js`) paired with a shared-lexical-scope UI library (`S1Plus-UI.lib.js`) for the Stage1st forum.
+- **Source of truth**: ES modules under `src/` (`src/shared/`, `src/main/`, `src/ui-lib/`). Root `S1Plus.js` and `S1Plus-UI.lib.js` are **generated readable Rollup artifacts** (non-minified, scope-hoisted) committed alongside `src/`.
+- Build pipeline: `npm run build` (`node scripts/build-src.mjs`), `npm run watch` (incremental local dev), and `npm run build:check` (byte-for-byte drift check). No minifier, lint, or typecheck.
 
 ## On-Demand Docs
 
@@ -28,7 +27,8 @@ Do not preload every document below. Pick the smallest relevant source after ins
 
 ## Essential Rules
 
-- All runtime logic lives in `S1Plus.js`; do not introduce a build pipeline.
+- **Edit `src/`, never hand-edit generated `S1Plus.js` or `S1Plus-UI.lib.js` directly.** After editing `src/`, run `npm run build` and verify `npm run build:check` passes so root artifacts stay byte-for-byte synced with `src/`.
+- Keep builds strictly Greasy Fork compliant: Rollup non-minified readable output only, zero bundler runtime wrappers, no `sourceMappingURL`/`sourceURL`, no inline Base64, and `<= 2,097,152` chars/bytes per output file.
 - Use the `s1p` prefix for CSS classes, IDs, storage keys, and functions.
 - Settings reads/writes must go through `getSettings()`, `getSettingsForWrite()`, and `saveSettings()`.
 - When adding a setting, update both `defaultSettings` and `buildNormalizedSettings()`.
@@ -40,6 +40,9 @@ Do not preload every document below. Pick the smallest relevant source after ins
 ## Common Commands
 
 ```bash
+npm run build
+npm run build:check
+node tests/test-src-artifact-sync.js
 node tests/settings-migration/test-settings-migration.js
 node tests/test-startup-sync-freshness.js
 node tests/test-foreground-remote-probe.js
