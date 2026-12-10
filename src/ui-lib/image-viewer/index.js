@@ -1,6 +1,6 @@
-import { isSafeUrlAttributeValue } from "../../shared/sanitize.js";
-
-export const createImageViewerModule = ({
+export const createUiImageViewerModule = ({
+  IS_S1P_TEST_MODE,
+  isSafeUrlAttributeValue,
   blurFocusAfterEscClose,
   buildModalCloseButtonHtml,
   S1P_IMAGE_VIEWER_IMAGE_SELECTOR,

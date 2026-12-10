@@ -4,6 +4,7 @@
 const assert = require("assert/strict");
 const {
   createHarness,
+  extractFunctionBlock,
   sourceCode,
   toPlainObject,
 } = require("./s1plus-test-helpers");
@@ -144,12 +145,16 @@ assert.deepEqual(
   "正在关闭时不应重新启动关闭动画。"
 );
 
-const viewerClusterStart = sourceCode.indexOf("const s1pImageViewerState = {");
-const viewerClusterEnd = sourceCode.indexOf("const renameAuthorLinks =");
+const viewerClusterBlock = extractFunctionBlock(
+  sourceCode,
+  "const createUiImageViewerModule = ({" 
+);
 assert.ok(
-  viewerClusterStart >= 0 && viewerClusterEnd > viewerClusterStart,
+  viewerClusterBlock && viewerClusterBlock.includes("const s1pImageViewerState = {"),
   "应能定位图片查看器实现簇以检查 seam。"
 );
+const viewerClusterStart = sourceCode.indexOf(viewerClusterBlock);
+const viewerClusterEnd = viewerClusterStart + viewerClusterBlock.length;
 const sourceOutsideViewerCluster =
   sourceCode.slice(0, viewerClusterStart) + sourceCode.slice(viewerClusterEnd);
 assert.doesNotMatch(

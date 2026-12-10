@@ -89,8 +89,8 @@ const STANDARD_GLOBALS = new Set([
   "HTMLTableRowElement", "HTMLFormElement", "HTMLSpanElement", "SVGElement",
   "DocumentFragment", "DOMParser", "XMLSerializer", "NodeFilter", "TreeWalker",
   "Range", "Selection", "MutationObserver", "ResizeObserver", "IntersectionObserver",
-  "CSS", "CSSStyleDeclaration", "DOMRect", "Image", "Audio", "Option",
-  "ClipboardEvent", "DataTransfer", "MediaQueryList", "createImageBitmap",
+  "CSS", "CSSStyleDeclaration", "DOMRect", "DOMMatrix", "DOMMatrixReadOnly", "Image", "Audio", "Option",
+  "ClipboardEvent", "DataTransfer", "MediaQueryList", "TouchEvent", "createImageBitmap",
   // Userscript GM_* APIs
   "GM_getValue", "GM_setValue", "GM_deleteValue", "GM_listValues",
   "GM_addValueChangeListener", "GM_removeValueChangeListener",

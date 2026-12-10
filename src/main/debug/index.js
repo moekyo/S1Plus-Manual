@@ -37,7 +37,7 @@ export const createDebugModule = ({
   updateSyncDiagnosticsPanel,
   updateLastSyncTimeDisplay,
   openS1pImageViewer,
-  s1pImageViewer,
+  getS1pImageViewer,
   s1pReadSyncLockEvidence,
   s1pReadSharedLockReceipts,
   s1pWriteSharedLockReceipt,
@@ -1734,7 +1734,7 @@ export const createDebugModule = ({
       viewer.setAttribute("aria-hidden", "true");
     });
 
-    s1pImageViewer.closeImmediately();
+    getS1pImageViewer().closeImmediately();
   };
 
   const getSectionRendererByKey = (key) => () => {
