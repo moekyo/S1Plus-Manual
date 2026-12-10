@@ -21,6 +21,18 @@ assert.equal(
   `scripts/build-src.mjs --check failed:\n${buildCheck.stderr || buildCheck.stdout}`
 );
 
+// 1b. Verify all extracted modules under src/shared/ and src/main/ declare or import every non-global identifier.
+const boundaryCheck = spawnSync(
+  process.execPath,
+  ["scripts/check-module-boundaries.js"],
+  { cwd: repoRoot, encoding: "utf8" }
+);
+assert.equal(
+  boundaryCheck.status,
+  0,
+  `scripts/check-module-boundaries.js failed:\n${boundaryCheck.stderr || boundaryCheck.stdout}`
+);
+
 // 2. Verify 4-way version lock across source-of-truth files:
 //    src/main/header.txt (@version + @require), src/ui-lib/header.txt (@version),
 //    src/main/index.js (SCRIPT_VERSION), and package.json (version).

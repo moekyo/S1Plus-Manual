@@ -2,27 +2,13 @@
 "use strict";
 
 const assert = require("assert/strict");
-const { sourceCodeWithResources: sourceCode } = require("./s1plus-test-helpers");
+const { sourceCodeWithResources: sourceCode, extractFunctionBlock } = require("./s1plus-test-helpers");
 
 const expectMatch = (pattern, message) => {
   assert.match(sourceCode, pattern, message);
 };
 
-const extractArrowBlock = (source, anchor) => {
-  const start = source.indexOf(anchor);
-  if (start === -1) return "";
-  const openBrace = source.indexOf("{", start);
-  let depth = 0;
-  for (let i = openBrace; i < source.length; i++) {
-    if (source[i] === "{") depth += 1;
-    else if (source[i] === "}") {
-      depth -= 1;
-      if (depth === 0) return source.slice(start, i + 2);
-    }
-  }
-  return "";
-};
-const navbarSyncButtonBlock = extractArrowBlock(
+const navbarSyncButtonBlock = extractFunctionBlock(
   sourceCode,
   "const updateNavbarSyncButton = () => {"
 );

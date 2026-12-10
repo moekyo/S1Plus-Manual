@@ -661,6 +661,97 @@ const createHarness = ({
 
 const toPlainObject = (value) => JSON.parse(JSON.stringify(value));
 
+const extractFunctionBlock = (source, anchor) => {
+  const start = source.indexOf(anchor);
+  if (start === -1) return "";
+  const openBrace = source.indexOf("{", start);
+  if (openBrace === -1) return "";
+  let depth = 0;
+  let state = "code"; // code | single | double | template | lineComment | blockComment
+  const templateBraceDepths = [];
+  for (let i = openBrace; i < source.length; i++) {
+    const ch = source[i];
+    const next = source[i + 1];
+    if (state === "lineComment") {
+      if (ch === "\n") state = "code";
+      continue;
+    }
+    if (state === "blockComment") {
+      if (ch === "*" && next === "/") {
+        state = "code";
+        i += 1;
+      }
+      continue;
+    }
+    if (state === "single" || state === "double") {
+      if (ch === "\\") {
+        i += 1;
+        continue;
+      }
+      if ((state === "single" && ch === "'") || (state === "double" && ch === '"')) {
+        state = "code";
+      }
+      continue;
+    }
+    if (state === "template") {
+      if (ch === "\\") {
+        i += 1;
+        continue;
+      }
+      if (ch === "`") {
+        state = "code";
+        continue;
+      }
+      if (ch === "$" && next === "{") {
+        templateBraceDepths.push(depth);
+        depth += 1;
+        state = "code";
+        i += 1;
+      }
+      continue;
+    }
+    if (ch === "/" && next === "/") {
+      state = "lineComment";
+      i += 1;
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      state = "blockComment";
+      i += 1;
+      continue;
+    }
+    if (ch === "'") {
+      state = "single";
+      continue;
+    }
+    if (ch === '"') {
+      state = "double";
+      continue;
+    }
+    if (ch === "`") {
+      state = "template";
+      continue;
+    }
+    if (ch === "{") {
+      depth += 1;
+    } else if (ch === "}") {
+      depth -= 1;
+      if (
+        templateBraceDepths.length > 0 &&
+        depth === templateBraceDepths[templateBraceDepths.length - 1]
+      ) {
+        templateBraceDepths.pop();
+        state = "template";
+        continue;
+      }
+      if (depth === 0) {
+        return source.slice(start, i + 2);
+      }
+    }
+  }
+  return "";
+};
+
 module.exports = {
   sourceCode,
   mainSourceCode,
@@ -674,4 +765,5 @@ module.exports = {
   composeUserscriptRuntimeSource,
   createHarness,
   toPlainObject,
+  extractFunctionBlock,
 };

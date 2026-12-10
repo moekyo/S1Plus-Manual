@@ -4,7 +4,7 @@
 const assert = require("assert/strict");
 const fs = require("fs");
 const path = require("path");
-const { sourceCodeWithCss: sourceCode } = require("./s1plus-test-helpers");
+const { sourceCodeWithCss: sourceCode, extractFunctionBlock } = require("./s1plus-test-helpers");
 
 const nuxCss = fs.readFileSync(
   path.join(__dirname, "..", "S1 NUX.css"),
@@ -140,24 +140,11 @@ assert.match(
   /const requestNavbarLayoutReconcile = \(\) => \{[\s\S]*?navbarLayoutReconcileRequest\(\)/,
   "通知入口必须只转发到已注册的 scheduler。"
 );
-const extractArrowBlock = (source, anchor) => {
-  const start = source.indexOf(anchor);
-  assert.notEqual(start, -1, `未能定位 ${anchor}`);
-  const openBrace = source.indexOf("{", start);
-  let depth = 0;
-  for (let i = openBrace; i < source.length; i++) {
-    if (source[i] === "{") depth += 1;
-    else if (source[i] === "}") {
-      depth -= 1;
-      if (depth === 0) return source.slice(start, i + 2);
-    }
-  }
-  assert.fail(`未能闭合 ${anchor}`);
-};
-const updateNavbarSyncButtonBlock = extractArrowBlock(
+const updateNavbarSyncButtonBlock = extractFunctionBlock(
   sourceCode,
   "const updateNavbarSyncButton = () => {"
 );
+assert.ok(updateNavbarSyncButtonBlock, "未能定位 updateNavbarSyncButton 代码块。");
 assert.match(
   updateNavbarSyncButtonBlock,
   /requestNavbarLayoutReconcile\(\)/,

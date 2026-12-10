@@ -94,12 +94,18 @@ src/
 
 ### Phase 3（2–3 天）：抽离中大型业务子系统（✅ 已完成）
 - 实际拆离：`src/main/debug/index.js`（2,477 行）→ `src/main/navbar/index.js`（1,392 行）→ `src/main/image-viewer/index.js`（3,795 行）→ `src/main/page-effects/{scroll-guard,dom-effects,settings-semantics,projection}.js`（4 文件，共 2,262 行）→ `src/main/init/index.js`（1,059 行）。
-- **实测结果**：`src/main/index.js` 从 45,952 行降至 35,595 行（Phase 3 净减 10,357 行，累计相对拆前 49,231 行净减 13,636 行）；`S1Plus.js` 1,720,733 字符 / 1,784,294 字节（距 2,097,152 上限仍有 376,419 字符 / 17.9% 余量）；`S1Plus-UI.lib.js` 仍与拆前逐字节一致；AST `TemplateElement` 1,296/1,296 零差异；70/70 全量测试与 `scripts/bench-hotspots.js` 全绿。
-- **原则**：纯搬迁与显式依赖导入，不在搬迁提交中夹带业务逻辑改写（同步将 3 处依赖相邻函数名作切片终点的静态正则测试升级为平衡括号块提取，零断言削弱）。
+- **实测结果**：
+  - `src/main/index.js` 从 45,952 行降至 35,595 行（Phase 3 净减 10,357 行，累计相对拆前 49,231 行净减 13,636 行）；
+  - 产物字符增长：`S1Plus.js` 在 Phase 3 从 1,682,488 字符（`2c3fa87`）增至 **1,720,733 字符 / 1,784,294 字节**（**+38,245 字符 / +2.27%**，**+596 行**，主要为工厂壳、返回对象、解构与 getter 桥接），距 `2,097,152` 上限余量由 414,664 字符（19.8%）收窄至 **376,419 字符（17.9%）**；`S1Plus-UI.lib.js` 仍与拆前逐字节一致；
+  - 校验全绿：AST `TemplateElement` 1,296/1,296 零差异；新增 `scripts/check-module-boundaries.js`（纳入 `check-release-artifact.js` 与 `test-src-artifact-sync.js`），15 个已抽离模块 0 个未声明自由标识符；70/70 全量测试与 `scripts/bench-hotspots.js` 全绿。
+- **原则**：纯搬迁与显式依赖导入，不在搬迁提交中夹带业务逻辑改写（同步将 3 处依赖相邻函数名作切片终点的静态正则测试升级为词法安全的 `extractFunctionBlock`，零断言削弱）。
 
 ### Phase 4（3–4 天）：抽离核心数据与同步引擎（高不变量区）
 - 拆出 `src/main/core-data/` 与 `src/main/sync/`（锁、心跳、生命周期围栏、基线与派生需求、传输层、调度器、引擎与 Facade）。
-- **硬门禁**：`tests/check-sync-architectural-invariants.js` 的 INV-1..INV-6 必须原样通过，不放宽任何断言。
+- **硬门禁**：
+  - `tests/check-sync-architectural-invariants.js` 的 INV-1..INV-6 必须原样通过，不放宽任何断言；
+  - `scripts/check-module-boundaries.js` 强制校验 0 未声明自由标识符，防止 Rollup scope hoisting 导致的隐式外层耦合；
+  - **体积余量红线**：每阶段结束后必须记录 `S1Plus.js` 字符数与距 `2,097,152` 上限余量；**若余量跌破 250,000 字符，立即暂停纯搬迁工厂包装，转为直接 ES 模块导出或真正的结构减重**（Phase 4 优先使用最小依赖面与直接引用，避免多余的 `(...args) => f(...args)` 包装与宽工厂壳膨胀）。
 
 ### Phase 5（2–3 天）：拆分 `src/ui-lib/` 内部
 - 将 14,635 行的 `src/ui-lib/index.js` 按页签与组件拆为 `settings-modal/`、`popovers/`、`post-actions/`、`dialogs/`。

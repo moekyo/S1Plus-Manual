@@ -246,6 +246,7 @@
   };
 
   const createEditorPasteModule = ({
+  IS_S1P_TEST_MODE,
   s1pRecordDiagnosticEvent,
   showMessage,
   getGlobalToastRoot,
@@ -13292,6 +13293,7 @@
   };
 
   const createInitModule = ({
+    s1pBootstrapStartedAtMs,
     DOM_OBSERVER_DEBOUNCE_MS,
     OBSERVER_INCREMENTAL_THREAD_ROW_LIMIT,
     OBSERVER_INCREMENTAL_POST_TABLE_LIMIT,
@@ -49715,6 +49717,7 @@
     initializeReplyPopupImagePaste,
     initializeAdvancedEditorImagePaste,
   } = createEditorPasteModule({
+    IS_S1P_TEST_MODE,
     s1pRecordDiagnosticEvent,
     showMessage,
     getGlobalToastRoot,
@@ -49832,6 +49835,7 @@
   }
 
   const { runS1PlusInitializer } = createInitModule({
+    s1pBootstrapStartedAtMs,
     DOM_OBSERVER_DEBOUNCE_MS,
     OBSERVER_INCREMENTAL_THREAD_ROW_LIMIT,
     OBSERVER_INCREMENTAL_POST_TABLE_LIMIT,

@@ -9,6 +9,7 @@ import {
 } from "../theme/index.js";
 
 export const createInitModule = ({
+  s1pBootstrapStartedAtMs,
   DOM_OBSERVER_DEBOUNCE_MS,
   OBSERVER_INCREMENTAL_THREAD_ROW_LIMIT,
   OBSERVER_INCREMENTAL_POST_TABLE_LIMIT,

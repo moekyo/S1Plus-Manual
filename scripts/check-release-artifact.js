@@ -69,6 +69,15 @@ if (isCheckingDefaultArtifacts) {
     process.stderr.write(buildCheck.stderr || buildCheck.stdout || "");
     fail("src/ and generated root artifacts are out of sync (scripts/build-src.mjs --check failed)");
   }
+  const boundaryCheck = spawnSync(
+    process.execPath,
+    ["scripts/check-module-boundaries.js"],
+    { cwd: repoRoot, encoding: "utf8" }
+  );
+  if (boundaryCheck.status !== 0) {
+    process.stderr.write(boundaryCheck.stderr || boundaryCheck.stdout || "");
+    fail("extracted modules have undeclared free identifiers (scripts/check-module-boundaries.js failed)");
+  }
 }
 
 try {

@@ -1,4 +1,5 @@
 export const createEditorPasteModule = ({
+IS_S1P_TEST_MODE,
 s1pRecordDiagnosticEvent,
 showMessage,
 getGlobalToastRoot,

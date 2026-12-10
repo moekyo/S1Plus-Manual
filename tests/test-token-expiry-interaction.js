@@ -2,7 +2,7 @@
 "use strict";
 
 const assert = require("assert/strict");
-const { createHarness, sourceCode } = require("./s1plus-test-helpers");
+const { createHarness, sourceCode, extractFunctionBlock } = require("./s1plus-test-helpers");
 
 const { sandbox, hooks } = createHarness({
   hookErrorMessage: "未能从 S1Plus.js 暴露 Token 交互测试 seam。",
@@ -114,23 +114,8 @@ const testSaveIsAfterCandidateValidation = () => {
   );
 };
 
-const extractArrowBlock = (source, anchor) => {
-  const start = source.indexOf(anchor);
-  if (start === -1) return "";
-  const openBrace = source.indexOf("{", start);
-  let depth = 0;
-  for (let i = openBrace; i < source.length; i++) {
-    if (source[i] === "{") depth += 1;
-    else if (source[i] === "}") {
-      depth -= 1;
-      if (depth === 0) return source.slice(start, i + 2);
-    }
-  }
-  return "";
-};
-
 const testReminderActionsAreTruthful = () => {
-  const reminderBlock = extractArrowBlock(
+  const reminderBlock = extractFunctionBlock(
     sourceCode,
     "const checkTokenExpiry = () => {"
   );
