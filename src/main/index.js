@@ -307,8 +307,8 @@ const getS1pNavigationType = () => {
 const getReloadScrollGuardPageKey = () => {
   try {
     return `${window.location?.origin || ""}${window.location?.pathname || ""}${
-      window.location?.search || ""
-    }`;
+        window.location?.search || ""
+      }`;
   } catch (error) {
     return "";
   }
@@ -3637,8 +3637,8 @@ const clearReadingProgressModalEscHandler = () => {
   );
 };
 const BACKGROUND_SYNC_OWNER_ID = `tab_${Date.now()}_${Math.random()
-  .toString(36)
-  .slice(2, 8)}`;
+    .toString(36)
+    .slice(2, 8)}`;
 const BACKGROUND_SYNC_LOCK_KEY = "s1p_background_sync_lock";
 const BACKGROUND_SYNC_LOCK_TTL_MS = 45 * 1000;
 const BACKGROUND_SYNC_LOCK_HEARTBEAT_MS = 10 * 1000;
@@ -4079,18 +4079,18 @@ const NAVBAR_SYNC_ALERT_SESSION_DISMISS_KEY =
 const SETTINGS_CROSS_TAB_SIGNAL_KEY = "s1p_settings_refresh_signal";
 const CORE_DATA_CROSS_TAB_SIGNAL_KEY = "s1p_core_data_refresh_signal";
 const SYNC_RUNTIME_CONTEXT_ID = `s1p_context_${Date.now()}_${Math.random()
-  .toString(36)
-  .slice(2)}`;
+    .toString(36)
+    .slice(2)}`;
 const SYNC_RUNTIME_SESSION_ID = `s1p_session_${Date.now()}_${Math.random()
-  .toString(36)
-  .slice(2)}`;
+    .toString(36)
+    .slice(2)}`;
 const SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID = `s1p_tab_${Date.now()}_${Math.random()
-  .toString(36)
-  .slice(2)}`;
+    .toString(36)
+    .slice(2)}`;
 const SYNC_RUNTIME_TAB_LINEAGE_KEY = "s1p_sync_runtime_tab_lineage_id";
 const SYNC_RUNTIME_FALLBACK_TAB_LINEAGE_ID = `s1p_tab_lineage_${Date.now()}_${Math.random()
-  .toString(36)
-  .slice(2)}`;
+    .toString(36)
+    .slice(2)}`;
 const BACKGROUND_OPEN_THREAD_HINTS_KEY = "s1p_background_open_thread_hints";
 const BACKGROUND_OPEN_THREAD_HINT_TTL_MS = 5 * 60 * 1000;
 const SYNC_BASELINE_STATE_KEY = "s1p_sync_baseline_state";
@@ -5301,26 +5301,26 @@ const buildReadProgressStartupSummaryDisplay = (summary) => {
     summary.passiveBackgroundOpened === true ? "yes" : "no";
   const candidate = summary.firstVisibleCandidate
     ? `${summary.firstVisibleCandidate}@${formatReadProgressDebugCompactTime(
-        summary.firstVisibleCandidateAt
-      )}`
+          summary.firstVisibleCandidateAt
+        )}`
     : "none";
   const firstVisibilityChange = summary.firstVisibilityChange
     ? `${summary.firstVisibilityChange}@${formatReadProgressDebugCompactTime(
-        summary.firstVisibilityChangeAt
-      )}`
+          summary.firstVisibilityChangeAt
+        )}`
     : "none";
   const firstPageshow = summary.firstPageshowAt
     ? `${summary.firstPageshowKind || "normal"}@${formatReadProgressDebugCompactTime(
-        summary.firstPageshowAt
-      )}`
+          summary.firstPageshowAt
+        )}`
     : "none";
   const firstFocus = summary.firstFocusAt
     ? formatReadProgressDebugCompactTime(summary.firstFocusAt)
     : "none";
   const confirmation = summary.firstConfirmationReason
     ? `${summary.firstConfirmationReason}@${formatReadProgressDebugCompactTime(
-        summary.firstConfirmationAt
-      )}`
+          summary.firstConfirmationAt
+        )}`
     : "none";
   const queuedWrite = summary.queuedWrite
     ? `yes@${formatReadProgressDebugCompactTime(summary.queuedWriteAt)}`
@@ -6753,13 +6753,13 @@ const buildRemoteSyncWriterSummary = (writer) => {
   const parts = [
     `设备=${normalizedWriter.deviceId}`,
     `动作=${getAutoSyncCompletionActionDescription(
-      normalizedWriter.action || "unknown"
-    )}`,
+        normalizedWriter.action || "unknown"
+      )}`,
     `模式=${getSyncTraceScopeLabel(
-      normalizedWriter.syncMode
-        ? `${normalizedWriter.syncMode}_auto_sync`
-        : "auto_sync"
-    )}`,
+        normalizedWriter.syncMode
+          ? `${normalizedWriter.syncMode}_auto_sync`
+          : "auto_sync"
+      )}`,
   ];
   if (normalizedWriter.threadId) {
     parts.push(`帖子=${normalizedWriter.threadId}`);
@@ -6948,15 +6948,15 @@ const getBackgroundSyncSchedulerDiagnosticsSnapshot = ({
   if (pendingCleanup.status) {
     cleanupParts.push(
       `待同步=${formatSyncDiagnosticCodeLabel(pendingCleanup.status)}:${
-        getAutoSyncCompletionReasonDescription(pendingCleanup.reason)
-      }`
+          getAutoSyncCompletionReasonDescription(pendingCleanup.reason)
+        }`
     );
   }
   if (sharedDebounceCleanup.status) {
     cleanupParts.push(
       `共享调度=${formatSyncDiagnosticCodeLabel(sharedDebounceCleanup.status)}:${
-        getAutoSyncCompletionReasonDescription(sharedDebounceCleanup.reason)
-      }`
+          getAutoSyncCompletionReasonDescription(sharedDebounceCleanup.reason)
+        }`
     );
   }
   if (normalizedCleanup.followUpQueued === true) {
@@ -7063,8 +7063,8 @@ const getReadProgressWriteStatsTabKey = () => {
     return storedKey;
   }
   const generatedKey = `${READ_PROGRESS_WRITE_STATS_GM_PREFIX}${Date.now()}:${Math.random()
-    .toString(36)
-    .slice(2, 10)}`;
+      .toString(36)
+      .slice(2, 10)}`;
   try {
     window.sessionStorage?.setItem(
       READ_PROGRESS_WRITE_STATS_TAB_SESSION_KEY,
@@ -7283,8 +7283,8 @@ const buildReadProgressWriteStatsRows = () => {
     [
       "阅读进度分片写入",
       `本页 ${describeReadProgressRecentWrites(
-        ownWindow
-      )}｜全体 ${describeReadProgressRecentWrites(allWindow)}`,
+          ownWindow
+        )}｜全体 ${describeReadProgressRecentWrites(allWindow)}`,
     ],
     [
       "阅读进度写入累计",
@@ -7426,8 +7426,8 @@ const buildSyncDiagnosticsRows = (diagnostics) => {
       "共享调度租约",
       schedulerOwnerLeaseUntil
         ? `${formatSyncTime(schedulerOwnerLeaseUntil)} (${formatSyncDiagnosticDuration(
-            schedulerSnapshot.ownerLeaseRemainingMs
-          )})`
+              schedulerSnapshot.ownerLeaseRemainingMs
+            )})`
         : "—",
     ],
     ["共享调度执行时间", formatSyncTime(schedulerDueAt)],
@@ -7447,8 +7447,8 @@ const buildSyncDiagnosticsRows = (diagnostics) => {
       diagnostics.lastSharedSchedulerCoveredGeneration ||
       diagnostics.lastSharedSchedulerCoveredLastModified
         ? `代次=${diagnostics.lastSharedSchedulerCoveredGeneration || 0} | ${formatSyncTime(
-            diagnostics.lastSharedSchedulerCoveredLastModified
-          )}`
+              diagnostics.lastSharedSchedulerCoveredLastModified
+            )}`
         : "—",
     ],
     [
@@ -7490,20 +7490,20 @@ const buildSyncDiagnosticsRows = (diagnostics) => {
       "最近阅读确认",
       diagnostics.lastReadProgressConfirmationReason
         ? `${formatSyncTime(
-            diagnostics.lastReadProgressConfirmationTimestamp
-          )} | ${diagnostics.lastReadProgressConfirmationReason}`
+              diagnostics.lastReadProgressConfirmationTimestamp
+            )} | ${diagnostics.lastReadProgressConfirmationReason}`
         : "—",
     ],
     [
       "最近核心数据收敛",
       diagnostics.lastCoreDataSnapshotResyncTimestamp
         ? `${formatSyncTime(
-            diagnostics.lastCoreDataSnapshotResyncTimestamp
-          )} | ${
-            diagnostics.lastCoreDataSnapshotResyncKeys.length > 0
-              ? diagnostics.lastCoreDataSnapshotResyncKeys.join(", ")
-              : "—"
-          }`
+              diagnostics.lastCoreDataSnapshotResyncTimestamp
+            )} | ${
+              diagnostics.lastCoreDataSnapshotResyncKeys.length > 0
+                ? diagnostics.lastCoreDataSnapshotResyncKeys.join(", ")
+                : "—"
+            }`
         : "—",
     ],
     ["最近探测", formatSyncTime(diagnostics.lastProbeTimestamp)],
@@ -8897,10 +8897,10 @@ const recordSyncTraceEvent = (phase = "", options = {}) => {
     const consoleMessage =
       options.consoleMessage
         ? `${baseConsoleMessage} [${getSyncRuntimeContextSummary()}]${
-            detailSummary && options.omitDetailsInConsole !== true
-              ? ` 详情：${detailSummary}`
-              : ""
-          }`
+              detailSummary && options.omitDetailsInConsole !== true
+                ? ` 详情：${detailSummary}`
+                : ""
+            }`
         : baseConsoleMessage;
     s1pDiagnosticConsoleWrite = true;
     try { console[level](s1pSanitizeLogValue(consoleMessage)); }
@@ -11400,8 +11400,8 @@ const startAutoSyncIndicatorCycle = (source = "", options = {}) => {
     AUTO_SYNC_INDICATOR_SOURCE_BACKGROUND;
   const lastResolvedSnapshot = buildAutoSyncIndicatorLastResolvedSnapshot(current);
   const token = `${BACKGROUND_SYNC_OWNER_ID}_${Date.now()}_${Math.random()
-    .toString(36)
-    .slice(2, 7)}`;
+      .toString(36)
+      .slice(2, 7)}`;
   clearAutoSyncIndicatorDeferredResolve();
   autoSyncIndicatorRuntimeRunningState = {
     phase: AUTO_SYNC_INDICATOR_PHASE_RUNNING,
@@ -12100,8 +12100,8 @@ const registerAutoSyncFailure = (mode = "background") => {
   GM_setValue(AUTO_SYNC_CIRCUIT_OPEN_UNTIL_KEY, until);
   showMessage(
     `自动同步连续失败 ${nextCount} 次，已暂停约 ${Math.round(
-      AUTO_SYNC_CIRCUIT_OPEN_DURATION_MS / 60000
-    )} 分钟。请先手动同步排查问题。`,
+        AUTO_SYNC_CIRCUIT_OPEN_DURATION_MS / 60000
+      )} 分钟。请先手动同步排查问题。`,
     false
   );
   renderNavbarPersistentSyncAlert();
@@ -12273,8 +12273,8 @@ const clearPendingAutoSyncRequest = () => {
 
 const createPendingForegroundRemoteSyncRequestId = (timestamp) =>
   `${SYNC_RUNTIME_CONTEXT_ID}_${timestamp}_${Math.random()
-    .toString(36)
-    .slice(2, 8)}`;
+      .toString(36)
+      .slice(2, 8)}`;
 
 const normalizePendingForegroundRemoteSyncRequest = (value) => {
   if (!isObjectRecord(value)) {
@@ -12347,28 +12347,28 @@ const isSamePendingForegroundRemoteSyncRequest = (leftInput, rightInput) => {
 
 const getPendingForegroundRemoteSyncRecordKey = (requestId) =>
   `${PENDING_FOREGROUND_REMOTE_SYNC_RECORD_KEY_PREFIX}${encodeURIComponent(
-    String(requestId || "")
-  )}`;
+      String(requestId || "")
+    )}`;
 
 const getPendingForegroundRemoteSyncTerminalKey = (requestId) =>
   `${PENDING_FOREGROUND_REMOTE_SYNC_TERMINAL_KEY_PREFIX}${encodeURIComponent(
-    String(requestId || "")
-  )}`;
+      String(requestId || "")
+    )}`;
 
 const getPendingForegroundRemoteSyncTerminalCandidateKey = (
   requestId,
   candidateId
 ) =>
   `${PENDING_FOREGROUND_REMOTE_SYNC_TERMINAL_KEY_PREFIX}${encodeURIComponent(
-    String(requestId || "")
-  )}:candidate:${encodeURIComponent(String(candidateId || ""))}`;
+      String(requestId || "")
+    )}:candidate:${encodeURIComponent(String(candidateId || ""))}`;
 
 let pendingForegroundRemoteSyncTerminalCandidateSequence = 0;
 
 const createPendingForegroundRemoteSyncTerminalCandidateId = () =>
   `${SYNC_RUNTIME_CONTEXT_ID}_${Date.now()}_${
-    ++pendingForegroundRemoteSyncTerminalCandidateSequence
-  }_${Math.random().toString(36).slice(2, 8)}`;
+      ++pendingForegroundRemoteSyncTerminalCandidateSequence
+    }_${Math.random().toString(36).slice(2, 8)}`;
 
 const getPendingForegroundRemoteSyncTerminalKindPriority = (terminalKind) => {
   const normalizedKind = normalizeSyncDiagnosticText(terminalKind, 80);
@@ -19340,9 +19340,9 @@ const updateLastSyncTimeDisplay = () => {
 
   if (lastSyncTs > 0) {
     container.textContent = `上次成功同步于: ${new Date(lastSyncTs).toLocaleString(
-      "zh-CN",
-      { hour12: false }
-    )}`;
+        "zh-CN",
+        { hour12: false }
+      )}`;
   } else {
     container.textContent = "尚未进行过远程同步。";
   }
@@ -19502,8 +19502,8 @@ const resolveUidByUsername = async (username) => {
   const lookupUrls = [
     `home.php?mod=space&username=${encodeURIComponent(normalizedUsername)}`,
     `home.php?mod=space&uid=0&do=profile&username=${encodeURIComponent(
-      normalizedUsername
-    )}`,
+        normalizedUsername
+      )}`,
     `space-username-${encodeURIComponent(normalizedUsername)}.html`,
   ];
   let hasSuccessfulResponse = false;
@@ -19959,8 +19959,8 @@ const addToNativeBlacklist = (username, formhash) => {
   return new Promise((resolve, reject) => {
     const url = "home.php?mod=spacecp&ac=friend&op=blacklist&start=";
     const postData = `username=${encodeURIComponent(
-      username
-    )}&formhash=${formhash}&blacklistsubmit_btn=true&blacklistsubmit=true`;
+        username
+      )}&formhash=${formhash}&blacklistsubmit_btn=true&blacklistsubmit=true`;
     const refererUrl =
       "https://stage1st.com/2b/home.php?mod=spacecp&ac=friend&op=blacklist";
 
@@ -21179,8 +21179,8 @@ const s1pCreateCoreBusinessData = ({
     if (!isKnownSyncImportOrigin(origin)) {
       throw new TypeError(
         `S1 Plus (Sync): importFromSync 必须声明合法来源（origin），收到 ${JSON.stringify(
-          String(origin || "")
-        )}。`
+            String(origin || "")
+          )}。`
       );
     }
     const data = sanitizeRecordObject(syncData);
@@ -25236,9 +25236,9 @@ const sanitizeS1pImageViewerDownloadFileName = (fileName) => {
 };
 const resolveS1pImageViewerDownloadFileName = (sourceUrl) => {
   const fallbackName = `s1plus-image-${new Date()
-    .toISOString()
-    .replace(/[^0-9]/g, "")
-    .slice(0, 14)}.jpg`;
+      .toISOString()
+      .replace(/[^0-9]/g, "")
+      .slice(0, 14)}.jpg`;
   const normalizedSourceUrl = normalizeS1pImageViewerSourceUrl(sourceUrl);
   if (!normalizedSourceUrl) {
     return fallbackName;
@@ -26711,11 +26711,11 @@ const ensureS1pImageViewer = () => {
           <button type="button" class="s1p-btn" data-action="save-all">\u4fdd\u5b58\u5168\u90e8\u56fe\u7247</button>
           <button type="button" class="s1p-btn" data-action="open">\u65b0\u6807\u7b7e\u6253\u5f00\u539f\u56fe</button>
           ${buildModalCloseButtonHtml({
-          ariaLabel: "\u5173\u95ed (Esc)",
-          tooltipText: "\u5173\u95ed (Esc)",
-          extraClassName: "s1p-image-viewer__close-btn",
-          dataAction: "close",
-        })}
+            ariaLabel: "\u5173\u95ed (Esc)",
+            tooltipText: "\u5173\u95ed (Esc)",
+            extraClassName: "s1p-image-viewer__close-btn",
+            dataAction: "close",
+          })}
         </div>
         <div class="s1p-image-viewer__viewport">
           <button type="button" class="s1p-image-viewer__nav-btn" data-action="prev" aria-label="\u4e0a\u4e00\u5f20">
@@ -27900,8 +27900,8 @@ const importLocalData = ((importPayloadPrivate) => (jsonStr, options = {}) => {
   if (!isKnownLocalImportOrigin(origin)) {
     throw new TypeError(
       `S1 Plus (Sync): importLocalData 必须声明合法来源（origin），收到 ${JSON.stringify(
-        String(origin || "")
-      )}。`
+          String(origin || "")
+        )}。`
     );
   }
   try {
@@ -28100,8 +28100,8 @@ const computeSyncBusinessFingerprint = (value) => {
     high = Math.imul(high ^ (code + index), 2246822519) >>> 0;
   }
   return `v${SYNC_BUSINESS_FINGERPRINT_VERSION}_${low
-    .toString(16)
-    .padStart(8, "0")}${high.toString(16).padStart(8, "0")}`;
+      .toString(16)
+      .padStart(8, "0")}${high.toString(16).padStart(8, "0")}`;
 };
 
 const buildSyncBusinessFingerprintPair = (dataObject) => {
@@ -28118,8 +28118,8 @@ const buildSyncBusinessFingerprintPair = (dataObject) => {
 // 缓存只影响性能：cacheKey 失配时重算，不会返回错误答案。
 const getLocalSyncBusinessFingerprint = ({ useFreshSnapshot = false } = {}) => {
   const cacheKey = `${GM_getValue(LAST_LOCAL_MODIFIED_KEY, 0) || 0}:${
-    useFreshSnapshot ? "fresh" : "cached"
-  }`;
+      useFreshSnapshot ? "fresh" : "cached"
+    }`;
   if (
     localSyncBusinessFingerprintCache.cacheKey === cacheKey &&
     localSyncBusinessFingerprintCache.value
@@ -28729,8 +28729,8 @@ const syncBaselineBoundary = (() => {
       ) {
         throw new TypeError(
           `S1 Plus (Sync): commitSyncedBaseline 缺少覆盖内容代数（reason=${
-            normalizeSyncDiagnosticText(reason, 60) || "unknown"
-          }）。`
+              normalizeSyncDiagnosticText(reason, 60) || "unknown"
+            }）。`
         );
       }
       const parsedGeneration = Number(coveredContentGeneration);
@@ -29805,8 +29805,8 @@ const acquireModeSyncLock = async (mode, options = {}) => {
 
   const now = Date.now();
   const lockToken = `${BACKGROUND_SYNC_OWNER_ID}:${mode}:${now}:${Math.random()
-    .toString(36)
-    .slice(2, 10)}`;
+      .toString(36)
+      .slice(2, 10)}`;
   const lifecycleGeneration = s1pSyncPageLifecycleGeneration;
 
   s1pObserveSyncLocks(now);
@@ -32181,7 +32181,7 @@ const pushRemoteData = async (dataObject, options = {}) => {
     }
 
     let errorMessage = `Gist 更新失败${typeof error.status === "number" ? ` (状态码: ${error.status})` : ""
-      }。`;
+        }。`;
     try {
       const apiResponse = JSON.parse(error.response?.responseText || "{}");
       if (apiResponse && apiResponse.message) {
@@ -32950,8 +32950,8 @@ const formatAutoSyncCompletionLogMessage = ({
   const action = String(normalizedResult.action || "").trim();
   const reason = String(normalizedResult.reason || "").trim();
   const completionPrefix = `S1 Plus (Sync): ${
-    normalizeSyncDiagnosticText(scopeLabel, 80) || "同步检查"
-  }完成`;
+      normalizeSyncDiagnosticText(scopeLabel, 80) || "同步检查"
+    }完成`;
 
   if (status === "success") {
     if (action === "skipped_push_on_startup") {
@@ -33009,17 +33009,17 @@ const formatAutoSyncCompletionLogMessage = ({
         );
       } else if (followupStatus === "blocked") {
         syncActionDescription = `后续同步已暂缓：${getAutoSyncCompletionReasonDescription(
-          syncRequestResult.reason || syncRequestResult.action || "blocked"
-        )}`;
+            syncRequestResult.reason || syncRequestResult.action || "blocked"
+          )}`;
       } else if (followupStatus === "skipped") {
         syncActionDescription = `后续同步已跳过：${getAutoSyncCompletionReasonDescription(
-          syncRequestResult.reason || syncRequestResult.action || "skipped"
-        )}`;
+            syncRequestResult.reason || syncRequestResult.action || "skipped"
+          )}`;
       } else if (followupStatus === "failure") {
         syncActionDescription = `后续同步失败：${
-          normalizeSyncDiagnosticText(syncRequestResult.error, 120) ||
-          getAutoSyncCompletionReasonDescription(syncRequestResult.reason)
-        }`;
+            normalizeSyncDiagnosticText(syncRequestResult.error, 120) ||
+            getAutoSyncCompletionReasonDescription(syncRequestResult.reason)
+          }`;
       } else {
         syncActionDescription = getAutoSyncCompletionActionDescription(
           syncRequestResult.action || followupStatus
@@ -33027,8 +33027,8 @@ const formatAutoSyncCompletionLogMessage = ({
       }
     }
     return `${completionPrefix}：发现变化（${
-      syncActionDescription || getAutoSyncCompletionReasonDescription(reason)
-    }）。`;
+        syncActionDescription || getAutoSyncCompletionReasonDescription(reason)
+      }）。`;
   }
 
   if (status === "scheduled") {
@@ -33946,11 +33946,11 @@ const performAutoSync = async (
               shouldAnnotateSameMachineConflict
                 ? {
                     syncResultCode: `same_machine_conflict:${
-                      versionDecision.reason || "version_conflict"
-                    }`,
+                        versionDecision.reason || "version_conflict"
+                      }`,
                     syncBlockReason: `same_machine_conflict:${
-                      sameMachineConflictKind
-                    }`,
+                        sameMachineConflictKind
+                      }`,
                   }
                 : {}
             );
@@ -34691,8 +34691,8 @@ const scheduleForegroundRemoteSyncRetry = (
     remoteUpdatedAt: expectedRemoteUpdatedAt,
     retryGeneration,
     timerIdentity: `${SYNC_RUNTIME_CONTEXT_ID}:${
-      ++foregroundRemoteSyncRetryOwnerSequence
-    }`,
+        ++foregroundRemoteSyncRetryOwnerSequence
+      }`,
   });
   foregroundRemoteSyncRetryOwnerToken = retryOwnerToken;
   foregroundRemoteSyncRetryTimer = setTimeout(async () => {
@@ -37759,11 +37759,11 @@ let lastAppliedTitleSyncStatusPrefix = "";
 let lastAppliedDocumentTitle = "";
 const titleSyncStatusTabCreatedAt = Date.now();
 const titleSyncStatusTabId = `s1p_title_tab_${titleSyncStatusTabCreatedAt}_${Math.random()
-  .toString(36)
-  .slice(2, 10)}`;
+    .toString(36)
+    .slice(2, 10)}`;
 const titleSyncStatusOwnerToken = `${titleSyncStatusTabId}_${Math.random()
-  .toString(36)
-  .slice(2, 10)}`;
+    .toString(36)
+    .slice(2, 10)}`;
 let titleSyncStatusHeartbeatTimer = null;
 let titleSyncStatusAnimationTimer = null;
 let titleSyncStatusExpiryTimer = null;
@@ -43275,8 +43275,8 @@ function filterSettingsModalBlockedPostThreadGroups(threadGroups, keywords) {
       const matchedPosts = posts.filter((post) =>
         matchesSettingsModalSearchKeywords(
           `${threadSearchText} ${buildSettingsModalBlockedPostSearchText(
-            post
-          )}`,
+              post
+            )}`,
           keywords
         )
       );
@@ -44205,8 +44205,8 @@ const s1pNotifyDailyStartupSyncResultPhase = async (
     case "circuit_open":
       showMessageFn(
         `自动同步因连续失败已暂停，预计恢复时间：${new Date(
-          result.until
-        ).toLocaleTimeString("zh-CN", { hour12: false })}。`,
+            result.until
+          ).toLocaleTimeString("zh-CN", { hour12: false })}。`,
         false
       );
       return "notified";
@@ -44689,9 +44689,9 @@ const s1pSyncSystem = s1pCreateSyncSystemFacade();
 const showFirstTimeWelcomeIfNeeded = () => {
   // [OPTIMIZED] 动态生成欢迎标记的键，确保每个版本只显示一次
   const WELCOME_FLAG_KEY = `s1p_v${SCRIPT_VERSION.replace(
-    /\./g,
-    "_"
-  )}_welcomed`;
+      /\./g,
+      "_"
+    )}_welcomed`;
   const hasSeenWelcome = GM_getValue(WELCOME_FLAG_KEY, false);
 
   if (hasSeenWelcome) {
