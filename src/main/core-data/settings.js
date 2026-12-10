@@ -1258,7 +1258,13 @@ export const createSettingsModule = ({
     s1pSettingsSemantics,
     buildNormalizedSettings,
     collectChangedSettingPaths,
-    settingsModalCrossTabSyncController,
+    // `settingsModalCrossTabSyncController` 是模块内部的可变 `let`，必须以访问器导出：
+    // 直接返回当前值会让入口把它解构成 `const`，setter 一赋值就报
+    // `TypeError: Assignment to constant variable`（Phase 4.4 引入的真机崩溃）。
+    getSettingsModalCrossTabSyncController: () => settingsModalCrossTabSyncController,
+    setSettingsModalCrossTabSyncController: (value) => {
+      settingsModalCrossTabSyncController = value;
+    },
     markSettingsRuntimeAppliedSnapshot,
     parseSettingsCrossTabSignalPayload,
     initializeSettingsCacheSync,

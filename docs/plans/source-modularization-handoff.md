@@ -159,6 +159,15 @@ npm run build:check          # 确认产物与 src/ 一致
 
 ### 四个必须知道的坑
 
+### 真机已发现并修复的问题（试用反馈）
+
+| 症状 | 根因 | 提交 |
+|---|---|---|
+| 点「设置」后 DevTools 停在 `setSettingsModalCrossTabSyncController` | `settingsModalCrossTabSyncController` 在 `src/main/core-data/settings.js` 是模块内 `let`，但模块把它**当值**返回；入口解构成 `const`，setter 赋值 → `TypeError: Assignment to constant variable`。Phase 4.4 引入，静态文本绊线与 70 个测试都看不见 | 已修：模块改为导出 `get`/`set` 访问器；新增 `scripts/check-module-mutability.js` 并接入 `test-src-artifact-sync.js` 与 `check-release-artifact.js` |
+
+> **教训**：模块出口凡是内部可变的 `let`，一律 `getX()` / `setX(v)`，**永远不要直接返回值**。
+> 这类错误只在真机点开那条路径时抛，必须在静态门禁里拦。
+
 | 坑 | 说明 |
 |---|---|
 | **不要直接安装分支的 `S1Plus.js`** | 它的 `@require` 还是 `<LIB_ID>` 占位符，TM 会去拉一个不存在的 URL。必须走 loader。 |

@@ -33,6 +33,19 @@ assert.equal(
   `scripts/check-module-boundaries.js failed:\n${boundaryCheck.stderr || boundaryCheck.stdout}`
 );
 
+// 1b-2. 模块可变绑定必须走访问器：入口不得把模块出口解构为 const 后再赋值
+//       （否则真机点开设置页会抛 TypeError: Assignment to constant variable）。
+const mutabilityCheck = spawnSync(
+  process.execPath,
+  ["scripts/check-module-mutability.js"],
+  { cwd: repoRoot, encoding: "utf8" }
+);
+assert.equal(
+  mutabilityCheck.status,
+  0,
+  `scripts/check-module-mutability.js failed:\n${mutabilityCheck.stderr || mutabilityCheck.stdout}`
+);
+
 // 1c. Verify both generated artifacts start with // ==UserScript== metadata block on line 1,
 //     and S1Plus-UI.lib.js metadata contains no forbidden @grant/@resource/@match directives.
 const metadataBlockRe = /^\/\/ ==UserScript==[\s\S]*?\/\/ ==\/UserScript==\r?\n/;

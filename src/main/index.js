@@ -25607,7 +25607,8 @@ const {
   s1pSettingsSemantics,
   buildNormalizedSettings,
   collectChangedSettingPaths,
-  settingsModalCrossTabSyncController,
+  getSettingsModalCrossTabSyncController,
+  setSettingsModalCrossTabSyncController,
   markSettingsRuntimeAppliedSnapshot,
   parseSettingsCrossTabSignalPayload,
   initializeSettingsCacheSync,
@@ -28872,10 +28873,8 @@ const s1pUiModule = createS1pUiModule({
     s1pSaveGistMirrorConfig,
     getS1pSyncSystem: () => s1pSyncSystem,
     saveSyncDiagnostics,
-    getSettingsModalCrossTabSyncController: () => settingsModalCrossTabSyncController,
-    setSettingsModalCrossTabSyncController: (value) => {
-      settingsModalCrossTabSyncController = value;
-    },
+    getSettingsModalCrossTabSyncController,
+    setSettingsModalCrossTabSyncController,
     SYNC_BASELINE_STATE_KEY,
     SYNC_PREEMPT_SCOPE_ALL,
     SYNC_PREEMPT_SCOPE_AUTOMATIC_ONLY,

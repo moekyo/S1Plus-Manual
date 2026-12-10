@@ -78,6 +78,18 @@ if (isCheckingDefaultArtifacts) {
     process.stderr.write(boundaryCheck.stderr || boundaryCheck.stdout || "");
     fail("extracted modules have undeclared free identifiers (scripts/check-module-boundaries.js failed)");
   }
+
+  // 模块可变绑定必须走访问器：解构为 const 后再赋值会在真机抛
+  // `TypeError: Assignment to constant variable`（Phase 4.4 曾真实发生）。
+  const mutabilityCheck = spawnSync(
+    process.execPath,
+    ["scripts/check-module-mutability.js"],
+    { cwd: repoRoot, encoding: "utf8" }
+  );
+  if (mutabilityCheck.status !== 0) {
+    process.stderr.write(mutabilityCheck.stderr || mutabilityCheck.stdout || "");
+    fail("module-bound const bindings are mutated (scripts/check-module-mutability.js failed)");
+  }
 }
 
 try {
