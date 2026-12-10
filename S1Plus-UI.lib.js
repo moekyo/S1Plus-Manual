@@ -1,12 +1,3 @@
-// ==UserScript==
-// @name         S1Plus UI Library
-// @namespace    http://tampermonkey.net/
-// @version      7.2.6
-// @description  S1 Plus 的 UI 库：设置弹窗、确认/输入对话框、日期选择器、标签与显示浮层、楼层按钮、阅读进度 UI、自动签到与浮动控件
-// @author       moekyo
-// @license      MIT
-// ==/UserScript==
-
 /**
  * S1 Plus UI Library (Non-minified Greasy Fork Library)
  * Version: 7.2.6
@@ -20,6 +11,774 @@
  */
 function createS1pUiModule(deps) {
   "use strict";
+
+// ==UserScript==
+// @name         S1Plus UI Library
+// @namespace    http://tampermonkey.net/
+// @version      7.2.6
+// @description  S1 Plus 的 UI 库：设置弹窗、确认/输入对话框、日期选择器、标签与显示浮层、楼层按钮、阅读进度 UI、自动签到与浮动控件
+// @author       moekyo
+// @license      MIT
+// ==/UserScript==
+
+const createUiAutoSignModule = ({
+  REMOTE_SYNC_REQUEST_TIMEOUT_MS,
+  createAdvancedConfirmationModal,
+  getCurrentLoggedInUid,
+  getIsAutoSignInFlight,
+  getIsS1NuxEnabled,
+  getS1pAutoSignRetryTimer,
+  getSettings,
+  getSettingsForWrite,
+  saveSettings,
+  setIsAutoSignInFlight,
+  setS1pAutoSignRetryTimer,
+  showMessage,
+}) => {
+  const handleNuxRecommendation = () => {
+    // 1. 如果已启用 NUX，则不执行任何操作
+    if (getIsS1NuxEnabled()) return false;
+
+    // 2. 检查用户是否在设置中关闭了推荐
+    const settings = getSettings();
+    if (!settings.recommendS1Nux) return false;
+
+    // 3. 频率控制：每7天最多推荐一次
+    const LAST_REC_KEY = "s1p_last_nux_recommendation_timestamp";
+    const lastRecommendationTimestamp = GM_getValue(LAST_REC_KEY, 0);
+    const now = Date.now();
+    const threeDaysInMillis = 7 * 24 * 60 * 60 * 1000;
+
+    if (now - lastRecommendationTimestamp < threeDaysInMillis) {
+      console.log(
+        "S1 Plus: S1 NUX recommendation throttled (less than 7 days ago)."
+      );
+      return false;
+    }
+
+    // 4. 创建并显示推荐弹窗
+    const bodyHtml = `
+        <p>检测到您尚未安装 <strong>S1 NUX</strong> 论坛美化扩展。</p>
+        <p>S1 Plus 与 S1 NUX 搭配使用可获得最佳论坛浏览体验，强烈推荐安装！</p>
+        <div class="s1p-notice s1p-notice-top16 s1p-notice-gap8">
+             <div class="s1p-notice-icon"></div>
+             <div class="s1p-notice-content">
+                <a href="https://stage1st.com/2b/thread-1826103-1-2.html" target="_blank" rel="noopener noreferrer">点击此处，了解 S1 NUX 详情</a>
+                <p>一个由 S1 用户创作的、旨在优化论坛视觉和交互的 CSS 样式扩展。</p>
+             </div>
+        </div>
+    `;
+
+    const installButton = {
+      text: "前往安装",
+      className: "s1p-confirm",
+      action: () => {
+        GM_openInTab("https://userstyles.world/style/539", true);
+        const currentSettings = getSettingsForWrite();
+        if (currentSettings.recommendS1Nux) {
+          currentSettings.recommendS1Nux = false;
+          saveSettings(currentSettings);
+        }
+      },
+    };
+
+    const disableButton = {
+      text: "不再提示",
+      className: "s1p-cancel",
+      action: () => {
+        const currentSettings = getSettingsForWrite();
+        currentSettings.recommendS1Nux = false;
+        saveSettings(currentSettings);
+        showMessage("好的，将不再为您推荐 S1 NUX。", true);
+      },
+    };
+
+    // [核心修改] 调用时传入 modalClassName
+    createAdvancedConfirmationModal(
+      "S1 Plus 体验升级推荐",
+      bodyHtml,
+      [disableButton, installButton],
+      { modalClassName: "s1p-nux-recommend-modal", allowBodyHtml: true }
+    );
+
+    // 5. 更新推荐时间戳
+    GM_setValue(LAST_REC_KEY, now);
+    return true;
+  };
+
+  const S1P_FORUM_TIMEZONE_OFFSET_MINUTES = 8 * 60;
+  const getS1pForumDateKey = (timestamp = Date.now()) => {
+    const forumNow = new Date(
+      timestamp + S1P_FORUM_TIMEZONE_OFFSET_MINUTES * 60 * 1000
+    );
+    return forumNow.getUTCFullYear() + "-" + (forumNow.getUTCMonth() + 1) + "-" + forumNow.getUTCDate();
+  };
+
+  const normalizeS1pSignAttemptState = (rawAttemptState) =>
+    rawAttemptState && typeof rawAttemptState === "object"
+      ? rawAttemptState
+      : typeof rawAttemptState === "string"
+        ? { date: rawAttemptState, nextRetryAt: 0, failCount: 1 }
+        : null;
+
+  const getS1pAutoSignResponseText = (response) => {
+    if (!response) return "";
+    if (typeof response.responseText === "string") {
+      return response.responseText;
+    }
+    if (typeof response.response === "string") {
+      return response.response;
+    }
+    return "";
+  };
+
+  const isS1pAutoSignSuccessResponse = (response) => {
+    const status = Number(response && response.status);
+    if (!(status >= 200 && status < 300)) {
+      return false;
+    }
+    const responseText = getS1pAutoSignResponseText(response).replace(
+      /\s+/g,
+      ""
+    );
+    if (!responseText) {
+      return false;
+    }
+    if (
+      /请先登录|請先登錄|需要登录|需要登錄|未登录|未登錄|抱歉|失败|失敗|错误|錯誤|非法|禁止/.test(
+        responseText
+      )
+    ) {
+      return false;
+    }
+    return /签到成功|簽到成功|已签到|已簽到|已經簽到|已经签到|今日已签|今天已签|今日簽到|今天簽到/.test(
+      responseText
+    );
+  };
+
+  const getS1pFormhash = () => {
+    const formhashInput = document.querySelector('input[name="formhash"]');
+    if (
+      formhashInput instanceof HTMLInputElement &&
+      formhashInput.value
+    ) {
+      return formhashInput.value;
+    }
+    const formhashLink = document.querySelector('a[href*="formhash="]');
+    if (formhashLink instanceof HTMLAnchorElement) {
+      try {
+        const formhash = new URL(formhashLink.href).searchParams.get(
+          "formhash"
+        );
+        if (formhash) {
+          return formhash;
+        }
+      } catch (error) {
+        // Ignore malformed links and fall through to the current URL.
+      }
+    }
+    try {
+      const formhash = new URL(window.location.href).searchParams.get(
+        "formhash"
+      );
+      if (formhash) {
+        return formhash;
+      }
+    } catch (error) {
+      // Ignore malformed current URLs.
+    }
+    return "";
+  };
+
+  const getS1pAutoSignUrl = (checkinLink) => {
+    let url = null;
+    try {
+      url = new URL(
+        checkinLink
+          ? checkinLink.href
+          : "study_daily_attendance-daily_attendance.html",
+        window.location.href
+      );
+    } catch (error) {
+      return checkinLink ? checkinLink.href : "";
+    }
+    if (!url.searchParams.get("formhash")) {
+      const formhash = getS1pFormhash();
+      if (formhash) {
+        url.searchParams.set("formhash", formhash);
+      }
+    }
+    if (!checkinLink && !url.searchParams.get("formhash")) {
+      return "";
+    }
+    if (url.searchParams.get("formhash") && !url.searchParams.get("inajax")) {
+      url.searchParams.set("inajax", "1");
+    }
+    return url.href;
+  };
+
+  const clearS1pAutoSignRetryTimer = () => {
+    if (getS1pAutoSignRetryTimer() !== null) {
+      window.clearTimeout(getS1pAutoSignRetryTimer());
+      setS1pAutoSignRetryTimer(null);
+    }
+  };
+
+  const scheduleS1pAutoSignRetry = (delayMs = 0) => {
+    clearS1pAutoSignRetryTimer();
+    const safeDelayMs = Math.max(0, Number(delayMs) || 0);
+    if (safeDelayMs <= 0) {
+      return;
+    }
+    setS1pAutoSignRetryTimer(
+      window.setTimeout(() => {
+        setS1pAutoSignRetryTimer(null);
+        autoSign();
+      }, safeDelayMs + 250)
+    );
+  };
+
+  /**
+   * [修改] 自动签到 (V2 - 支持多账号)
+   * 修正了多账号切换时，签到记录互相干扰的问题。
+   */
+  function autoSign() {
+    if (getIsAutoSignInFlight()) {
+      return;
+    }
+
+    const checkinLink = document.querySelector(
+      'a[href*="study_daily_attendance-daily_attendance.html"]'
+    );
+    const hasLoginLink = Boolean(
+      document.querySelector('#um strong.vwmy a[href*="space-uid-"]')
+    );
+    if (!checkinLink && !hasLoginLink) {
+      return;
+    }
+
+    // --- [新增] 获取当前用户UID ---
+    const uid = getCurrentLoggedInUid(true);
+    if (!uid) {
+      // 如果没有UID（未登录），则不执行签到
+      return;
+    }
+    const signedDateKey = `signedDate_${uid}`; // <-- [修改] Key 变为 per-user
+    const signAttemptDateKey = `signedAttemptDate_${uid}`;
+    // ----------------------------
+
+    const nowTs = Date.now();
+    const date = getS1pForumDateKey(nowTs);
+    const signedDate = GM_getValue(signedDateKey); // <-- [修改]
+    const rawAttemptState = GM_getValue(signAttemptDateKey, null);
+    const attemptState = normalizeS1pSignAttemptState(rawAttemptState);
+
+    if (signedDate === date) {
+      if (checkinLink) {
+        checkinLink.style.display = "none";
+      }
+      return;
+    }
+
+    if (attemptState && attemptState.date === date) {
+      const nextRetryAt = Number(attemptState.nextRetryAt) || 0;
+      if (nextRetryAt > nowTs) {
+        return;
+      }
+    }
+
+    const signUrl = getS1pAutoSignUrl(checkinLink);
+    if (!signUrl) {
+      return;
+    }
+
+    const hideCheckinLink = () => {
+      if (checkinLink) {
+        checkinLink.style.display = "none";
+      }
+    };
+
+    const setAttemptState = (failCount = 0, delayMs = 0) => {
+      const safeFailCount = Math.max(0, Number(failCount) || 0);
+      const nowForRetry = Date.now();
+      GM_setValue(signAttemptDateKey, {
+        date,
+        failCount: safeFailCount,
+        nextRetryAt: Math.max(0, nowForRetry + Math.max(0, delayMs)),
+      });
+    };
+
+    const scheduleRetryAfterFailure = () => {
+      const latestState = normalizeS1pSignAttemptState(
+        GM_getValue(signAttemptDateKey, null)
+      );
+      const previousFailCount =
+        latestState && latestState.date === date
+          ? Number(latestState.failCount) || 0
+          : 0;
+      const nextFailCount = previousFailCount + 1;
+      const baseDelay = 3 * 60 * 1000;
+      const cappedDelay = 60 * 60 * 1000;
+      const delayMs = Math.min(
+        cappedDelay,
+        baseDelay * Math.pow(2, Math.max(0, nextFailCount - 1))
+      );
+      setAttemptState(nextFailCount, delayMs);
+      scheduleS1pAutoSignRetry(delayMs);
+    };
+
+    const requestAutoSign = (done) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        if (typeof done === "function") {
+          done();
+        }
+      };
+
+      const latestSignedDate = GM_getValue(signedDateKey);
+      if (latestSignedDate === date) {
+        hideCheckinLink();
+        finish();
+        return;
+      }
+
+      const latestAttemptState = normalizeS1pSignAttemptState(
+        GM_getValue(signAttemptDateKey, null)
+      );
+      if (latestAttemptState && latestAttemptState.date === date) {
+        const latestNextRetryAt =
+          Number(latestAttemptState.nextRetryAt) || 0;
+        if (latestNextRetryAt > Date.now()) {
+          finish();
+          return;
+        }
+      }
+
+      clearS1pAutoSignRetryTimer();
+      const previousFailCount =
+        latestAttemptState && latestAttemptState.date === date
+          ? Number(latestAttemptState.failCount) || 0
+          : 0;
+      setAttemptState(previousFailCount, 2 * 60 * 1000);
+
+      try {
+        GM_xmlhttpRequest({
+          method: "GET",
+          url: signUrl,
+          timeout: REMOTE_SYNC_REQUEST_TIMEOUT_MS,
+          onload: function (response) {
+            if (isS1pAutoSignSuccessResponse(response)) {
+              GM_setValue(signedDateKey, date);
+              GM_deleteValue(signAttemptDateKey);
+              hideCheckinLink();
+              clearS1pAutoSignRetryTimer();
+              console.log(
+                `S1 Plus: Auto check-in for UID ${uid} confirmed. Status:`,
+                response.status
+              );
+              finish();
+              return;
+            }
+            const responseText = getS1pAutoSignResponseText(response);
+            console.warn(
+              `S1 Plus: Auto check-in for UID ${uid} returned unconfirmed response. Status:`,
+              response.status,
+              responseText ? responseText.slice(0, 160) : ""
+            );
+            scheduleRetryAfterFailure();
+            finish();
+          },
+          onerror: function (response) {
+            console.error(
+              `S1 Plus: Auto check-in for UID ${uid} failed.`,
+              response
+            );
+            scheduleRetryAfterFailure();
+            finish();
+          },
+          ontimeout: function () {
+            console.error(
+              `S1 Plus: Auto check-in for UID ${uid} timed out.`
+            );
+            scheduleRetryAfterFailure();
+            finish();
+          },
+        });
+      } catch (error) {
+        console.error(
+          `S1 Plus: Auto check-in for UID ${uid} could not be started.`,
+          error
+        );
+        scheduleRetryAfterFailure();
+        finish();
+      }
+    };
+
+    setIsAutoSignInFlight(true);
+    const releaseAutoSignFlight = () => {
+      setIsAutoSignInFlight(false);
+    };
+
+    if (
+      typeof navigator !== "undefined" &&
+      navigator.locks &&
+      typeof navigator.locks.request === "function"
+    ) {
+      try {
+        navigator.locks
+          .request(
+            `s1p_auto_sign_${uid}`,
+            { ifAvailable: true },
+            (lock) => {
+              if (!lock) {
+                releaseAutoSignFlight();
+                return undefined;
+              }
+              return new Promise((resolve) => {
+                requestAutoSign(() => {
+                  releaseAutoSignFlight();
+                  resolve();
+                });
+              });
+            }
+          )
+          .catch((error) => {
+            console.error(
+              `S1 Plus: Auto check-in for UID ${uid} lock failed, falling back to direct request.`,
+              error
+            );
+            requestAutoSign(releaseAutoSignFlight);
+          });
+      } catch (error) {
+        console.error(
+          `S1 Plus: Auto check-in for UID ${uid} lock failed, falling back to direct request.`,
+          error
+        );
+        requestAutoSign(releaseAutoSignFlight);
+      }
+      return;
+    }
+
+    requestAutoSign(releaseAutoSignFlight);
+  }
+
+  /*__S1P_TEST_HOOK_12__*/
+
+  return {
+    handleNuxRecommendation,
+    autoSign,
+  };
+};
+
+const createUiFloatingControlsModule = ({
+  S1P_STATIC_ICONS,
+  isS1pReducedMotionPreferred,
+  setCustomTooltip,
+  setSanitizedIconHtml,
+}) => {
+  // [修改] 将设置项重命名为 enhanceFloatingControls
+  const FLOATING_CONTROLS_OPEN_CLASS = "s1p-floating-controls-open";
+  const floatingControlsInteractionCleanupMap = new WeakMap();
+  const FLOATING_CONTROLS_CLOSE_DELAY_MS = 180;
+  const bindFloatingControlsHoverInteraction = (wrapper, handle, panel) => {
+    if (
+      !(wrapper instanceof HTMLElement) ||
+      !(handle instanceof HTMLElement) ||
+      !(panel instanceof HTMLElement)
+    ) {
+      return;
+    }
+    const previousCleanup = floatingControlsInteractionCleanupMap.get(wrapper);
+    if (typeof previousCleanup === "function") {
+      previousCleanup();
+    }
+    let closeTimer = 0;
+    let isPinnedOpen = false;
+    const pointerInsideSources = new Set();
+    const disposers = [];
+    const addListener = (target, type, listener, options) => {
+      target.addEventListener(type, listener, options);
+      disposers.push(() => target.removeEventListener(type, listener, options));
+    };
+    const isNodeInsideFloatingControls = (node) =>
+      node instanceof Node && wrapper.contains(node);
+    const isPointerInsideFloatingControls = () =>
+      pointerInsideSources.size > 0;
+    const clearCloseTimer = () => {
+      if (!closeTimer) {
+        return;
+      }
+      window.clearTimeout(closeTimer);
+      closeTimer = 0;
+    };
+    const setOpenState = (isOpen) => {
+      wrapper.classList.toggle(FLOATING_CONTROLS_OPEN_CLASS, isOpen);
+      handle.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    };
+    const scheduleOpen = () => {
+      clearCloseTimer();
+      if (wrapper.classList.contains(FLOATING_CONTROLS_OPEN_CLASS)) {
+        return;
+      }
+      setOpenState(true);
+    };
+    const closeImmediately = () => {
+      clearCloseTimer();
+      setOpenState(false);
+    };
+    const scheduleClose = ({ immediate = false } = {}) => {
+      if (isPinnedOpen || isPointerInsideFloatingControls()) {
+        return;
+      }
+      if (!wrapper.classList.contains(FLOATING_CONTROLS_OPEN_CLASS)) {
+        return;
+      }
+      if (immediate) {
+        closeImmediately();
+        return;
+      }
+      if (closeTimer) {
+        return;
+      }
+      closeTimer = window.setTimeout(() => {
+        closeTimer = 0;
+        if (!wrapper.isConnected) {
+          return;
+        }
+        if (isPinnedOpen) {
+          return;
+        }
+        if (isPointerInsideFloatingControls()) {
+          return;
+        }
+        setOpenState(false);
+      }, FLOATING_CONTROLS_CLOSE_DELAY_MS);
+    };
+    const markPointerEnter = (source) => {
+      pointerInsideSources.add(source);
+      scheduleOpen();
+    };
+    const markPointerLeave = (source, event) => {
+      pointerInsideSources.delete(source);
+      const nextTarget = event.relatedTarget;
+      if (isNodeInsideFloatingControls(nextTarget)) {
+        return;
+      }
+      scheduleClose();
+    };
+    const supportsPointerEvents =
+      typeof window !== "undefined" && typeof window.PointerEvent === "function";
+    const openEventName = supportsPointerEvents ? "pointerenter" : "mouseenter";
+    const leaveEventName = supportsPointerEvents ? "pointerleave" : "mouseleave";
+    addListener(handle, openEventName, () => markPointerEnter("handle"));
+    addListener(handle, leaveEventName, (event) =>
+      markPointerLeave("handle", event)
+    );
+    addListener(panel, openEventName, () => markPointerEnter("panel"));
+    addListener(panel, leaveEventName, (event) =>
+      markPointerLeave("panel", event)
+    );
+    addListener(wrapper, "focusin", scheduleOpen);
+    addListener(wrapper, "focusout", (event) => {
+      const nextTarget = event.relatedTarget;
+      if (isNodeInsideFloatingControls(nextTarget)) {
+        return;
+      }
+      scheduleClose();
+    });
+    const togglePinnedOpen = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (wrapper.classList.contains(FLOATING_CONTROLS_OPEN_CLASS) && isPinnedOpen) {
+        isPinnedOpen = false;
+        closeImmediately();
+        return;
+      }
+      isPinnedOpen = true;
+      clearCloseTimer();
+      scheduleOpen();
+    };
+    addListener(handle, "click", togglePinnedOpen);
+    addListener(handle, "keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " " && event.key !== "Spacebar") {
+        return;
+      }
+      togglePinnedOpen(event);
+    });
+    const closePinnedOpenOnOuterPointer = (event) => {
+      if (!isPinnedOpen) {
+        return;
+      }
+      const eventTarget = event.target;
+      if (isNodeInsideFloatingControls(eventTarget)) {
+        return;
+      }
+      isPinnedOpen = false;
+      scheduleClose({ immediate: true });
+    };
+    if (supportsPointerEvents) {
+      addListener(document, "pointerdown", closePinnedOpenOnOuterPointer, {
+        passive: true,
+      });
+    } else {
+      addListener(document, "mousedown", closePinnedOpenOnOuterPointer, {
+        passive: true,
+      });
+      addListener(document, "touchstart", closePinnedOpenOnOuterPointer, {
+        passive: true,
+      });
+    }
+    addListener(panel, "click", () => {
+      if (!isPinnedOpen) {
+        return;
+      }
+      isPinnedOpen = false;
+      closeImmediately();
+    });
+    const cleanup = () => {
+      clearCloseTimer();
+      pointerInsideSources.clear();
+      disposers.forEach((dispose) => dispose());
+      floatingControlsInteractionCleanupMap.delete(wrapper);
+    };
+    floatingControlsInteractionCleanupMap.set(wrapper, cleanup);
+    return cleanup;
+  };
+  const createCustomFloatingControls = () => {
+    // 1. 如果自定义控件已存在，则直接退出
+    if (document.getElementById("s1p-floating-controls-wrapper")) {
+      return;
+    }
+
+    // 2. 从原生 #scrolltop 控件中搜集信息
+    const originalContainer = document.getElementById("scrolltop");
+    let replyAction = null;
+    let returnAction = null;
+    if (originalContainer) {
+      const replyLink = originalContainer.querySelector("a.replyfast");
+      if (replyLink) {
+        replyAction = {
+          href: replyLink.href,
+          onclick: replyLink.onclick,
+          title: replyLink.title,
+        };
+      }
+      const returnLink = originalContainer.querySelector(
+        "a.returnboard, a.returnlist"
+      );
+      if (returnLink) {
+        returnAction = { href: returnLink.href, title: returnLink.title };
+      }
+    }
+
+    // 3. 定义SVG图标
+    const svgs =
+      S1P_STATIC_ICONS.floatingControls &&
+      typeof S1P_STATIC_ICONS.floatingControls === "object"
+        ? S1P_STATIC_ICONS.floatingControls
+        : {};
+
+    // 4. 创建DOM结构
+    const wrapper = document.createElement("div");
+    wrapper.id = "s1p-floating-controls-wrapper";
+
+    const handle = document.createElement("div");
+    handle.id = "s1p-controls-handle";
+    handle.tabIndex = 0;
+    handle.setAttribute("role", "button");
+    handle.setAttribute("aria-label", "展开或收起悬浮控件");
+    handle.setAttribute("aria-expanded", "false");
+
+    const panel = document.createElement("div");
+    panel.id = "s1p-floating-controls";
+
+    // 5. 创建按钮并添加到 panel 中
+    const createButton = ({
+      title,
+      className = "",
+      svg,
+      href = null,
+      onclick = null,
+      useButton = false,
+    }) => {
+      const element = document.createElement(useButton ? "button" : "a");
+      element.className = className;
+      if (useButton) {
+        element.type = "button";
+      } else if (href) {
+        element.href = href;
+      }
+      setCustomTooltip(element, title);
+      setSanitizedIconHtml(element, svg);
+      if (onclick) element.onclick = onclick;
+      return element;
+    };
+
+    if (replyAction) {
+      panel.appendChild(
+        createButton({
+          title: replyAction.title,
+          svg: svgs.reply,
+          href: replyAction.href,
+          onclick: replyAction.onclick,
+        })
+      );
+    }
+    const scrollTopBtn = createButton({
+      title: "返回顶部",
+      className: "s1p-scroll-btn",
+      svg: svgs.scrollTop,
+      onclick: (e) => {
+        e.preventDefault();
+        window.scrollTo({
+          top: 0,
+          behavior: isS1pReducedMotionPreferred() ? "auto" : "smooth",
+        });
+      },
+      useButton: true,
+    });
+    const scrollBottomBtn = createButton({
+      title: "返回底部",
+      className: "s1p-scroll-btn",
+      svg: svgs.scrollBottom,
+      onclick: (e) => {
+        e.preventDefault();
+        window.scrollTo({
+          top: document.body.scrollHeight,
+          behavior: isS1pReducedMotionPreferred() ? "auto" : "smooth",
+        });
+      },
+      useButton: true,
+    });
+    panel.appendChild(scrollTopBtn);
+    panel.appendChild(scrollBottomBtn);
+    if (returnAction) {
+      panel.appendChild(
+        createButton({
+          title: returnAction.title,
+          svg: svgs.board,
+          href: returnAction.href,
+        })
+      );
+    }
+
+    // 6. 组装并添加到页面
+    wrapper.appendChild(panel);
+    wrapper.appendChild(handle);
+    document.body.appendChild(wrapper);
+    bindFloatingControlsHoverInteraction(wrapper, handle, panel);
+  };
+
+  return {
+    floatingControlsInteractionCleanupMap,
+    createCustomFloatingControls,
+  };
+};
+
   const {
     imageViewer,
     settings,
@@ -13866,731 +14625,30 @@ function createS1pUiModule(deps) {
   };
 
   // [新增] S1 NUX 安装推荐函数
-  const handleNuxRecommendation = () => {
-    // 1. 如果已启用 NUX，则不执行任何操作
-    if (getIsS1NuxEnabled()) return false;
+  const { handleNuxRecommendation, autoSign } = createUiAutoSignModule({
+    REMOTE_SYNC_REQUEST_TIMEOUT_MS,
+    createAdvancedConfirmationModal,
+    getCurrentLoggedInUid,
+    getIsAutoSignInFlight,
+    getIsS1NuxEnabled,
+    getS1pAutoSignRetryTimer,
+    getSettings,
+    getSettingsForWrite,
+    saveSettings,
+    setIsAutoSignInFlight,
+    setS1pAutoSignRetryTimer,
+    showMessage,
+  });
 
-    // 2. 检查用户是否在设置中关闭了推荐
-    const settings = getSettings();
-    if (!settings.recommendS1Nux) return false;
-
-    // 3. 频率控制：每7天最多推荐一次
-    const LAST_REC_KEY = "s1p_last_nux_recommendation_timestamp";
-    const lastRecommendationTimestamp = GM_getValue(LAST_REC_KEY, 0);
-    const now = Date.now();
-    const threeDaysInMillis = 7 * 24 * 60 * 60 * 1000;
-
-    if (now - lastRecommendationTimestamp < threeDaysInMillis) {
-      console.log(
-        "S1 Plus: S1 NUX recommendation throttled (less than 7 days ago)."
-      );
-      return false;
-    }
-
-    // 4. 创建并显示推荐弹窗
-    const bodyHtml = `
-        <p>检测到您尚未安装 <strong>S1 NUX</strong> 论坛美化扩展。</p>
-        <p>S1 Plus 与 S1 NUX 搭配使用可获得最佳论坛浏览体验，强烈推荐安装！</p>
-        <div class="s1p-notice s1p-notice-top16 s1p-notice-gap8">
-             <div class="s1p-notice-icon"></div>
-             <div class="s1p-notice-content">
-                <a href="https://stage1st.com/2b/thread-1826103-1-2.html" target="_blank" rel="noopener noreferrer">点击此处，了解 S1 NUX 详情</a>
-                <p>一个由 S1 用户创作的、旨在优化论坛视觉和交互的 CSS 样式扩展。</p>
-             </div>
-        </div>
-    `;
-
-    const installButton = {
-      text: "前往安装",
-      className: "s1p-confirm",
-      action: () => {
-        GM_openInTab("https://userstyles.world/style/539", true);
-        const currentSettings = getSettingsForWrite();
-        if (currentSettings.recommendS1Nux) {
-          currentSettings.recommendS1Nux = false;
-          saveSettings(currentSettings);
-        }
-      },
-    };
-
-    const disableButton = {
-      text: "不再提示",
-      className: "s1p-cancel",
-      action: () => {
-        const currentSettings = getSettingsForWrite();
-        currentSettings.recommendS1Nux = false;
-        saveSettings(currentSettings);
-        showMessage("好的，将不再为您推荐 S1 NUX。", true);
-      },
-    };
-
-    // [核心修改] 调用时传入 modalClassName
-    createAdvancedConfirmationModal(
-      "S1 Plus 体验升级推荐",
-      bodyHtml,
-      [disableButton, installButton],
-      { modalClassName: "s1p-nux-recommend-modal", allowBodyHtml: true }
-    );
-
-    // 5. 更新推荐时间戳
-    GM_setValue(LAST_REC_KEY, now);
-    return true;
-  };
-
-  const S1P_FORUM_TIMEZONE_OFFSET_MINUTES = 8 * 60;
-  const getS1pForumDateKey = (timestamp = Date.now()) => {
-    const forumNow = new Date(
-      timestamp + S1P_FORUM_TIMEZONE_OFFSET_MINUTES * 60 * 1000
-    );
-    return forumNow.getUTCFullYear() + "-" + (forumNow.getUTCMonth() + 1) + "-" + forumNow.getUTCDate();
-  };
-
-  const normalizeS1pSignAttemptState = (rawAttemptState) =>
-    rawAttemptState && typeof rawAttemptState === "object"
-      ? rawAttemptState
-      : typeof rawAttemptState === "string"
-        ? { date: rawAttemptState, nextRetryAt: 0, failCount: 1 }
-        : null;
-
-  const getS1pAutoSignResponseText = (response) => {
-    if (!response) return "";
-    if (typeof response.responseText === "string") {
-      return response.responseText;
-    }
-    if (typeof response.response === "string") {
-      return response.response;
-    }
-    return "";
-  };
-
-  const isS1pAutoSignSuccessResponse = (response) => {
-    const status = Number(response && response.status);
-    if (!(status >= 200 && status < 300)) {
-      return false;
-    }
-    const responseText = getS1pAutoSignResponseText(response).replace(
-      /\s+/g,
-      ""
-    );
-    if (!responseText) {
-      return false;
-    }
-    if (
-      /请先登录|請先登錄|需要登录|需要登錄|未登录|未登錄|抱歉|失败|失敗|错误|錯誤|非法|禁止/.test(
-        responseText
-      )
-    ) {
-      return false;
-    }
-    return /签到成功|簽到成功|已签到|已簽到|已經簽到|已经签到|今日已签|今天已签|今日簽到|今天簽到/.test(
-      responseText
-    );
-  };
-
-  const getS1pFormhash = () => {
-    const formhashInput = document.querySelector('input[name="formhash"]');
-    if (
-      formhashInput instanceof HTMLInputElement &&
-      formhashInput.value
-    ) {
-      return formhashInput.value;
-    }
-    const formhashLink = document.querySelector('a[href*="formhash="]');
-    if (formhashLink instanceof HTMLAnchorElement) {
-      try {
-        const formhash = new URL(formhashLink.href).searchParams.get(
-          "formhash"
-        );
-        if (formhash) {
-          return formhash;
-        }
-      } catch (error) {
-        // Ignore malformed links and fall through to the current URL.
-      }
-    }
-    try {
-      const formhash = new URL(window.location.href).searchParams.get(
-        "formhash"
-      );
-      if (formhash) {
-        return formhash;
-      }
-    } catch (error) {
-      // Ignore malformed current URLs.
-    }
-    return "";
-  };
-
-  const getS1pAutoSignUrl = (checkinLink) => {
-    let url = null;
-    try {
-      url = new URL(
-        checkinLink
-          ? checkinLink.href
-          : "study_daily_attendance-daily_attendance.html",
-        window.location.href
-      );
-    } catch (error) {
-      return checkinLink ? checkinLink.href : "";
-    }
-    if (!url.searchParams.get("formhash")) {
-      const formhash = getS1pFormhash();
-      if (formhash) {
-        url.searchParams.set("formhash", formhash);
-      }
-    }
-    if (!checkinLink && !url.searchParams.get("formhash")) {
-      return "";
-    }
-    if (url.searchParams.get("formhash") && !url.searchParams.get("inajax")) {
-      url.searchParams.set("inajax", "1");
-    }
-    return url.href;
-  };
-
-  const clearS1pAutoSignRetryTimer = () => {
-    if (getS1pAutoSignRetryTimer() !== null) {
-      window.clearTimeout(getS1pAutoSignRetryTimer());
-      setS1pAutoSignRetryTimer(null);
-    }
-  };
-
-  const scheduleS1pAutoSignRetry = (delayMs = 0) => {
-    clearS1pAutoSignRetryTimer();
-    const safeDelayMs = Math.max(0, Number(delayMs) || 0);
-    if (safeDelayMs <= 0) {
-      return;
-    }
-    setS1pAutoSignRetryTimer(
-      window.setTimeout(() => {
-        setS1pAutoSignRetryTimer(null);
-        autoSign();
-      }, safeDelayMs + 250)
-    );
-  };
-
-  /**
-   * [修改] 自动签到 (V2 - 支持多账号)
-   * 修正了多账号切换时，签到记录互相干扰的问题。
-   */
-  function autoSign() {
-    if (getIsAutoSignInFlight()) {
-      return;
-    }
-
-    const checkinLink = document.querySelector(
-      'a[href*="study_daily_attendance-daily_attendance.html"]'
-    );
-    const hasLoginLink = Boolean(
-      document.querySelector('#um strong.vwmy a[href*="space-uid-"]')
-    );
-    if (!checkinLink && !hasLoginLink) {
-      return;
-    }
-
-    // --- [新增] 获取当前用户UID ---
-    const uid = getCurrentLoggedInUid(true);
-    if (!uid) {
-      // 如果没有UID（未登录），则不执行签到
-      return;
-    }
-    const signedDateKey = `signedDate_${uid}`; // <-- [修改] Key 变为 per-user
-    const signAttemptDateKey = `signedAttemptDate_${uid}`;
-    // ----------------------------
-
-    const nowTs = Date.now();
-    const date = getS1pForumDateKey(nowTs);
-    const signedDate = GM_getValue(signedDateKey); // <-- [修改]
-    const rawAttemptState = GM_getValue(signAttemptDateKey, null);
-    const attemptState = normalizeS1pSignAttemptState(rawAttemptState);
-
-    if (signedDate === date) {
-      if (checkinLink) {
-        checkinLink.style.display = "none";
-      }
-      return;
-    }
-
-    if (attemptState && attemptState.date === date) {
-      const nextRetryAt = Number(attemptState.nextRetryAt) || 0;
-      if (nextRetryAt > nowTs) {
-        return;
-      }
-    }
-
-    const signUrl = getS1pAutoSignUrl(checkinLink);
-    if (!signUrl) {
-      return;
-    }
-
-    const hideCheckinLink = () => {
-      if (checkinLink) {
-        checkinLink.style.display = "none";
-      }
-    };
-
-    const setAttemptState = (failCount = 0, delayMs = 0) => {
-      const safeFailCount = Math.max(0, Number(failCount) || 0);
-      const nowForRetry = Date.now();
-      GM_setValue(signAttemptDateKey, {
-        date,
-        failCount: safeFailCount,
-        nextRetryAt: Math.max(0, nowForRetry + Math.max(0, delayMs)),
-      });
-    };
-
-    const scheduleRetryAfterFailure = () => {
-      const latestState = normalizeS1pSignAttemptState(
-        GM_getValue(signAttemptDateKey, null)
-      );
-      const previousFailCount =
-        latestState && latestState.date === date
-          ? Number(latestState.failCount) || 0
-          : 0;
-      const nextFailCount = previousFailCount + 1;
-      const baseDelay = 3 * 60 * 1000;
-      const cappedDelay = 60 * 60 * 1000;
-      const delayMs = Math.min(
-        cappedDelay,
-        baseDelay * Math.pow(2, Math.max(0, nextFailCount - 1))
-      );
-      setAttemptState(nextFailCount, delayMs);
-      scheduleS1pAutoSignRetry(delayMs);
-    };
-
-    const requestAutoSign = (done) => {
-      let settled = false;
-      const finish = () => {
-        if (settled) {
-          return;
-        }
-        settled = true;
-        if (typeof done === "function") {
-          done();
-        }
-      };
-
-      const latestSignedDate = GM_getValue(signedDateKey);
-      if (latestSignedDate === date) {
-        hideCheckinLink();
-        finish();
-        return;
-      }
-
-      const latestAttemptState = normalizeS1pSignAttemptState(
-        GM_getValue(signAttemptDateKey, null)
-      );
-      if (latestAttemptState && latestAttemptState.date === date) {
-        const latestNextRetryAt =
-          Number(latestAttemptState.nextRetryAt) || 0;
-        if (latestNextRetryAt > Date.now()) {
-          finish();
-          return;
-        }
-      }
-
-      clearS1pAutoSignRetryTimer();
-      const previousFailCount =
-        latestAttemptState && latestAttemptState.date === date
-          ? Number(latestAttemptState.failCount) || 0
-          : 0;
-      setAttemptState(previousFailCount, 2 * 60 * 1000);
-
-      try {
-        GM_xmlhttpRequest({
-          method: "GET",
-          url: signUrl,
-          timeout: REMOTE_SYNC_REQUEST_TIMEOUT_MS,
-          onload: function (response) {
-            if (isS1pAutoSignSuccessResponse(response)) {
-              GM_setValue(signedDateKey, date);
-              GM_deleteValue(signAttemptDateKey);
-              hideCheckinLink();
-              clearS1pAutoSignRetryTimer();
-              console.log(
-                `S1 Plus: Auto check-in for UID ${uid} confirmed. Status:`,
-                response.status
-              );
-              finish();
-              return;
-            }
-            const responseText = getS1pAutoSignResponseText(response);
-            console.warn(
-              `S1 Plus: Auto check-in for UID ${uid} returned unconfirmed response. Status:`,
-              response.status,
-              responseText ? responseText.slice(0, 160) : ""
-            );
-            scheduleRetryAfterFailure();
-            finish();
-          },
-          onerror: function (response) {
-            console.error(
-              `S1 Plus: Auto check-in for UID ${uid} failed.`,
-              response
-            );
-            scheduleRetryAfterFailure();
-            finish();
-          },
-          ontimeout: function () {
-            console.error(
-              `S1 Plus: Auto check-in for UID ${uid} timed out.`
-            );
-            scheduleRetryAfterFailure();
-            finish();
-          },
-        });
-      } catch (error) {
-        console.error(
-          `S1 Plus: Auto check-in for UID ${uid} could not be started.`,
-          error
-        );
-        scheduleRetryAfterFailure();
-        finish();
-      }
-    };
-
-    setIsAutoSignInFlight(true);
-    const releaseAutoSignFlight = () => {
-      setIsAutoSignInFlight(false);
-    };
-
-    if (
-      typeof navigator !== "undefined" &&
-      navigator.locks &&
-      typeof navigator.locks.request === "function"
-    ) {
-      try {
-        navigator.locks
-          .request(
-            `s1p_auto_sign_${uid}`,
-            { ifAvailable: true },
-            (lock) => {
-              if (!lock) {
-                releaseAutoSignFlight();
-                return undefined;
-              }
-              return new Promise((resolve) => {
-                requestAutoSign(() => {
-                  releaseAutoSignFlight();
-                  resolve();
-                });
-              });
-            }
-          )
-          .catch((error) => {
-            console.error(
-              `S1 Plus: Auto check-in for UID ${uid} lock failed, falling back to direct request.`,
-              error
-            );
-            requestAutoSign(releaseAutoSignFlight);
-          });
-      } catch (error) {
-        console.error(
-          `S1 Plus: Auto check-in for UID ${uid} lock failed, falling back to direct request.`,
-          error
-        );
-        requestAutoSign(releaseAutoSignFlight);
-      }
-      return;
-    }
-
-    requestAutoSign(releaseAutoSignFlight);
-  }
-
-  /*__S1P_TEST_HOOK_12__*/
-
-  // [修改] 将设置项重命名为 enhanceFloatingControls
-  const FLOATING_CONTROLS_OPEN_CLASS = "s1p-floating-controls-open";
-  const floatingControlsInteractionCleanupMap = new WeakMap();
-  const FLOATING_CONTROLS_CLOSE_DELAY_MS = 180;
-  const bindFloatingControlsHoverInteraction = (wrapper, handle, panel) => {
-    if (
-      !(wrapper instanceof HTMLElement) ||
-      !(handle instanceof HTMLElement) ||
-      !(panel instanceof HTMLElement)
-    ) {
-      return;
-    }
-    const previousCleanup = floatingControlsInteractionCleanupMap.get(wrapper);
-    if (typeof previousCleanup === "function") {
-      previousCleanup();
-    }
-    let closeTimer = 0;
-    let isPinnedOpen = false;
-    const pointerInsideSources = new Set();
-    const disposers = [];
-    const addListener = (target, type, listener, options) => {
-      target.addEventListener(type, listener, options);
-      disposers.push(() => target.removeEventListener(type, listener, options));
-    };
-    const isNodeInsideFloatingControls = (node) =>
-      node instanceof Node && wrapper.contains(node);
-    const isPointerInsideFloatingControls = () =>
-      pointerInsideSources.size > 0;
-    const clearCloseTimer = () => {
-      if (!closeTimer) {
-        return;
-      }
-      window.clearTimeout(closeTimer);
-      closeTimer = 0;
-    };
-    const setOpenState = (isOpen) => {
-      wrapper.classList.toggle(FLOATING_CONTROLS_OPEN_CLASS, isOpen);
-      handle.setAttribute("aria-expanded", isOpen ? "true" : "false");
-    };
-    const scheduleOpen = () => {
-      clearCloseTimer();
-      if (wrapper.classList.contains(FLOATING_CONTROLS_OPEN_CLASS)) {
-        return;
-      }
-      setOpenState(true);
-    };
-    const closeImmediately = () => {
-      clearCloseTimer();
-      setOpenState(false);
-    };
-    const scheduleClose = ({ immediate = false } = {}) => {
-      if (isPinnedOpen || isPointerInsideFloatingControls()) {
-        return;
-      }
-      if (!wrapper.classList.contains(FLOATING_CONTROLS_OPEN_CLASS)) {
-        return;
-      }
-      if (immediate) {
-        closeImmediately();
-        return;
-      }
-      if (closeTimer) {
-        return;
-      }
-      closeTimer = window.setTimeout(() => {
-        closeTimer = 0;
-        if (!wrapper.isConnected) {
-          return;
-        }
-        if (isPinnedOpen) {
-          return;
-        }
-        if (isPointerInsideFloatingControls()) {
-          return;
-        }
-        setOpenState(false);
-      }, FLOATING_CONTROLS_CLOSE_DELAY_MS);
-    };
-    const markPointerEnter = (source) => {
-      pointerInsideSources.add(source);
-      scheduleOpen();
-    };
-    const markPointerLeave = (source, event) => {
-      pointerInsideSources.delete(source);
-      const nextTarget = event.relatedTarget;
-      if (isNodeInsideFloatingControls(nextTarget)) {
-        return;
-      }
-      scheduleClose();
-    };
-    const supportsPointerEvents =
-      typeof window !== "undefined" && typeof window.PointerEvent === "function";
-    const openEventName = supportsPointerEvents ? "pointerenter" : "mouseenter";
-    const leaveEventName = supportsPointerEvents ? "pointerleave" : "mouseleave";
-    addListener(handle, openEventName, () => markPointerEnter("handle"));
-    addListener(handle, leaveEventName, (event) =>
-      markPointerLeave("handle", event)
-    );
-    addListener(panel, openEventName, () => markPointerEnter("panel"));
-    addListener(panel, leaveEventName, (event) =>
-      markPointerLeave("panel", event)
-    );
-    addListener(wrapper, "focusin", scheduleOpen);
-    addListener(wrapper, "focusout", (event) => {
-      const nextTarget = event.relatedTarget;
-      if (isNodeInsideFloatingControls(nextTarget)) {
-        return;
-      }
-      scheduleClose();
-    });
-    const togglePinnedOpen = (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      if (wrapper.classList.contains(FLOATING_CONTROLS_OPEN_CLASS) && isPinnedOpen) {
-        isPinnedOpen = false;
-        closeImmediately();
-        return;
-      }
-      isPinnedOpen = true;
-      clearCloseTimer();
-      scheduleOpen();
-    };
-    addListener(handle, "click", togglePinnedOpen);
-    addListener(handle, "keydown", (event) => {
-      if (event.key !== "Enter" && event.key !== " " && event.key !== "Spacebar") {
-        return;
-      }
-      togglePinnedOpen(event);
-    });
-    const closePinnedOpenOnOuterPointer = (event) => {
-      if (!isPinnedOpen) {
-        return;
-      }
-      const eventTarget = event.target;
-      if (isNodeInsideFloatingControls(eventTarget)) {
-        return;
-      }
-      isPinnedOpen = false;
-      scheduleClose({ immediate: true });
-    };
-    if (supportsPointerEvents) {
-      addListener(document, "pointerdown", closePinnedOpenOnOuterPointer, {
-        passive: true,
-      });
-    } else {
-      addListener(document, "mousedown", closePinnedOpenOnOuterPointer, {
-        passive: true,
-      });
-      addListener(document, "touchstart", closePinnedOpenOnOuterPointer, {
-        passive: true,
-      });
-    }
-    addListener(panel, "click", () => {
-      if (!isPinnedOpen) {
-        return;
-      }
-      isPinnedOpen = false;
-      closeImmediately();
-    });
-    const cleanup = () => {
-      clearCloseTimer();
-      pointerInsideSources.clear();
-      disposers.forEach((dispose) => dispose());
-      floatingControlsInteractionCleanupMap.delete(wrapper);
-    };
-    floatingControlsInteractionCleanupMap.set(wrapper, cleanup);
-    return cleanup;
-  };
-  const createCustomFloatingControls = () => {
-    // 1. 如果自定义控件已存在，则直接退出
-    if (document.getElementById("s1p-floating-controls-wrapper")) {
-      return;
-    }
-
-    // 2. 从原生 #scrolltop 控件中搜集信息
-    const originalContainer = document.getElementById("scrolltop");
-    let replyAction = null;
-    let returnAction = null;
-    if (originalContainer) {
-      const replyLink = originalContainer.querySelector("a.replyfast");
-      if (replyLink) {
-        replyAction = {
-          href: replyLink.href,
-          onclick: replyLink.onclick,
-          title: replyLink.title,
-        };
-      }
-      const returnLink = originalContainer.querySelector(
-        "a.returnboard, a.returnlist"
-      );
-      if (returnLink) {
-        returnAction = { href: returnLink.href, title: returnLink.title };
-      }
-    }
-
-    // 3. 定义SVG图标
-    const svgs =
-      S1P_STATIC_ICONS.floatingControls &&
-      typeof S1P_STATIC_ICONS.floatingControls === "object"
-        ? S1P_STATIC_ICONS.floatingControls
-        : {};
-
-    // 4. 创建DOM结构
-    const wrapper = document.createElement("div");
-    wrapper.id = "s1p-floating-controls-wrapper";
-
-    const handle = document.createElement("div");
-    handle.id = "s1p-controls-handle";
-    handle.tabIndex = 0;
-    handle.setAttribute("role", "button");
-    handle.setAttribute("aria-label", "展开或收起悬浮控件");
-    handle.setAttribute("aria-expanded", "false");
-
-    const panel = document.createElement("div");
-    panel.id = "s1p-floating-controls";
-
-    // 5. 创建按钮并添加到 panel 中
-    const createButton = ({
-      title,
-      className = "",
-      svg,
-      href = null,
-      onclick = null,
-      useButton = false,
-    }) => {
-      const element = document.createElement(useButton ? "button" : "a");
-      element.className = className;
-      if (useButton) {
-        element.type = "button";
-      } else if (href) {
-        element.href = href;
-      }
-      setCustomTooltip(element, title);
-      setSanitizedIconHtml(element, svg);
-      if (onclick) element.onclick = onclick;
-      return element;
-    };
-
-    if (replyAction) {
-      panel.appendChild(
-        createButton({
-          title: replyAction.title,
-          svg: svgs.reply,
-          href: replyAction.href,
-          onclick: replyAction.onclick,
-        })
-      );
-    }
-    const scrollTopBtn = createButton({
-      title: "返回顶部",
-      className: "s1p-scroll-btn",
-      svg: svgs.scrollTop,
-      onclick: (e) => {
-        e.preventDefault();
-        window.scrollTo({
-          top: 0,
-          behavior: isS1pReducedMotionPreferred() ? "auto" : "smooth",
-        });
-      },
-      useButton: true,
-    });
-    const scrollBottomBtn = createButton({
-      title: "返回底部",
-      className: "s1p-scroll-btn",
-      svg: svgs.scrollBottom,
-      onclick: (e) => {
-        e.preventDefault();
-        window.scrollTo({
-          top: document.body.scrollHeight,
-          behavior: isS1pReducedMotionPreferred() ? "auto" : "smooth",
-        });
-      },
-      useButton: true,
-    });
-    panel.appendChild(scrollTopBtn);
-    panel.appendChild(scrollBottomBtn);
-    if (returnAction) {
-      panel.appendChild(
-        createButton({
-          title: returnAction.title,
-          svg: svgs.board,
-          href: returnAction.href,
-        })
-      );
-    }
-
-    // 6. 组装并添加到页面
-    wrapper.appendChild(panel);
-    wrapper.appendChild(handle);
-    document.body.appendChild(wrapper);
-    bindFloatingControlsHoverInteraction(wrapper, handle, panel);
-  };
+  const {
+    floatingControlsInteractionCleanupMap,
+    createCustomFloatingControls,
+  } = createUiFloatingControlsModule({
+    S1P_STATIC_ICONS,
+    isS1pReducedMotionPreferred,
+    setCustomTooltip,
+    setSanitizedIconHtml,
+  });
 
   return {
     s1pCreateManualSyncIntentCoordinator,

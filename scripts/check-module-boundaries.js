@@ -261,6 +261,9 @@ const main = async () => {
     ...collectJsFiles(path.join(repoRoot, "src/main")).filter(
       (file) => path.relative(repoRoot, file) !== path.join("src", "main", "index.js")
     ),
+    ...collectJsFiles(path.join(repoRoot, "src/ui-lib")).filter(
+      (file) => path.relative(repoRoot, file) !== path.join("src", "ui-lib", "index.js")
+    ),
   ].sort();
 
   const violations = [];

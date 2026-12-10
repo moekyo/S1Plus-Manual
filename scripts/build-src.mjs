@@ -32,6 +32,30 @@ const createWatchExtraFilesPlugin = (extraRelPaths) => ({
   },
 });
 
+const createUiLibScopeWrapPlugin = () => ({
+  name: "s1p-ui-lib-scope-wrap",
+  renderChunk(code) {
+    const fnAnchor = 'function createS1pUiModule(deps) {\n  "use strict";\n';
+    const fnIdx = code.indexOf(fnAnchor);
+    if (fnIdx === -1) {
+      throw new Error(
+        'S1Plus-UI.lib.js missing expected anchor: function createS1pUiModule(deps) { "use strict";'
+      );
+    }
+    const headerDocAnchor = "/**\n * S1 Plus UI Library";
+    const docIdx = code.indexOf(headerDocAnchor);
+    const splitIdx = docIdx !== -1 && docIdx < fnIdx ? docIdx : fnIdx;
+    const hoisted = code.slice(0, splitIdx).trim();
+    if (!hoisted) return null;
+    const docAndSig = code.slice(splitIdx, fnIdx + fnAnchor.length);
+    const rest = code.slice(fnIdx + fnAnchor.length);
+    return {
+      code: `${docAndSig}\n${hoisted}\n\n${rest}`,
+      map: null,
+    };
+  },
+});
+
 const getBuildTargets = () => [
   {
     name: "S1Plus.js",
@@ -70,7 +94,10 @@ const getBuildTargets = () => [
       return {
         input: path.join(repoRoot, "src/ui-lib/index.js"),
         treeshake: false,
-        plugins: [createWatchExtraFilesPlugin(this.extraWatchFiles)],
+        plugins: [
+          createWatchExtraFilesPlugin(this.extraWatchFiles),
+          createUiLibScopeWrapPlugin(),
+        ],
         onwarn(warning, warn) {
           if (warning.code === "THIS_IS_UNDEFINED") return;
           warn(warning);
