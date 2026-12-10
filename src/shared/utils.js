@@ -56,3 +56,18 @@ export const extractUidFromProfileHref = (href) => {
   const uidMatch = String(href || "").match(/space-uid-(\d+)/);
   return uidMatch && uidMatch[1] ? uidMatch[1] : "";
 };
+
+// 构建同步数据快照，确保导出期间不受后续就地写入影响。
+export const deepCloneSyncValue = (value) => {
+  if (typeof value !== "object" || value === null) {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => deepCloneSyncValue(item));
+  }
+  const cloned = {};
+  Object.keys(value).forEach((key) => {
+    cloned[key] = deepCloneSyncValue(value[key]);
+  });
+  return cloned;
+};
