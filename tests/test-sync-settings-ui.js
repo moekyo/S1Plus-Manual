@@ -479,7 +479,7 @@ assert.doesNotMatch(
 
 const lanTestConnectionBlock =
   sourceCode.match(
-    /const testLanSyncConnection = async \(\) => \{[\s\S]*?\n    \};\n\n    const updateForcePullState/
+    /const testLanSyncConnection = async \(\) => \{[\s\S]*?\n[ \t]+\};\n\n[ \t]+const updateForcePullState/
   )?.[0] || "";
 assert.ok(lanTestConnectionBlock, "未能定位局域网同步测试连接实现。");
 assert.match(

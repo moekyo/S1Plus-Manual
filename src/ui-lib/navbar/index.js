@@ -1,17 +1,15 @@
-import { getSafeUrlAttributeValue } from "../../shared/sanitize.js";
-import { normalizeCustomNavLinks } from "../../shared/utils.js";
-import { isS1NuxEnabled } from "../theme/index.js";
-
-export let navbarLayoutDebugSnapshot = null;
-
-export const createNavbarModule = ({
+export const createUiNavbarModule = ({
   getS1pLayoutViewportWidth,
   NARROW_SCREEN_MAX_WIDTH_PX,
   setCustomTooltip,
   getSettings,
   updateNavbarSyncButton,
   createManagementModal,
+  getSafeUrlAttributeValue,
+  normalizeCustomNavLinks,
+  getIsS1NuxEnabled,
 }) => {
+  let navbarLayoutDebugSnapshot = null;
   const S1P_NAV_CUSTOMIZED_HEADER_CLASS = "s1p-nav-customized-header";
   const S1P_NAV_CUSTOMIZED_ROOT_CLASS = "s1p-nav-customized-root";
   // 导航栏增强标记：由 initializeNavbar 在重建/追加 S1P 导航项的同一个任务内挂到
@@ -747,7 +745,7 @@ export const createNavbarModule = ({
     };
 
     const isNuxCompactNavbar = () =>
-      isS1NuxEnabled &&
+      getIsS1NuxEnabled() &&
       getS1pLayoutViewportWidth() > 0 &&
       getS1pLayoutViewportWidth() <= NARROW_SCREEN_MAX_WIDTH_PX;
 
@@ -1388,5 +1386,6 @@ export const createNavbarModule = ({
     setupNavbarCustomOverflow,
     ensureMyThreadsQuickLink,
     initializeNavbar,
+    getNavbarLayoutDebugSnapshot: () => navbarLayoutDebugSnapshot,
   };
 };

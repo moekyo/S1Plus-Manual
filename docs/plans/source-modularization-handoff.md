@@ -1,9 +1,9 @@
-# S1 Plus 源码模块化重构（Phase 1–5）交接总结
+# S1 Plus 源码模块化重构（Phase 1–5.5）交接总结
 
 - **日期**：2026-12-10
 - **分支**：`refactor/source-modularization`
-- **提交范围**：`bf9ea55`（拆分前基线）→ `a085034`，共 **24 个提交**
-- **状态**：Phase 1–5 代码全部完成，全部门禁绿；**未合入 `main`、未发布、未做真机观察**
+- **提交范围**：`bf9ea55`（拆分前基线）→ Phase 5.5 反向迁移提交
+- **状态**：Phase 1–5.5 代码全部完成，全部门禁绿；**未合入 `main`、未发布、未做真机观察**
 - **关联文档**：`docs/plans/source-modularization-plan.md`（实施方案与逐阶段数据）、`docs/plans/performance-and-modularization-plan.md` §2.5（观察期与合并门槛）
 
 ---
@@ -18,51 +18,57 @@
 
 ### 2.1 源码瘦身
 
-| 文件 | 拆分前 | 现在 | 变化 |
+| 文件 | 拆分前 | 现在（Phase 5.5 后） | 变化 |
 |---|---:|---:|---:|
-| `S1Plus.js`（产物） | 1,681,390 字符 | 1,753,547 字符 | **+72,157 / +4.29%** |
-| `S1Plus-UI.lib.js`（产物） | 536,558 字符 | 566,618 字符 | +30,060 / +5.60% |
-| `src/main/index.js`（真源） | 49,148 行 | **29,423 行** | **-19,725 / -40.1%** |
-| `src/ui-lib/index.js`（真源） | 14,625 行 | **927 行** | **-13,698 / -93.7%** |
+| `S1Plus.js`（产物） | 1,681,390 字符 | **1,643,970 字符** | **-37,420 / -2.23%** |
+| `S1Plus-UI.lib.js`（产物） | 536,558 字符 | **708,503 字符** | +171,945 / +32.05% |
+| `src/main/index.js`（真源） | 49,148 行 | **29,406 行** | **-19,742 / -40.2%** |
+| `src/ui-lib/index.js`（真源） | 14,625 行 | **977 行** | **-13,648 / -93.3%** |
 
-> 产物反而变大是**预期行为**：拆分不减少代码，只增加「工厂壳 + 返回对象 + 解构 + getter 桥接」这层装配脚手架。体积收益体现在**真源可维护性**，不是产物大小。合规红线（2,097,152）由 `src/` 拆分之后的两份产物共同满足。
+> Phase 1–5 拆分使主产物因装配脚手架略涨至 1,754,273 字符；Phase 5.5 将叶子 UI 模块（`editor-paste` + `navbar`）反向迁入 `S1Plus-UI.lib.js`，成功将主产物回收至低于拆分前基线。合规红线（2,097,152 字符 & UTF-8 字节）由两份产物分别满足。
 
 ### 2.2 合规余量
 
-| 文件 | 字符 | 字节 | 余量 | 占比 |
+| 文件 | 字符 | 字节 | 字符余量（占比） | 字节余量（占比） |
 |---|---:|---:|---:|---:|
-| `S1Plus.js` | 1,753,547 | 1,817,108 | **343,605** | 16.4% |
-| `S1Plus-UI.lib.js` | 566,618 | 587,071 | **1,530,534** | 73.0% |
+| `S1Plus.js` | 1,643,970 | 1,700,421 | **453,182（21.6%）** | **396,731（18.9%）** |
+| `S1Plus-UI.lib.js` | 708,503 | 736,384 | **1,388,649（66.2%）** | **1,360,768（64.9%）** |
 
 **体积红线**：每阶段结束必须记录 `S1Plus.js` 余量；**余量跌破 250,000 字符时，暂停「纯搬迁 + 宽工厂」策略**，转为直接 ES 导出或真正的结构减重（已写入 `source-modularization-plan.md` Phase 4 硬门禁）。
 
 ### 2.3 逐阶段数据
 
-| Phase | 提交 | 内容 | 产物字符 | `src/main/index.js` |
-|---|---|---|---:|---:|
-| 基线 | `bf9ea55` | 拆分前 | 1,681,390 | — |
-| 1 | `d063cdf` | Rollup 骨架 + 等价基线 | 1,681,388 | 49,148 |
-| 2 | `a69f1f6`…`d8150f2` | shared / editor-paste / floating-controls / theme | 1,681,943 | 45,951 |
-| — | `75c1418` `3be3ead` `2c3fa87` | 构建链路修复（见 §10） | 1,682,488 | 45,951 |
-| 3 | `fddd62a`…`433dac3` + `2233bc6` | debug / navbar / image-viewer / page-effects / init | **1,720,833**（+38,345） | **35,597** |
-| 4 | `08d66d6`…`b610ba7` + `38f200f` | core-data / sync（9 模块） | **1,753,547**（+32,714） | **29,423** |
-| 5 | `656bea7`…`f020e10` + `a085034` | ui-lib 内部 8 模块 + 元数据修复 | **1,753,547**（主产物不变） | 29,423 |
+| Phase | 提交 | 内容 | 主产物字符 | 库产物字符 | `src/main/index.js` |
+|---|---|---|---:|---:|---:|
+| 基线 | `bf9ea55` | 拆分前 | 1,681,390 | 536,558 | — |
+| 1 | `d063cdf` | Rollup 骨架 + 等价基线 | 1,681,388 | 536,558 | 49,148 |
+| 2 | `a69f1f6`…`d8150f2` | shared / editor-paste / floating-controls / theme | 1,681,943 | 536,558 | 45,951 |
+| — | `75c1418` `3be3ead` `2c3fa87` | 构建链路修复（见 §10） | 1,682,488 | 536,558 | 45,951 |
+| 3 | `fddd62a`…`433dac3` + `2233bc6` | debug / navbar / image-viewer / page-effects / init | **1,720,833**（+38,345） | 536,558 | **35,597** |
+| 4 | `08d66d6`…`b610ba7` + `38f200f` | core-data / sync（9 模块） | **1,753,547**（+32,714） | 536,558 | **29,423** |
+| 5 | `656bea7`…`f020e10` + `a085034` | ui-lib 内部 8 模块 + 元数据修复 | 1,753,547 | **566,618** | 29,423 |
+| 5.5 | 当前提交 | `editor-paste` + `navbar` 反向迁入 ui-lib + 库 AST 安全缩进 | **1,643,970**（-110,303） | **708,503** | **29,406** |
 
-Phase 5 只动 `S1Plus-UI.lib.js`（536,558 → 566,618），**主产物逐字节未变**。
+#### Phase 5.5 反向迁移说明与显式契约
+- **目标**：将稀缺的主产物额度挪向宽松的 `S1Plus-UI.lib.js`，主产物回收 **110,303 字符 / 115.0 KiB**，字节余量从 272.5 KiB 提升至 **387.4 KiB**。
+- **导航栏反向回调契约（刻意分工）**：`lib/navbar` → `main.updateNavbarSyncButton` → `lib.requestNavbarLayoutReconcile` 存在一处调用期反向回调。`updateNavbarSyncButton` 强依赖留在主脚本的同步子系统 UI（`renderNavbarAutoSyncIndicator`、`renderNavbarPersistentSyncAlert`），因此刻意将「导航栏布局与溢出」放库、「导航栏同步按钮」留主脚本，并通过 `pageEffects.updateNavbarSyncButton` 注入（定义在 `createS1pUiModule` 调用前，无初始化期 TDZ）。后续若迁移同步按钮需先解耦同步状态指示器，切勿直接将两者同时搬迁导致隐式环。
+- **库内互调 TDZ 包装**：`src/ui-lib/index.js` 中 `settings-modal`（先初始化，调用 `initializeNavbar`）与 `navbar`（后初始化，调用 `createManagementModal`）存在互调，`initializeNavbar: (...args) => initializeNavbar(...args)` 为必要的 TDZ 延迟包装（与同处的 `addProgressJumpButtons` 等 4 项一致），不可去掉。
+- **库产物缩进修复**：`scripts/build-src.mjs` 的 `createUiLibScopeWrapPlugin` 现通过 `rollup/parseAst` 对提升到 `createS1pUiModule` 内的模块声明补齐 2 空格缩进并跳过所有 `TemplateElement` 区间，保证 AST 模板字面量变更严格为 0，同时消除了函数体内的零缩进代码行。
 
 ### 2.4 模块清单（32 个已抽离模块）
 
 ```
 src/shared/            4  color / hash / sanitize / utils
-src/main/             20  bootstrap-guard.txt 之外的全部
+src/main/             18  bootstrap-guard.txt 之外的全部
   core-data/           3  index / reading-progress / settings
   sync/                6  title-status / result-phase-policy / lifecycle-adapter
                           / dirty-scheduler / transport / system-facade
-  debug/ navbar/ image-viewer/ init/ theme/              各 1
+  debug/ image-viewer/ init/ theme/                      各 1
   page-effects/        4  scroll-guard / dom-effects / settings-semantics / projection
-  editor-paste/ floating-controls/                        各 1
-src/ui-lib/            8  settings-modal / dialogs / manual-sync / popovers
+  floating-controls/                                     1
+src/ui-lib/           10  settings-modal / dialogs / manual-sync / popovers
                           / reading-progress / post-actions / auto-sign / floating-controls
+                          / navbar / editor-paste
 ```
 
 ---
@@ -72,7 +78,7 @@ src/ui-lib/            8  settings-modal / dialogs / manual-sync / popovers
 1. **产物路径不变**：仍是仓库根目录 `S1Plus.js` 与 `S1Plus-UI.lib.js`，与 `src/` 同步提交，`build:check` 逐字节校验防漂移。
 2. **顶层作用域契约不变**：主脚本 IIFE 内顶层 0 声明；UI 库顶层**严格 1 个声明** `function createS1pUiModule(deps)`。
 3. **元数据块位置不变**：两个产物第 1 行必须是 `// ==UserScript==`，UI 库元数据不得含 `@grant`/`@resource`/`@match`。
-4. **23 处测试钩子完好**：`build:check` 强制校验 `/*__S1P_TEST_HOOK_0__*/`–`__22__` 各出现且仅出现一次（21 在主产物、2 在库产物）。
+4. **23 处测试钩子完好**：`build:check` 强制校验 `/*__S1P_TEST_HOOK_0__*/`–`__22__` 各出现且仅出现一次（17 在主产物、6 在库产物：`10, 12, 15, 16, 19, 21`）。
 5. **同步架构不变量不变**：`syncBaselineBoundary`、`s1pSyncImportBoundary`、`bumpLocalContentGeneration`（精确 3 次）、`performAutoSync`、`setSyncBaselineState` 全部**刻意与 `src/main/index.js` 共址**，不搬进模块，以原样满足 INV-1..INV-5 的反绕过绊线。
 
 ---
@@ -87,7 +93,7 @@ src/ui-lib/            8  settings-modal / dialogs / manual-sync / popovers
 | `node scripts/check-module-boundaries.js` | **32 个模块**的自由标识符 ⊆ 本地声明 ∪ import ∪ 164 项全局白名单 | 出现隐式跨模块引用（Rollup scope hoisting 会静默放行） |
 | `node scripts/check-release-artifact.js` | 完整发布门禁（元数据块、`@version` 一致、`<LIB_ID>`、禁 minify 特征、体积、顶层声明） | 当前**按设计**停在 `<LIB_ID>` 占位符 |
 | `node scripts/check-release-artifact.js --check-libs-only` | 跳过 `<LIB_ID>` 与主脚本发布约束，只查库契约与语法 | 库结构被破坏 |
-| `node tests/test-ui-lib-contract.js` | A1（317 项）/ A2（37）/ A3（64）/ A4（2060）/ B1（19） | 库对外接口契约漂移 |
+| `node tests/test-ui-lib-contract.js` | A1（318 项）/ A2（50）/ A3 / A4（2477）/ B1（19） | 库对外接口契约漂移 |
 | `node tests/test-src-artifact-sync.js` | build:check + 边界门禁 + **5 点版本锁** + 首行元数据块 + 主题图标接线 | `src/` 与产物漂移、版本不一致、元数据块位置错、`SVG_ICON_DELETE_HOVER` 接线被删 |
 | `node tests/check-sync-architectural-invariants.js` | INV-1..INV-5 静态契约 | 同步架构不变量被绕过 |
 | `node scripts/verify-pure-move.js <base> --strict --max-delta N` | 两份产物去缩进/去 import 后的**行多重集**差异 | 搬迁提交里夹带了逻辑改写 |
@@ -204,8 +210,8 @@ npm run build:check          # 确认产物与 src/ 一致
 跨文件**不能**共享 `let`（两个物理文件的词法作用域是隔离的；单文件内拆模块虽经 Rollup 拍平，但依赖注入让边界可校验）。因此 19 个可变绑定必须走 `getX()`/`setX(v)`，每个模块出口走 `return { … }` + 入口解构。
 
 - 收益：边界显式、可被 `check-module-boundaries.js` 静态校验、`let` 可变性不漏。
-- 代价：产物 +72,157 字符（+4.29%），其中 Phase 3 +38,345、Phase 4 +32,714。
-- 停止条件：余量 <250,000 字符时改用直接 ES 导出。当前余量 343,605，**距红线还有约 1 个 Phase 的空间**。
+- 代价：Phase 1–5 拆分为主产物带来约 +72k 字符脚手架，Phase 5.5 反向迁移 `editor-paste` + `navbar` 后主产物净减 37,420 字符。
+- 停止条件：余量 <250,000 字符时改用直接 ES 导出。当前主产物字符余量 **453,182**（字节余量 **396,731**），空间充裕。
 
 ### 取舍 2：不变量锚点留在入口，不搬
 

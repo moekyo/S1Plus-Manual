@@ -61,11 +61,11 @@ assert.ok(
   "Token 日期配置是设置面板内部二级弹窗，不应挂载统一全屏蒙版类。"
 );
 assert.ok(
-  sourceCode.includes(
-    'const settingsModalContent = document.querySelector(\n      ".s1p-modal > .s1p-modal-content"\n    );'
+  /const settingsModalContent = document\.querySelector\(\s*".s1p-modal > .s1p-modal-content"\s*\);/.test(
+    sourceCode
   ) &&
-    sourceCode.includes(
-      'modal.className = buildSettingsSecondaryModalClassName(\n      "s1p-token-config-modal"'
+    /modal\.className = buildSettingsSecondaryModalClassName\(\s*"s1p-token-config-modal"/.test(
+      sourceCode
     ) &&
     sourceCode.includes("host: modalHost,") &&
     sourceCode.includes("mountS1pModalSurface(modal, {"),
@@ -108,10 +108,9 @@ assert.ok(
   ),
   "设置二级弹窗触发的日期选择器应显式复用同一材质。"
 );
-assert.ok(
-  sourceCode.includes(
-    'const tokenConfigContentClassName = buildS1pDialogContentClassName(\n      surfaceContext,\n      "compact"\n    );'
-  ),
+assert.match(
+  sourceCode,
+  /const tokenConfigContentClassName = buildS1pDialogContentClassName\(\s*surfaceContext,\s*"compact"\s*\);/,
   "Token 配置必须使用标准二级内容壳的 compact 尺寸。"
 );
 assert.match(

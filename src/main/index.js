@@ -17,10 +17,8 @@ normalizeNumericId,
 extractUidFromProfileHref,
 deepCloneSyncValue,
 } from "../shared/utils.js";
-import { createEditorPasteModule } from "./editor-paste/index.js";
 import { createFloatingControlsManager } from "./floating-controls/index.js";
 import { createDebugModule } from "./debug/index.js";
-import { createNavbarModule, navbarLayoutDebugSnapshot } from "./navbar/index.js";
 import { createImageViewerModule } from "./image-viewer/index.js";
 import {
   getS1pLayoutViewportWidth,
@@ -28337,26 +28335,6 @@ const updateNavbarSyncButton = () => {
   requestNavbarLayoutReconcile();
 };
 
-const {
-  S1P_NAV_LAYOUT_EPSILON_PX,
-  requestNavbarLayoutReconcile,
-  readS1pNavbarBoxWidth,
-  measureS1pAvailableInlineWidth,
-  resolveS1pNavbarLayoutMode,
-  computeS1pNavbarLayoutProjection,
-  teardownNavbarCustomOverflow,
-  setupNavbarCustomOverflow,
-  ensureMyThreadsQuickLink,
-  initializeNavbar,
-} = createNavbarModule({
-  getS1pLayoutViewportWidth,
-  NARROW_SCREEN_MAX_WIDTH_PX,
-  setCustomTooltip,
-  getSettings,
-  updateNavbarSyncButton,
-  createManagementModal: (...args) => createManagementModal(...args),
-});
-
 // --- [NEW] Helper function for search component
 /**
  * Escapes special characters in a string for use in a regular expression.
@@ -28945,6 +28923,7 @@ const s1pUiModule = createS1pUiModule({
     getPostTableById,
     getS1pLayoutViewportHeight,
     getS1pLayoutViewportWidth,
+    getSafeUrlAttributeValue,
     hasComparableValueChanged,
     highlightTextInNode,
     isObjectRecord,
@@ -28959,10 +28938,10 @@ const s1pUiModule = createS1pUiModule({
     applyImageSizeLimits,
     applyInterfaceCustomizations,
     applyUserThreadBlocklist,
-    initializeNavbar,
     refreshDocumentTitle,
     restoreManagedVisibilityAfterDataImport,
     getS1pPageEnhancementProjection: () => s1pPageEnhancementProjection,
+    updateNavbarSyncButton,
   },
   runtimeAndDiagnostics: {
     getIsAutoSignInFlight: () => isAutoSignInFlight,
@@ -29027,6 +29006,19 @@ const {
   autoSign,
   floatingControlsInteractionCleanupMap,
   createCustomFloatingControls,
+  S1P_NAV_LAYOUT_EPSILON_PX,
+  requestNavbarLayoutReconcile,
+  readS1pNavbarBoxWidth,
+  measureS1pAvailableInlineWidth,
+  resolveS1pNavbarLayoutMode,
+  computeS1pNavbarLayoutProjection,
+  teardownNavbarCustomOverflow,
+  setupNavbarCustomOverflow,
+  ensureMyThreadsQuickLink,
+  initializeNavbar,
+  getNavbarLayoutDebugSnapshot,
+  initializeReplyPopupImagePaste,
+  initializeAdvancedEditorImagePaste,
 } = s1pUiModule;
 /*__S1P_TEST_HOOK_11__*/
 const { manageFloatingControls } = createFloatingControlsManager({
@@ -29253,15 +29245,7 @@ const checkTokenExpiry = () => {
 };
 
 
-const {
-  initializeReplyPopupImagePaste,
-  initializeAdvancedEditorImagePaste,
-} = createEditorPasteModule({
-  IS_S1P_TEST_MODE,
-  s1pRecordDiagnosticEvent,
-  showMessage,
-  getGlobalToastRoot,
-});
+
 
 
 const s1pClearKeywordHiddenThreadsForProjection = () => {

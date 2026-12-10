@@ -6,6 +6,8 @@ import { createUiReadingProgressModule } from "./reading-progress/index.js";
 import { createUiPostActionsModule } from "./post-actions/index.js";
 import { createUiAutoSignModule } from "./auto-sign/index.js";
 import { createUiFloatingControlsModule } from "./floating-controls/index.js";
+import { createUiNavbarModule } from "./navbar/index.js";
+import { createUiEditorPasteModule } from "./editor-paste/index.js";
 
 /**
  * S1 Plus UI Library (Non-minified Greasy Fork Library)
@@ -339,6 +341,7 @@ function createS1pUiModule(deps) {
     getPostTableById,
     getS1pLayoutViewportHeight,
     getS1pLayoutViewportWidth,
+    getSafeUrlAttributeValue,
     hasComparableValueChanged,
     highlightTextInNode,
     isObjectRecord,
@@ -353,10 +356,10 @@ function createS1pUiModule(deps) {
     applyImageSizeLimits,
     applyInterfaceCustomizations,
     applyUserThreadBlocklist,
-    initializeNavbar,
     refreshDocumentTitle,
     restoreManagedVisibilityAfterDataImport,
     getS1pPageEnhancementProjection,
+    updateNavbarSyncButton,
   } = pageEffects;
   const {
     getIsAutoSignInFlight,
@@ -581,7 +584,7 @@ function createS1pUiModule(deps) {
     highlightSettingsModalSearchMatches,
     highlightTextInNode,
     importLocalData,
-    initializeNavbar,
+    initializeNavbar: (...args) => initializeNavbar(...args),
     isLanSyncTransportActive,
     isObjectRecord,
     isS1pReducedMotionPreferred,
@@ -885,6 +888,40 @@ function createS1pUiModule(deps) {
     setSanitizedIconHtml,
   });
 
+  const {
+    S1P_NAV_LAYOUT_EPSILON_PX,
+    requestNavbarLayoutReconcile,
+    readS1pNavbarBoxWidth,
+    measureS1pAvailableInlineWidth,
+    resolveS1pNavbarLayoutMode,
+    computeS1pNavbarLayoutProjection,
+    teardownNavbarCustomOverflow,
+    setupNavbarCustomOverflow,
+    ensureMyThreadsQuickLink,
+    initializeNavbar,
+    getNavbarLayoutDebugSnapshot,
+  } = createUiNavbarModule({
+    getS1pLayoutViewportWidth,
+    NARROW_SCREEN_MAX_WIDTH_PX,
+    setCustomTooltip,
+    getSettings,
+    updateNavbarSyncButton,
+    createManagementModal,
+    getSafeUrlAttributeValue,
+    normalizeCustomNavLinks,
+    getIsS1NuxEnabled,
+  });
+
+  const {
+    initializeReplyPopupImagePaste,
+    initializeAdvancedEditorImagePaste,
+  } = createUiEditorPasteModule({
+    IS_S1P_TEST_MODE,
+    s1pRecordDiagnosticEvent,
+    showMessage,
+    getGlobalToastRoot,
+  });
+
   return {
     s1pCreateManualSyncIntentCoordinator,
     showMessage,
@@ -923,5 +960,18 @@ function createS1pUiModule(deps) {
     autoSign,
     floatingControlsInteractionCleanupMap,
     createCustomFloatingControls,
+    S1P_NAV_LAYOUT_EPSILON_PX,
+    requestNavbarLayoutReconcile,
+    readS1pNavbarBoxWidth,
+    measureS1pAvailableInlineWidth,
+    resolveS1pNavbarLayoutMode,
+    computeS1pNavbarLayoutProjection,
+    teardownNavbarCustomOverflow,
+    setupNavbarCustomOverflow,
+    ensureMyThreadsQuickLink,
+    initializeNavbar,
+    getNavbarLayoutDebugSnapshot,
+    initializeReplyPopupImagePaste,
+    initializeAdvancedEditorImagePaste,
   };
 }

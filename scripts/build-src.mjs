@@ -16,7 +16,15 @@ import { fileURLToPath } from "node:url";
 // 没装依赖会报一条 15 行的 ESM 堆栈；这里先拦住它，直接告诉人该怎么办。
 const loadRollup = async () => {
   try {
-    return await import("rollup");
+    const [rollupMod, parseAstMod] = await Promise.all([
+      import("rollup"),
+      import("rollup/parseAst"),
+    ]);
+    return {
+      rollup: rollupMod.rollup,
+      watch: rollupMod.watch,
+      parseAst: parseAstMod.parseAst,
+    };
   } catch (error) {
     console.error(
       "[build-src] 缺少构建依赖 rollup。请在仓库根目录运行 `npm install` 后重试。"
@@ -26,7 +34,7 @@ const loadRollup = async () => {
   }
 };
 
-const { rollup, watch } = await loadRollup();
+const { rollup, watch, parseAst } = await loadRollup();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -50,6 +58,51 @@ const createWatchExtraFilesPlugin = (extraRelPaths) => ({
 const USERSCRIPT_METADATA_BLOCK_RE =
   /^\/\/ ==UserScript==[\s\S]*?\/\/ ==\/UserScript==\r?\n/;
 
+const indentCodePreservingTemplates = (source, indent = "  ") => {
+  const ast = parseAst(source);
+  const templateRanges = [];
+  const walk = (node) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item);
+      return;
+    }
+    if (node.type === "TemplateElement") {
+      templateRanges.push([node.start, node.end]);
+      return;
+    }
+    for (const key of Object.keys(node)) {
+      if (key === "type" || key === "start" || key === "end") continue;
+      walk(node[key]);
+    }
+  };
+  walk(ast);
+  templateRanges.sort((a, b) => a[0] - b[0]);
+
+  const isInsideTemplate = (offset) => {
+    let lo = 0;
+    let hi = templateRanges.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const [start, end] = templateRanges[mid];
+      if (offset <= start) hi = mid - 1;
+      else if (offset > end) lo = mid + 1;
+      else return true;
+    }
+    return false;
+  };
+
+  const lines = source.split("\n");
+  let offset = 0;
+  const out = lines.map((line) => {
+    const lineStart = offset;
+    offset += line.length + 1;
+    if (line.length === 0 || isInsideTemplate(lineStart)) return line;
+    return `${indent}${line}`;
+  });
+  return out.join("\n");
+};
+
 const createUiLibScopeWrapPlugin = () => ({
   name: "s1p-ui-lib-scope-wrap",
   renderChunk(code) {
@@ -68,9 +121,10 @@ const createUiLibScopeWrapPlugin = () => ({
     const bannerBlock = bannerMatch ? bannerMatch[0] : "";
     const hoistedBody = leading.slice(bannerBlock.length).trim();
     if (!hoistedBody) return null;
+    const indentedHoistedBody = indentCodePreservingTemplates(hoistedBody, "  ");
     const docAndSig = code.slice(splitIdx, fnIdx + fnAnchor.length);
     const rest = code.slice(fnIdx + fnAnchor.length);
-    const wrapped = `${bannerBlock}${bannerBlock ? "\n" : ""}${docAndSig}\n${hoistedBody}\n\n${rest}`;
+    const wrapped = `${bannerBlock}${bannerBlock ? "\n" : ""}${docAndSig}\n${indentedHoistedBody}\n\n${rest}`;
     if (bannerBlock && !USERSCRIPT_METADATA_BLOCK_RE.test(wrapped)) {
       throw new Error("S1Plus-UI.lib.js output missing leading userscript metadata block");
     }
