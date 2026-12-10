@@ -26,6 +26,13 @@
 
 (function () {
   "use strict";
+  // 记录脚本主体开始执行的时刻（performance.now 以 navigationStart 为原点）。
+  // 只读内存时间，不触碰 DOM/GM 存储，保证验证页早退路径仍是零副作用。
+  const s1pBootstrapStartedAtMs =
+    typeof performance !== "undefined" &&
+    typeof performance.now === "function"
+      ? performance.now()
+      : 0;
   const IS_S1P_TEST_MODE =
     typeof globalThis !== "undefined" && globalThis.__S1P_TEST_MODE__ === true;
 
@@ -49153,6 +49160,21 @@
 
   const runS1PlusInitializer = () => {
     s1pInitializeDiagnostics();
+    const initStartedAtMs =
+      typeof performance !== "undefined" &&
+      typeof performance.now === "function"
+        ? performance.now()
+        : 0;
+    s1pRecordDiagnosticEvent("initialization.bootstrap_ready", {
+      module: "initialization",
+      status: "success",
+      message: "脚本主体开始执行",
+      details: {
+        scriptStartMs: Math.round(s1pBootstrapStartedAtMs),
+        initStartMs: Math.round(initStartedAtMs),
+        moduleLoadMs: Math.round(initStartedAtMs - s1pBootstrapStartedAtMs),
+      },
+    });
     initializeReloadScrollRestorationGuard();
     initializePostHashAnchorAlignment();
     const initializationContext = createS1PlusInitializationContext();
