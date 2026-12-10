@@ -49,21 +49,18 @@
 | 5 | `656bea7`…`f020e10` + `a085034` | ui-lib 内部 8 模块 + 元数据修复 | 1,753,547 | **566,618** | 29,423 |
 | 5.5 | `94317ca` | `editor-paste` + `navbar` 反向迁入 ui-lib + 库 AST 安全缩进 | **1,643,970**（-110,303） | **708,503** | **29,406** |
 | 5.6 | `a6611bb` | `image-viewer` 及弹窗原语反向迁入 ui-lib | **1,504,340**（-139,630） | **852,000** | **29,349** |
-| 5.7 | 当前提交 | `debug` 整块反向迁入 ui-lib（零拆分纯搬迁） | **1,402,335**（-102,005） | **958,693** | **29,345** |
+| 5.7 | `66019e5` | `debug` 整块反向迁入 ui-lib（零拆分纯搬迁） | **1,402,335**（-102,005） | **958,693** | **29,345** |
 
 #### Phase 5.5–5.7 反向迁移说明与显式契约
-- **目标**：将稀缺的主产物额度挪向宽松的 `S1Plus-UI.lib.js`，主产物回收 **110,303 字符 / 115.0 KiB**，字节余量从 272.5 KiB 提升至 **387.4 KiB**。
-- **导航栏反向回调契约（刻意分工）**：`lib/navbar` → `main.updateNavbarSyncButton` → `lib.requestNavbarLayoutReconcile` 存在一处调用期反向回调。`updateNavbarSyncButton` 强依赖留在主脚本的同步子系统 UI（`renderNavbarAutoSyncIndicator`、`renderNavbarPersistentSyncAlert`），因此刻意将「导航栏布局与溢出」放库、「导航栏同步按钮」留主脚本，并通过 `pageEffects.updateNavbarSyncButton` 注入（定义在 `createS1pUiModule` 调用前，无初始化期 TDZ）。后续若迁移同步按钮需先解耦同步状态指示器，切勿直接将两者同时搬迁导致隐式环。
-- **库内互调 TDZ 包装**：`src/ui-lib/index.js` 中 `settings-modal`（先初始化，调用 `initializeNavbar`）与 `navbar`（后初始化，调用 `createManagementModal`）存在互调，`initializeNavbar: (...args) => initializeNavbar(...args)` 为必要的 TDZ 延迟包装（与同处的 `addProgressJumpButtons` 等 4 项一致），不可去掉。
+- **目标**：将稀缺的主产物额度挪向宽松的 `S1Plus-UI.lib.js`，三轮累计回收主产物 **351,938 字符 / 353.9 KiB**，主产物字节余量从 272.5 KiB 提升至 **626.4 KiB**。
+- **导航栏反向回调契约（刻意分工 1）**：`lib/navbar` → `main.updateNavbarSyncButton` → `lib.requestNavbarLayoutReconcile` 存在一处调用期反向回调。`updateNavbarSyncButton` 强依赖留在主脚本的同步子系统 UI（`renderNavbarAutoSyncIndicator`、`renderNavbarPersistentSyncAlert`），因此刻意将「导航栏布局与溢出」放库、「导航栏同步按钮」留主脚本，并通过 `pageEffects.updateNavbarSyncButton` 注入（定义在 `createS1pUiModule` 调用前，无初始化期 TDZ）。后续若迁移同步按钮需先解耦同步状态指示器，切勿直接将两者同时搬迁导致隐式环。
+- **Modal 类名与关闭按钮构造契约（刻意分工 2）**：`buildModalCloseButtonHtml`、`buildS1pFullscreenModalClassName`、`buildSettingsSecondaryModalClassName`、`buildS1pDialogContentClassName` 刻意留在主脚本，并通过 `tooltipsAndModals` 注入给库内 `settings-modal` / `dialogs` / `image-viewer` 使用。原因是三个类名构造函数依赖主脚本启动期插值 `s1p-base-css` 的类名常量且被主脚本 `core-data/reading-progress.js` 共用，而 `buildModalCloseButtonHtml` 依赖主脚本的 `setCustomTooltip` 与 `setSanitizedIconHtml`。后续若要消除这组反向注入，需先抽离共享 CSS 类名常量并连同 `reading-progress` 弹窗一起收敛。
+- **跨产物与库内惰性包装通用规则**：主脚本中任何在 `createS1pUiModule(...)` 调用**之前**构造、又需要调用库导出符号的模块或对象（如 `dom-effects` 中的 `isPrimaryUnmodifiedClick`），以及库内先初始化模块回调后初始化模块（如 `settings-modal` 回调 `initializeNavbar`），一律使用 `(...args) => target(...args)` 惰性包装以规避初始化期 TDZ，不可擅自去掉。
 - **库产物缩进修复**：`scripts/build-src.mjs` 的 `createUiLibScopeWrapPlugin` 现通过 `rollup/parseAst` 对提升到 `createS1pUiModule` 内的模块声明补齐 2 空格缩进并跳过所有 `TemplateElement` 区间，保证 AST 模板字面量变更严格为 0，同时消除了函数体内的零缩进代码行。
-- **体积构成（避免误读成本）**：库产物 `566,618 → 708,503`（**+141,885 字符**）不是搬迁本身的开销，而是两笔账：
-  - **代码搬入 +105,367**：editor-paste + navbar 整体换了文件，这笔只是位移，不是新增；
-  - **AST 缩进 +36,518**（纯格式，约占从主产物回收量的 **33%**）。
-  - 主产物侧对应为 `−110,303 = −105,367（搬走）+ −4,936（换工厂前缀 + 去掉 3 处 `(...args)` 包装）`。
-  - 两产物合计：`2,320,891 → 2,352,473`（**+31,582 = −4,936 + 36,518**）。受约束的是主产物（迁移前字节余量仅 343,605），库余量 1.36 MB 充裕，所以用库空间换缩进可读性是合算的。
-  - **反向迁移是预算工具**：Phase 5.6（`image-viewer`）与 Phase 5.7（`debug`）继续回收主产物 241,635 字符，主产物字符余量现已达 **33.1%**（694,817 字符 / 626.4 KiB）。
+- **体积构成（避免误读成本）**：Phase 5.5 库产物 `566,618 → 708,503`（**+141,885 字符**）包含代码搬入 `+105,367` 与 AST 缩进 `+36,518`（纯格式）；主产物对应 `−110,303`。随后 Phase 5.6（`image-viewer`）与 Phase 5.7（`debug`）继续回收主产物 241,635 字符，主产物字符余量现已达 **33.1%**（694,817 字符 / 626.4 KiB）。
 - **图片查看器与弹窗原语（Phase 5.6）**：`image-viewer` 内含的 8 个弹窗基础原语（`mountS1pModalSurface`、`closeS1pModalSurface`、`runS1pLayeredModalOpenSequence` 等）一并迁入库内首位置初始化，消除了原先从 main 传入 ui-lib 的 8 项依赖；`createDomEffectsModule` 对 `isPrimaryUnmodifiedClick` 采用延迟包装避免初始化期 TDZ。
 - **调试与诊断模块（Phase 5.7）**：原 `createDebugModule` 本身就在 `createS1pUiModule` 紧前位置调用且期间无导出被同步执行，因此实现了**零拆分整块纯搬迁**至 `src/ui-lib/debug/index.js`，同时移除了原先由 main 传入 ui-lib 的 5 项诊断依赖，并显式注入 `isS1pStandaloneVerificationPage` 满足 Hook 0。
+- **Phase 6 待办（宽工厂瘦身）**：`ui-lib/image-viewer`（62 依赖）与 `ui-lib/debug`（67 依赖）中约有 45 项在 `src/main/index.js` 仅定义一次并透传一次的纯常量/纯辅助（约 31 项 `S1P_IMAGE_VIEWER_*` 缩放与滚动常量，约 14 项 `S1P_UI_SHOWCASE_DATA`、`resetSyncDiagnostics`、`buildSyncDiagnosticsSummary` 等）。当前体积余量充裕，记入 Phase 6 顺手搬入库内，可再省约 135 行 / 5–6 KB plumbing，不单独开轮。
 
 ### 2.4 模块清单（32 个已抽离模块）
 
@@ -103,7 +100,7 @@ src/ui-lib/           12  settings-modal / dialogs / manual-sync / popovers
 | `node scripts/check-module-boundaries.js` | **32 个模块**的自由标识符 ⊆ 本地声明 ∪ import ∪ 164 项全局白名单 | 出现隐式跨模块引用（Rollup scope hoisting 会静默放行） |
 | `node scripts/check-release-artifact.js` | 完整发布门禁（元数据块、`@version` 一致、`<LIB_ID>`、禁 minify 特征、体积、顶层声明） | 当前**按设计**停在 `<LIB_ID>` 占位符 |
 | `node scripts/check-release-artifact.js --check-libs-only` | 跳过 `<LIB_ID>` 与主脚本发布约束，只查库契约与语法 | 库结构被破坏 |
-| `node tests/test-ui-lib-contract.js` | A1（394 项）/ A2（95）/ A3 / A4（3329）/ B1（19） | 库对外接口契约漂移 |
+| `node tests/test-ui-lib-contract.js` | A1（394 项）/ A2（95）/ A3（12，含非空断言）/ A4（3329）/ B1（19） | 库对外接口契约漂移 |
 | `node tests/test-src-artifact-sync.js` | build:check + 边界门禁 + **5 点版本锁** + 首行元数据块 + 主题图标接线 | `src/` 与产物漂移、版本不一致、元数据块位置错、`SVG_ICON_DELETE_HOVER` 接线被删 |
 | `node tests/check-sync-architectural-invariants.js` | INV-1..INV-5 静态契约 | 同步架构不变量被绕过 |
 | `node scripts/verify-pure-move.js <base> --strict --max-delta N` | 两份产物去缩进/去 import 后的**行多重集**差异 | 搬迁提交里夹带了逻辑改写 |
@@ -284,6 +281,9 @@ f530bd5  refactor(ui-lib): extract popovers, reading-progress, and post-actions 
 c2b3284  refactor(ui-lib): extract dialogs and manual-sync modules (Phase 5.3)
 f020e10  refactor(ui-lib): extract settings-modal module and complete Phase 5 (Phase 5.4)
 a085034  fix(build): keep ui-lib userscript metadata block at line 1 and guard in tests
+94317ca  refactor(ui-lib): migrate editor-paste and navbar from main to reclaim bundle budget (Phase 5.5)
+a6611bb  refactor(ui-lib): migrate image-viewer and modal surface primitives to ui-lib (Phase 5.6)
+66019e5  refactor(ui-lib): migrate debug module intact to ui-lib and update handoff doc (Phase 5.7)
 ```
 
 ---

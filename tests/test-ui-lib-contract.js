@@ -963,11 +963,13 @@ test("A2: S1Plus.js 解构 s1pUiModule 的键 ⊆ S1Plus-UI.lib.js 末尾 return
 
 test("A3: S1Plus.js 不裸引用 S1Plus-UI.lib.js 内部（未导出）indent-2 声明（0 泄漏）", () => {
   const uiLibLines = uiLibSource.split("\n");
-  const uiBodyStartIdx = uiLibLines.findIndex((line) => line === "  // --- UI 创建 ---");
-  assert.ok(uiBodyStartIdx >= 0, "未在 S1Plus-UI.lib.js 中找到 // --- UI 创建 --- 标记");
+  const fnStartIdx = uiLibLines.findIndex((line) =>
+    /^function createS1pUiModule\b/.test(line)
+  );
+  assert.ok(fnStartIdx >= 0, "未在 S1Plus-UI.lib.js 中找到 function createS1pUiModule");
 
   const uiLibInternalDecls = collectIndent2Declarations(uiLibSource, {
-    startAfterLine: uiBodyStartIdx,
+    startAfterLine: fnStartIdx + 1,
   });
   const exportedKeys = new Set(extractUiLibReturnKeys(uiLibTokens));
   const mainDeclaredAll = collectAllDeclaredIdentifiers(mainTokens);
@@ -984,6 +986,10 @@ test("A3: S1Plus.js 不裸引用 S1Plus-UI.lib.js 内部（未导出）indent-2 
     }
   }
 
+  assert.ok(
+    privateSymbols.length > 0,
+    "A3 未采集到任何库内部私有符号，检查扫描基线是否失效"
+  );
   assert.strictEqual(
     leaked.length,
     0,
