@@ -664,7 +664,24 @@ const toPlainObject = (value) => JSON.parse(JSON.stringify(value));
 const extractFunctionBlock = (source, anchor) => {
   const start = source.indexOf(anchor);
   if (start === -1) return "";
-  const openBrace = source.indexOf("{", start);
+  let searchFrom = start;
+  const openParen = source.indexOf("(", start);
+  const firstBrace = source.indexOf("{", start);
+  if (openParen !== -1 && (firstBrace === -1 || openParen < firstBrace)) {
+    let parenDepth = 0;
+    for (let i = openParen; i < source.length; i++) {
+      const ch = source[i];
+      if (ch === "(") parenDepth += 1;
+      else if (ch === ")") {
+        parenDepth -= 1;
+        if (parenDepth === 0) {
+          searchFrom = i + 1;
+          break;
+        }
+      }
+    }
+  }
+  const openBrace = source.indexOf("{", searchFrom);
   if (openBrace === -1) return "";
   let depth = 0;
   let state = "code"; // code | single | double | template | lineComment | blockComment

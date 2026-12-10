@@ -15692,6 +15692,2052 @@
     return s1pCreateCoreBusinessData;
   };
 
+  const createSyncResultPhasePolicyModule = ({
+    applyRefreshPolicyForSyncResult,
+    clearAutoSyncConflictPause,
+    decideWhatToDoWithRemoteChange,
+    logSuppressedRemoteChangeDecision,
+    normalizeRemoteProbeText,
+    s1pGetSyncResultPhaseConflictPauseIntent,
+    s1pGetSyncResultPhaseNotificationIntent,
+    s1pGetSyncResultPhaseRetryIntent,
+    s1pNormalizeSyncResultPhaseSource,
+    setAutoSyncConflictPause,
+  }) => {
+    const s1pCreateSyncResultPhasePolicy = (adapters = {}) => {
+      const decideRemoteChange =
+        typeof adapters.decideRemoteChange === "function"
+          ? adapters.decideRemoteChange
+          : decideWhatToDoWithRemoteChange;
+      const applyRefresh =
+        typeof adapters.applyRefresh === "function"
+          ? adapters.applyRefresh
+          : applyRefreshPolicyForSyncResult;
+      const logSuppressed =
+        typeof adapters.logSuppressed === "function"
+          ? adapters.logSuppressed
+          : logSuppressedRemoteChangeDecision;
+      const pauseConflict =
+        typeof adapters.pauseConflict === "function"
+          ? adapters.pauseConflict
+          : setAutoSyncConflictPause;
+      const clearConflictPause =
+        typeof adapters.clearConflictPause === "function"
+          ? adapters.clearConflictPause
+          : clearAutoSyncConflictPause;
+
+      const resolve = (result = null, options = {}) => {
+        const source = s1pNormalizeSyncResultPhaseSource(options.source);
+        let refreshIntent = { kind: "none", decision: null };
+        if (result?.status === "success") {
+          const decision = decideRemoteChange(result, {
+            source,
+            ...(options.remoteChangeContext || {}),
+          });
+          refreshIntent = {
+            kind:
+              decision.shouldApply ||
+              decision.shouldReload ||
+              decision.shouldNotify
+                ? "apply"
+                : "suppress",
+            decision,
+          };
+        }
+        return {
+          source,
+          status: normalizeRemoteProbeText(result?.status, 80) || "unknown",
+          action: normalizeRemoteProbeText(result?.action, 80) || "",
+          refreshIntent,
+          conflictPauseIntent: s1pGetSyncResultPhaseConflictPauseIntent(result),
+          retryIntent: s1pGetSyncResultPhaseRetryIntent(result, { source }),
+          notificationIntent: s1pGetSyncResultPhaseNotificationIntent(result, {
+            source,
+            refreshIntent,
+          }),
+        };
+      };
+
+      const handle = async (result = null, options = {}) => {
+        const policy = resolve(result, options);
+        let conflictPauseResult = null;
+        let refreshPlan = null;
+        let notificationResult = null;
+        let retryResult = null;
+        const intentErrors = [];
+        const runBestEffortIntent = async (intent, callback) => {
+          try {
+            return await callback();
+          } catch (error) {
+            const message = error?.message || String(error);
+            intentErrors.push({ intent, message });
+            console.error(
+              `S1 Plus: Result Phase ${intent} 处理失败，已继续执行其它结果意图。`,
+              error
+            );
+            return null;
+          }
+        };
+
+        if (policy.conflictPauseIntent) {
+          conflictPauseResult = await runBestEffortIntent(
+            "conflict_pause",
+            () =>
+              policy.conflictPauseIntent.kind === "clear"
+                ? clearConflictPause(result, policy)
+                : pauseConflict(
+                    policy.conflictPauseIntent.reason,
+                    result,
+                    policy
+                  )
+          );
+        }
+        if (policy.refreshIntent.kind === "apply") {
+          refreshPlan = await runBestEffortIntent("refresh", () =>
+            applyRefresh(result, {
+              ...(options.refreshOptions || {}),
+              remoteChangeDecision: policy.refreshIntent.decision,
+            })
+          );
+        } else if (policy.refreshIntent.kind === "suppress") {
+          await runBestEffortIntent("refresh_suppression", () =>
+            logSuppressed(policy.refreshIntent.decision, result, {
+              source: policy.source,
+              ...(options.remoteChangeContext || {}),
+            })
+          );
+          refreshPlan = policy.refreshIntent.decision?.refreshPlan || null;
+        }
+        if (
+          policy.notificationIntent.kind !== "none" &&
+          typeof options.notify === "function"
+        ) {
+          notificationResult = await runBestEffortIntent(
+            "notification",
+            () => options.notify(policy.notificationIntent, result)
+          );
+        }
+        if (policy.retryIntent && typeof options.scheduleRetry === "function") {
+          retryResult = await runBestEffortIntent(
+            "retry",
+            () => options.scheduleRetry(policy.retryIntent, result, policy)
+          );
+        }
+
+        return {
+          ...policy,
+          conflictPauseResult,
+          refreshPlan,
+          notificationResult,
+          retryResult,
+          intentErrors,
+        };
+      };
+
+      return { resolve, handle };
+    };
+
+    return { s1pCreateSyncResultPhasePolicy };
+  };
+
+  const createSyncLifecycleAdapterModule = ({
+    clearSharedBackgroundSyncDebounceHiddenFlushTimer,
+    getPendingDirtyScheduler,
+    handlePendingAutoSyncRecoveryPageShow,
+    handlePendingAutoSyncRecoveryVisibilityChange,
+    normalizeSyncLifecyclePhase,
+    recordSyncTraceEvent,
+    runSyncLifecycleCheckpoint,
+    s1pBindSharedBackgroundSyncDebounceStateChangeHook,
+    s1pInitializePendingAutoSyncRecoverySupport,
+    s1pSetSyncPageLifecycleUnloading,
+    setSharedBackgroundSyncDebouncePageUnloading,
+    stopVisibleRemoteFreshnessPolling,
+    syncVisibleRemoteFreshnessPollingForCurrentState,
+  }) => {
+    const s1pCreateSyncLifecycleAdapter = (adapter = {}) => {
+      const windowTarget = adapter.windowTarget || window;
+      const documentTarget = adapter.documentTarget || document;
+      const getVisibilityState =
+        adapter.getVisibilityState || (() => document.visibilityState);
+      const setSchedulerPageUnloading =
+        adapter.setSchedulerPageUnloading ||
+        ((value) => {
+          setSharedBackgroundSyncDebouncePageUnloading(value === true);
+        });
+      const setSyncPageLifecycleUnloading =
+        adapter.setSyncPageLifecycleUnloading || s1pSetSyncPageLifecycleUnloading;
+      const clearHiddenFlush =
+        adapter.clearHiddenFlush || clearSharedBackgroundSyncDebounceHiddenFlushTimer;
+      const runCheckpoint =
+        adapter.runCheckpoint || runSyncLifecycleCheckpoint;
+      const handleVisibilityRecovery =
+        adapter.handleVisibilityRecovery ||
+        handlePendingAutoSyncRecoveryVisibilityChange;
+      const handlePageShowRecovery =
+        adapter.handlePageShowRecovery || handlePendingAutoSyncRecoveryPageShow;
+      const syncVisiblePolling =
+        adapter.syncVisiblePolling ||
+        syncVisibleRemoteFreshnessPollingForCurrentState;
+      const stopVisiblePolling =
+        adapter.stopVisiblePolling || stopVisibleRemoteFreshnessPolling;
+      const scheduleMicrotask =
+        adapter.scheduleMicrotask ||
+        ((callback) => {
+          if (typeof queueMicrotask === "function") {
+            queueMicrotask(callback);
+            return;
+          }
+          Promise.resolve().then(callback);
+        });
+      const schedulePostUnloadRecovery =
+        adapter.schedulePostUnloadRecovery ||
+        ((callback) => setTimeout(callback, 0));
+      const recoverAfterCanceledUnload =
+        adapter.recoverAfterCanceledUnload ||
+        (() => getPendingDirtyScheduler().recover());
+      const bindSharedStateChange =
+        adapter.bindSharedStateChange ||
+        s1pBindSharedBackgroundSyncDebounceStateChangeHook;
+      const initializeForegroundSupport =
+        adapter.initializeForegroundSupport ||
+        s1pInitializePendingAutoSyncRecoverySupport;
+      let bound = false;
+      let lifecycleTransitionGeneration = 0;
+      let sharedStateChangeDisposer = null;
+      let foregroundSupportDisposer = null;
+      const getDisposer = (result) =>
+        typeof result === "function"
+          ? result
+          : typeof result?.dispose === "function"
+            ? result.dispose
+            : null;
+      const removeLifecycleEventListeners = () => {
+        windowTarget.removeEventListener("pagehide", handlePageHide);
+        windowTarget.removeEventListener("beforeunload", handleBeforeUnload);
+        windowTarget.removeEventListener("pageshow", handlePageShow);
+        documentTarget.removeEventListener(
+          "visibilitychange",
+          handleVisibilityChange
+        );
+      };
+      const disposeBoundSupport = () => {
+        if (sharedStateChangeDisposer) {
+          sharedStateChangeDisposer();
+          sharedStateChangeDisposer = null;
+        }
+        if (foregroundSupportDisposer) {
+          foregroundSupportDisposer();
+          foregroundSupportDisposer = null;
+        }
+      };
+      const handle = (eventName = "", event = null, overrides = {}) => {
+        const transitionGeneration = ++lifecycleTransitionGeneration;
+        const normalizedEventName = String(eventName || "").trim();
+        const phase =
+          normalizedEventName === "visibilitychange"
+            ? getVisibilityState() === "visible"
+              ? "visible"
+              : "hidden"
+            : normalizeSyncLifecyclePhase(normalizedEventName);
+        if (!phase) {
+          return Promise.resolve({
+            status: "skipped",
+            reason: "unsupported_lifecycle_event",
+            phase: "",
+            foregroundResult: null,
+          });
+        }
+        const reason =
+          normalizedEventName === "visibilitychange"
+            ? phase === "visible"
+              ? "visibility_visible"
+              : "visibility_hidden"
+            : phase;
+        recordSyncTraceEvent("sync_lifecycle_enter", {
+          scope: "sync_lifecycle_checkpoint",
+          status: "running",
+          message: "同步生命周期事件进入处理",
+          details: {
+            event: normalizedEventName,
+            phase,
+            visibilityState: getVisibilityState(),
+            eventPersisted: event?.persisted === true,
+            transitionGeneration,
+          },
+        });
+        if (phase === "visible" || phase === "pageshow") {
+          setSyncPageLifecycleUnloading(false, reason);
+          setSchedulerPageUnloading(false);
+          clearHiddenFlush();
+        } else if (phase === "pagehide" || phase === "beforeunload") {
+          setSyncPageLifecycleUnloading(true, reason);
+          setSchedulerPageUnloading(true);
+        }
+        const checkpointResult = runCheckpoint(reason, {
+          ...overrides,
+          phase,
+          event,
+        });
+        const baseResult = {
+          status: "completed",
+          reason,
+          phase,
+          checkpointResult,
+          foregroundResult: null,
+        };
+        if (phase === "hidden") {
+          stopVisiblePolling();
+          return Promise.resolve(baseResult);
+        }
+        if (phase === "visible") {
+          const foregroundResultPromise = Promise.resolve(
+            handleVisibilityRecovery(overrides)
+          );
+          syncVisiblePolling({ resetActivity: true });
+          return foregroundResultPromise.then((foregroundResult) => ({
+            ...baseResult,
+            foregroundResult,
+          }));
+        }
+        if (phase === "pageshow") {
+          const foregroundResultPromise = Promise.resolve(
+            handlePageShowRecovery(event, overrides)
+          );
+          syncVisiblePolling({
+            resetActivity: Boolean(event && event.persisted),
+          });
+          return foregroundResultPromise.then((foregroundResult) => ({
+            ...baseResult,
+            foregroundResult,
+          }));
+        }
+        scheduleMicrotask(() => {
+          if (transitionGeneration !== lifecycleTransitionGeneration) {
+            return;
+          }
+          // Scheduler recovery may be safe in the next microtask, but the sync
+          // lifecycle fence must stay closed until pageshow or a proven canceled
+          // unload. Otherwise the 50ms ownership-verification window can reopen
+          // while the page is already leaving.
+          setSchedulerPageUnloading(false);
+        });
+        if (phase === "beforeunload") {
+          schedulePostUnloadRecovery(() => {
+            if (
+              transitionGeneration !== lifecycleTransitionGeneration ||
+              getVisibilityState() !== "visible"
+            ) {
+              return;
+            }
+            setSyncPageLifecycleUnloading(false, "unload_canceled_recovery");
+            const recoveryResult = recoverAfterCanceledUnload();
+            recordSyncTraceEvent("sync_lifecycle_canceled_unload_recovery", {
+              scope: "sync_lifecycle_checkpoint",
+              status: recoveryResult?.status || "completed",
+              message: "页面取消卸载后已恢复共享后台调度",
+              details: {
+                reason: recoveryResult?.reason || "",
+              },
+            });
+          });
+        }
+        return Promise.resolve(baseResult);
+      };
+      const handlePageHide = (event) => {
+        void handle("pagehide", event);
+      };
+      const handleBeforeUnload = (event) => {
+        void handle("beforeunload", event);
+      };
+      const handlePageShow = (event) => {
+        void handle("pageshow", event);
+      };
+      const handleVisibilityChange = (event) => {
+        void handle("visibilitychange", event);
+      };
+      return Object.freeze({
+        handle,
+        bind: () => {
+          if (bound) {
+            return { status: "skipped", reason: "already_bound" };
+          }
+          try {
+            foregroundSupportDisposer = getDisposer(
+              initializeForegroundSupport()
+            );
+            sharedStateChangeDisposer = getDisposer(bindSharedStateChange());
+            windowTarget.addEventListener("pagehide", handlePageHide);
+            windowTarget.addEventListener("beforeunload", handleBeforeUnload);
+            windowTarget.addEventListener("pageshow", handlePageShow);
+            documentTarget.addEventListener(
+              "visibilitychange",
+              handleVisibilityChange
+            );
+            bound = true;
+            return { status: "bound" };
+          } catch (error) {
+            removeLifecycleEventListeners();
+            disposeBoundSupport();
+            throw error;
+          }
+        },
+        unbind: () => {
+          if (!bound) {
+            return { status: "skipped", reason: "already_unbound" };
+          }
+          lifecycleTransitionGeneration += 1;
+          setSyncPageLifecycleUnloading(false, "lifecycle_unbind", {
+            forceGeneration: true,
+          });
+          setSchedulerPageUnloading(false);
+          clearHiddenFlush();
+          removeLifecycleEventListeners();
+          disposeBoundSupport();
+          bound = false;
+          return { status: "unbound" };
+        },
+      });
+    };
+
+    return { s1pCreateSyncLifecycleAdapter };
+  };
+
+  const createPendingDirtySchedulerModule = ({
+    LAST_LOCAL_MODIFIED_KEY,
+    SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID,
+    cleanupBackgroundSchedulerAfterSuccess,
+    clearBackgroundSyncDebounceState,
+    flushSharedBackgroundSyncDebounceForHiddenPage,
+    getBackgroundSyncDebounceRuntimeStateForTest,
+    getBackgroundSyncDebounceState,
+    getPendingAutoSyncRequest,
+    getPendingAutoSyncSharedDebounceCoverage,
+    getSettings,
+    handleSharedBackgroundSyncDebounceDue,
+    isBackgroundSyncDebounceRequestAllowed,
+    markPendingAutoSyncRequest,
+    normalizeBackgroundSyncDebounceSource,
+    normalizeBackgroundSyncDebounceTimestamp,
+    recoverSharedBackgroundSyncDebounceOwnerIfNeeded,
+    releaseBackgroundSyncDebounceOwner,
+    requestSharedBackgroundSyncDebounce,
+  }) => {
+    const createPendingDirtyScheduler = (adapter = {}) => {
+      if (typeof adapter.scheduleFallback !== "function") {
+        throw new TypeError(
+          "Pending Dirty Scheduler requires a scheduleFallback adapter."
+        );
+      }
+      const readAdapterValue = (value, fallback) =>
+        typeof value === "function" ? value() : value ?? fallback;
+      const resolveContext = (overrides = {}) => ({
+        now:
+          Number(overrides.now) ||
+          Number(readAdapterValue(adapter.clock, 0)) ||
+          Date.now(),
+        tabId:
+          overrides.tabId ||
+          readAdapterValue(adapter.tabId, SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID),
+        settingsSnapshot:
+          overrides.settingsSnapshot ||
+          readAdapterValue(adapter.settings, null) ||
+          getSettings(),
+        scheduleTimer: overrides.scheduleTimer || adapter.scheduleTimer,
+        scheduleRecoveryTimer:
+          overrides.scheduleRecoveryTimer || adapter.scheduleRecoveryTimer,
+        triggerRemoteSyncPush:
+          overrides.triggerRemoteSyncPush || adapter.triggerRemoteSyncPush,
+        scheduleFollowUp:
+          overrides.scheduleFollowUp || adapter.scheduleFollowUp,
+        scheduleFallback: adapter.scheduleFallback,
+        triggerReason: overrides.triggerReason,
+      });
+      const queue = (dirty = {}, overrides = {}) => {
+        const context = resolveContext(overrides);
+        const readiness = isBackgroundSyncDebounceRequestAllowed(context);
+        if (!readiness.allowed) {
+          return requestSharedBackgroundSyncDebounce(dirty, context);
+        }
+        const source = normalizeBackgroundSyncDebounceSource(dirty.source);
+        const lastModified =
+          normalizeBackgroundSyncDebounceTimestamp(dirty.lastModified) ||
+          GM_getValue(LAST_LOCAL_MODIFIED_KEY, 0) ||
+          context.now;
+        const pending = markPendingAutoSyncRequest(source, lastModified, {
+          now: context.now,
+          threadId: dirty.threadId,
+        });
+        if (overrides.defer === true) {
+          return {
+            status: "retained",
+            reason: "running_sync",
+            pending,
+          };
+        }
+        const result = requestSharedBackgroundSyncDebounce(
+          { ...dirty, source, lastModified },
+          context
+        );
+        return { ...result, pending };
+      };
+      return Object.freeze({
+        queue,
+        recover: (overrides = {}) => {
+          const context = resolveContext(overrides);
+          return recoverSharedBackgroundSyncDebounceOwnerIfNeeded(
+            context.now,
+            context
+          );
+        },
+        recoverPending: (pending = getPendingAutoSyncRequest(), overrides = {}) => {
+          const context = resolveContext(overrides);
+          return getPendingAutoSyncSharedDebounceCoverage(
+            pending,
+            context.now,
+            context
+          );
+        },
+        runDue: (overrides = {}) => {
+          const context = resolveContext(overrides);
+          return handleSharedBackgroundSyncDebounceDue({
+            ...context,
+            expectedGeneration:
+              getBackgroundSyncDebounceState()?.generation || 0,
+          });
+        },
+        flush: (overrides = {}) =>
+          flushSharedBackgroundSyncDebounceForHiddenPage(
+            resolveContext(overrides)
+          ),
+        complete: (syncResult, schedulerContext = {}, overrides = {}) =>
+          cleanupBackgroundSchedulerAfterSuccess(
+            syncResult,
+            schedulerContext,
+            resolveContext(overrides)
+          ),
+        handoff: (overrides = {}) =>
+          releaseBackgroundSyncDebounceOwner(resolveContext(overrides)),
+        retry: (
+          { delayMs = 0, reason = "background_retry" } = {},
+          overrides = {}
+        ) => {
+          const context = resolveContext(overrides);
+          const pending = getPendingAutoSyncRequest();
+          const sharedResult = requestSharedBackgroundSyncDebounce(
+            {
+              source: pending?.source || "general",
+              lastModified:
+                pending?.maxLastModified ||
+                pending?.lastModified ||
+                GM_getValue(LAST_LOCAL_MODIFIED_KEY, 0) ||
+                context.now,
+              threadId: Array.isArray(pending?.threadIds)
+                ? pending.threadIds[0] || ""
+                : "",
+            },
+            {
+              ...context,
+              forceDelayMs: Math.max(0, Number(delayMs) || 0),
+              forceReason: reason,
+            }
+          );
+          if (sharedResult?.status === "scheduled") {
+            return { ...sharedResult, strategy: "shared" };
+          }
+          if (
+            sharedResult?.status === "skipped" &&
+            (sharedResult.reason === "sync_not_ready" ||
+              sharedResult.reason === "conflict_paused")
+          ) {
+            return { ...sharedResult, strategy: "blocked" };
+          }
+          context.scheduleFallback(Math.max(0, Number(delayMs) || 0), reason);
+          return {
+            status: "scheduled",
+            reason,
+            strategy: "local",
+            sharedResult,
+          };
+        },
+        reset: () => clearBackgroundSyncDebounceState(),
+        inspect: () => ({
+          state: getBackgroundSyncDebounceState(),
+          pending: getPendingAutoSyncRequest(),
+          runtime: getBackgroundSyncDebounceRuntimeStateForTest(),
+        }),
+      });
+    };
+
+    return { createPendingDirtyScheduler };
+  };
+
+  const createTitleSyncStatusModule = ({
+    AUTO_SYNC_INDICATOR_PHASE_CONFLICT,
+    AUTO_SYNC_INDICATOR_PHASE_FAILURE,
+    AUTO_SYNC_INDICATOR_PHASE_IDLE,
+    AUTO_SYNC_INDICATOR_PHASE_PENDING,
+    AUTO_SYNC_INDICATOR_PHASE_RUNNING,
+    AUTO_SYNC_INDICATOR_PHASE_SUCCESS,
+    AUTO_SYNC_INDICATOR_RUNNING_MIN_VISIBLE_MS,
+    AUTO_SYNC_INDICATOR_STATE_KEY,
+    BACKGROUND_SYNC_LOCK_KEY,
+    BACKGROUND_SYNC_LOCK_TTL_MS,
+    BACKGROUND_SYNC_OWNER_ID,
+    GLOBAL_SYNC_LOCK_KEY,
+    SYNC_INDICATOR_STATE_PROJECTION_SURFACE_TITLE,
+    SYNC_LOCK_MODE_BACKGROUND,
+    TITLE_SYNC_STATUS_ANIMATION_INTERVAL_MS,
+    TITLE_SYNC_STATUS_CONFLICT_TTL_MS,
+    TITLE_SYNC_STATUS_CROSS_TAB_EVENT_DEBOUNCE_MS,
+    TITLE_SYNC_STATUS_FAILURE_TTL_MS,
+    TITLE_SYNC_STATUS_FALLBACK_SIGNAL_KEY,
+    TITLE_SYNC_STATUS_HEARTBEAT_MS,
+    TITLE_SYNC_STATUS_OWNER_KEY,
+    TITLE_SYNC_STATUS_OWNER_LEASE_MS,
+    TITLE_SYNC_STATUS_PRESENCE_KEY,
+    TITLE_SYNC_STATUS_PRESENCE_REFRESH_MIN_MS,
+    TITLE_SYNC_STATUS_PRESENCE_SIGNAL_KEY,
+    TITLE_SYNC_STATUS_PRESENCE_TTL_MS,
+    TITLE_SYNC_STATUS_RUNNING_PREFIXES,
+    TITLE_SYNC_STATUS_SUCCESS_TTL_MS,
+    TITLE_SYNC_STATUS_TAB_PRESENCE_KEY_PREFIX,
+    TITLE_SYNC_STATUS_UNIFIED_STATE_DEBOUNCE_MS,
+    getAutoSyncIndicatorResolvedTtlMs,
+    getAutoSyncIndicatorWriteInFlightCount,
+    getS1pSyncSystem,
+    getSettings,
+    invalidateAutoSyncIndicatorDisplayPhaseCache,
+    isAutoSyncIndicatorResultPhase,
+    normalizeAutoSyncIndicatorPhase,
+    normalizeAutoSyncIndicatorState,
+  }) => {
+    let interfaceTitleBaseCache = null;
+    let lastAppliedCustomTitleSuffix = "";
+    let lastAppliedTitleSyncStatusPrefix = "";
+    let lastAppliedDocumentTitle = "";
+    const titleSyncStatusTabCreatedAt = Date.now();
+    const titleSyncStatusTabId = `s1p_title_tab_${titleSyncStatusTabCreatedAt}_${Math.random()
+      .toString(36)
+      .slice(2, 10)}`;
+    const titleSyncStatusOwnerToken = `${titleSyncStatusTabId}_${Math.random()
+      .toString(36)
+      .slice(2, 10)}`;
+    let titleSyncStatusHeartbeatTimer = null;
+    let titleSyncStatusAnimationTimer = null;
+    let titleSyncStatusExpiryTimer = null;
+    let titleSyncStatusUnifiedStateDebounceTimer = null;
+    let titleSyncStatusCrossTabRuntimeDebounceTimer = null;
+    let pendingTitleSyncStatusUnifiedStateReason = "";
+    let pendingTitleSyncStatusCrossTabRuntimeReason = "";
+    let pendingTitleSyncStatusCrossTabAllowsOwnerLeaseRefresh = false;
+    const titleSyncStatusRuntimeState = {
+      currentPrefix: "",
+      animationFrame: 0,
+      animationTimerActive: false,
+      displayPhase: AUTO_SYNC_INDICATOR_PHASE_IDLE,
+      ownerTabId: "",
+      hasForegroundTab: false,
+      shouldDisplay: false,
+      shouldRunAnimationTimer: false,
+      storageMode: "",
+      lastPresenceWriteAt: 0,
+      lastOwnerLeaseRefreshAt: 0,
+      isSyncing: false,
+      currentTabRecord: null,
+      lastPresenceWriteSkippedAt: 0,
+    };
+    const TITLE_BASE_PATTERN =
+      /^(.+?)(?:论坛)?(?:\s*-\s*Stage1st)?\s*-\s*stage1\/s1\s+游戏动漫论坛$/;
+    const getTitleSyncStatusTestConstants = () => ({
+      AUTO_SYNC_INDICATOR_RUNNING_MIN_VISIBLE_MS,
+      BACKGROUND_SYNC_OWNER_ID,
+      BACKGROUND_SYNC_LOCK_KEY,
+      BACKGROUND_SYNC_LOCK_TTL_MS,
+      GLOBAL_SYNC_LOCK_KEY,
+      SYNC_LOCK_MODE_BACKGROUND,
+      TITLE_SYNC_STATUS_ANIMATION_INTERVAL_MS,
+      TITLE_SYNC_STATUS_SUCCESS_TTL_MS,
+      TITLE_SYNC_STATUS_FAILURE_TTL_MS,
+      TITLE_SYNC_STATUS_CONFLICT_TTL_MS,
+      TITLE_SYNC_STATUS_PRESENCE_TTL_MS,
+      TITLE_SYNC_STATUS_OWNER_LEASE_MS,
+      TITLE_SYNC_STATUS_HEARTBEAT_MS,
+      TITLE_SYNC_STATUS_PRESENCE_REFRESH_MIN_MS,
+      TITLE_SYNC_STATUS_UNIFIED_STATE_DEBOUNCE_MS,
+      TITLE_SYNC_STATUS_CROSS_TAB_EVENT_DEBOUNCE_MS,
+      TITLE_SYNC_STATUS_PRESENCE_KEY,
+      TITLE_SYNC_STATUS_TAB_PRESENCE_KEY_PREFIX,
+      TITLE_SYNC_STATUS_PRESENCE_SIGNAL_KEY,
+      TITLE_SYNC_STATUS_OWNER_KEY,
+    });
+    const getTitleSyncStatusPrefixForPhase = (
+      phase,
+      { animationFrame = titleSyncStatusRuntimeState.animationFrame } = {}
+    ) => {
+      const normalizedPhase =
+        normalizeAutoSyncIndicatorPhase(phase, {
+          allowRunning: true,
+          allowPending: true,
+        }) || AUTO_SYNC_INDICATOR_PHASE_IDLE;
+      switch (normalizedPhase) {
+        case AUTO_SYNC_INDICATOR_PHASE_RUNNING: {
+          const frameIndex =
+            Math.abs(Math.floor(Number(animationFrame) || 0)) %
+            TITLE_SYNC_STATUS_RUNNING_PREFIXES.length;
+          return TITLE_SYNC_STATUS_RUNNING_PREFIXES[frameIndex];
+        }
+        case AUTO_SYNC_INDICATOR_PHASE_SUCCESS:
+          return "[同步成功]";
+        case AUTO_SYNC_INDICATOR_PHASE_FAILURE:
+          return "[同步失败]";
+        case AUTO_SYNC_INDICATOR_PHASE_CONFLICT:
+          return "[冲突]";
+        case AUTO_SYNC_INDICATOR_PHASE_PENDING:
+        case AUTO_SYNC_INDICATOR_PHASE_IDLE:
+        default:
+          return "";
+      }
+    };
+    const stripLastAppliedTitleSyncStatusPrefix = (
+      title,
+      prefix = lastAppliedTitleSyncStatusPrefix
+    ) => {
+      const sourceTitle = String(title || "");
+      const candidates = [];
+      const explicitPrefix = String(prefix || "").trim();
+      if (explicitPrefix) {
+        candidates.push(explicitPrefix);
+      }
+      const lastPrefix = String(lastAppliedTitleSyncStatusPrefix || "").trim();
+      if (lastPrefix && !candidates.includes(lastPrefix)) {
+        candidates.push(lastPrefix);
+      }
+      for (const candidate of candidates) {
+        if (sourceTitle.startsWith(`${candidate} `)) {
+          return sourceTitle.slice(candidate.length + 1);
+        }
+        if (sourceTitle.startsWith(candidate)) {
+          return sourceTitle.slice(candidate.length);
+        }
+      }
+      return sourceTitle;
+    };
+    const composeDocumentTitle = ({ prefix = "", titleBase = "", suffix = "" } = {}) => {
+      const normalizedPrefix = String(prefix || "").trim();
+      const normalizedTitleBase = String(titleBase || "");
+      const normalizedSuffix = String(suffix || "");
+      const titleWithSuffix = `${normalizedTitleBase}${normalizedSuffix}`;
+      return normalizedPrefix
+        ? `${normalizedPrefix} ${titleWithSuffix}`
+        : titleWithSuffix;
+    };
+    const hasEnabledTitleSyncStatusPath = (settingsSnapshot = {}) =>
+      Boolean(
+        settingsSnapshot.syncRemoteEnabled === true &&
+        settingsSnapshot.syncShowTitleSyncStatus === true
+      );
+    const isTitleSyncStatusForegroundTab = (tabSnapshot = null) => {
+      if (
+        tabSnapshot &&
+        typeof tabSnapshot === "object" &&
+        typeof tabSnapshot.isForeground === "boolean"
+      ) {
+        return tabSnapshot.isForeground;
+      }
+      const visibilityState =
+        tabSnapshot && typeof tabSnapshot === "object"
+          ? tabSnapshot.visibilityState
+          : document.visibilityState;
+      const hasFocus =
+        tabSnapshot && typeof tabSnapshot === "object"
+          ? tabSnapshot.hasFocus
+          : typeof document.hasFocus === "function" && document.hasFocus();
+      return visibilityState === "visible" && hasFocus === true;
+    };
+    const isCurrentTitleSyncStatusForegroundTab = () => {
+      const hasFocus =
+        typeof document.hasFocus === "function" && document.hasFocus();
+      return document.visibilityState === "visible" && hasFocus === true;
+    };
+    const canUseTitleSyncStatusGmValueChannel = () =>
+      typeof GM_getValue === "function" &&
+      typeof GM_setValue === "function" &&
+      typeof GM_addValueChangeListener === "function";
+    const getTitleSyncStatusLocalStorage = () => {
+      try {
+        if (typeof window !== "undefined" && window.localStorage) {
+          return window.localStorage;
+        }
+        if (typeof localStorage !== "undefined") {
+          return localStorage;
+        }
+      } catch (error) {
+        return null;
+      }
+      return null;
+    };
+    const getTitleSyncStatusStorageMode = () => {
+      if (canUseTitleSyncStatusGmValueChannel()) {
+        return "gm";
+      }
+      return getTitleSyncStatusLocalStorage() ? "localStorage" : "none";
+    };
+    const readTitleSyncStatusStorageValue = (key, fallbackValue = null) => {
+      if (canUseTitleSyncStatusGmValueChannel()) {
+        return GM_getValue(key, fallbackValue);
+      }
+      const storage = getTitleSyncStatusLocalStorage();
+      if (!storage) {
+        return fallbackValue;
+      }
+      const rawValue = storage.getItem(key);
+      if (!rawValue) {
+        return fallbackValue;
+      }
+      try {
+        return JSON.parse(rawValue);
+      } catch (error) {
+        return fallbackValue;
+      }
+    };
+    const writeTitleSyncStatusStorageValue = (key, value) => {
+      if (canUseTitleSyncStatusGmValueChannel()) {
+        GM_setValue(key, value);
+        return true;
+      }
+      const storage = getTitleSyncStatusLocalStorage();
+      if (!storage) {
+        return false;
+      }
+      try {
+        storage.setItem(key, JSON.stringify(value));
+        return true;
+      } catch (error) {
+        console.warn("S1 Plus: 标题同步状态 fallback 写入失败:", error);
+        return false;
+      }
+    };
+    const deleteTitleSyncStatusStorageValue = (key) => {
+      if (canUseTitleSyncStatusGmValueChannel()) {
+        if (typeof GM_deleteValue === "function") {
+          GM_deleteValue(key);
+        } else {
+          GM_setValue(key, null);
+        }
+        return true;
+      }
+      const storage = getTitleSyncStatusLocalStorage();
+      if (!storage) {
+        return false;
+      }
+      try {
+        storage.removeItem(key);
+        return true;
+      } catch (error) {
+        return false;
+      }
+    };
+    const listTitleSyncStatusStorageKeys = () => {
+      if (canUseTitleSyncStatusGmValueChannel()) {
+        if (typeof GM_listValues === "function") {
+          try {
+            return GM_listValues().map((key) => String(key || ""));
+          } catch (_) {
+            return [];
+          }
+        }
+        return [];
+      }
+      const storage = getTitleSyncStatusLocalStorage();
+      if (!storage || typeof storage.length !== "number") {
+        return [];
+      }
+      const keys = [];
+      for (let index = 0; index < storage.length; index += 1) {
+        const key =
+          typeof storage.key === "function" ? storage.key(index) : null;
+        if (key) {
+          keys.push(String(key));
+        }
+      }
+      return keys;
+    };
+    const encodeTitleSyncStatusPresenceTabId = (tabId = "") =>
+      encodeURIComponent(String(tabId || "").trim());
+    const decodeTitleSyncStatusPresenceTabId = (encodedTabId = "") => {
+      try {
+        return decodeURIComponent(String(encodedTabId || ""));
+      } catch (_) {
+        return String(encodedTabId || "");
+      }
+    };
+    const getTitleSyncStatusTabPresenceKey = (tabId = "") => {
+      const normalizedTabId = String(tabId || "").trim();
+      return normalizedTabId
+        ? `${TITLE_SYNC_STATUS_TAB_PRESENCE_KEY_PREFIX}${encodeTitleSyncStatusPresenceTabId(normalizedTabId)}`
+        : "";
+    };
+    const isTitleSyncStatusTabPresenceKey = (key = "") =>
+      String(key || "").startsWith(TITLE_SYNC_STATUS_TAB_PRESENCE_KEY_PREFIX);
+    const getTitleSyncStatusTabIdFromPresenceKey = (key = "") => {
+      const sourceKey = String(key || "");
+      if (!isTitleSyncStatusTabPresenceKey(sourceKey)) {
+        return "";
+      }
+      return decodeTitleSyncStatusPresenceTabId(
+        sourceKey.slice(TITLE_SYNC_STATUS_TAB_PRESENCE_KEY_PREFIX.length)
+      );
+    };
+    const emitTitleSyncStatusPresenceSignal = ({
+      reason = "",
+      action = "upsert",
+      tabId = titleSyncStatusTabId,
+      now = Date.now(),
+    } = {}) => {
+      const signal = {
+        version: 1,
+        updatedAt: now,
+        tabId: String(tabId || ""),
+        action: String(action || "upsert"),
+        reason: String(reason || ""),
+        nonce: Math.random(),
+      };
+      const didWrite = writeTitleSyncStatusStorageValue(
+        TITLE_SYNC_STATUS_PRESENCE_SIGNAL_KEY,
+        signal
+      );
+      if (!didWrite) {
+        emitTitleSyncStatusFallbackSignal(reason || "presence_signal");
+      }
+      return didWrite;
+    };
+    const emitTitleSyncStatusFallbackSignal = (reason = "") => {
+      if (canUseTitleSyncStatusGmValueChannel()) {
+        return false;
+      }
+      const storage = getTitleSyncStatusLocalStorage();
+      if (!storage) {
+        return false;
+      }
+      try {
+        storage.setItem(
+          TITLE_SYNC_STATUS_FALLBACK_SIGNAL_KEY,
+          JSON.stringify({
+            ts: Date.now(),
+            sender: titleSyncStatusTabId,
+            reason: String(reason || ""),
+            nonce: Math.random(),
+          })
+        );
+        return true;
+      } catch (error) {
+        return false;
+      }
+    };
+    const normalizeTitleSyncStatusTabRecord = (tabRecord, fallback = {}) => {
+      const source = sanitizeRecordObject(tabRecord);
+      const fallbackSource = sanitizeRecordObject(fallback);
+      const tabId = String(source.tabId || fallbackSource.tabId || "").trim();
+      const createdAt =
+        Number(source.createdAt) || Number(fallbackSource.createdAt) || 0;
+      const lastSeen =
+        Number(source.lastSeen) || Number(fallbackSource.lastSeen) || 0;
+      const lastActiveAt =
+        Number(source.lastActiveAt) || Number(fallbackSource.lastActiveAt) || 0;
+      const syncOwnerId = String(
+        source.syncOwnerId || fallbackSource.syncOwnerId || ""
+      ).trim();
+      const visibilityState = String(
+        source.visibilityState || fallbackSource.visibilityState || "hidden"
+      );
+      const hasFocus =
+        typeof source.hasFocus === "boolean"
+          ? source.hasFocus
+          : fallbackSource.hasFocus === true;
+      const isForeground =
+        typeof source.isForeground === "boolean"
+          ? source.isForeground
+          : visibilityState === "visible" && hasFocus === true;
+      return {
+        tabId,
+        createdAt,
+        lastSeen,
+        lastActiveAt,
+        syncOwnerId,
+        visibilityState,
+        hasFocus,
+        isForeground,
+      };
+    };
+    const normalizeTitleSyncStatusPresenceState = (value = null) => {
+      const source = sanitizeRecordObject(value);
+      const rawTabs = Array.isArray(value)
+        ? value
+        : Array.isArray(source.tabs)
+          ? source.tabs
+          : isObjectRecord(source.tabs)
+            ? Object.values(source.tabs)
+            : [];
+      const tabs = {};
+      rawTabs.forEach((rawTab) => {
+        const tab = normalizeTitleSyncStatusTabRecord(rawTab);
+        if (tab.tabId) {
+          tabs[tab.tabId] = tab;
+        }
+      });
+      return {
+        version: 1,
+        updatedAt: Number(source.updatedAt) || 0,
+        tabs,
+      };
+    };
+    const normalizeTitleSyncStatusOwnerState = (value = null) => {
+      const source = sanitizeRecordObject(value);
+      return {
+        tabId: String(source.tabId || "").trim(),
+        leaseUntil: Number(source.leaseUntil) || 0,
+        updatedAt: Number(source.updatedAt) || 0,
+        token: String(source.token || "").trim(),
+        generation: Math.max(0, Math.floor(Number(source.generation) || 0)),
+      };
+    };
+    const readTitleSyncStatusPartitionedPresenceTabs = () => {
+      const tabs = {};
+      listTitleSyncStatusStorageKeys().forEach((key) => {
+        if (!isTitleSyncStatusTabPresenceKey(key)) {
+          return;
+        }
+        const fallbackTabId = getTitleSyncStatusTabIdFromPresenceKey(key);
+        const tab = normalizeTitleSyncStatusTabRecord(
+          readTitleSyncStatusStorageValue(key, null),
+          { tabId: fallbackTabId }
+        );
+        if (tab.tabId) {
+          tabs[tab.tabId] = tab;
+        }
+      });
+      return tabs;
+    };
+    const getTitleSyncStatusPresenceState = () => {
+      const legacyState = normalizeTitleSyncStatusPresenceState(
+        readTitleSyncStatusStorageValue(TITLE_SYNC_STATUS_PRESENCE_KEY, null)
+      );
+      const partitionedTabs = readTitleSyncStatusPartitionedPresenceTabs();
+      const tabs = {
+        ...legacyState.tabs,
+        ...partitionedTabs,
+      };
+      return {
+        version: 2,
+        updatedAt: Math.max(
+          Number(legacyState.updatedAt) || 0,
+          ...Object.values(tabs).map((tab) => Number(tab.lastSeen) || 0)
+        ),
+        tabs,
+      };
+    };
+    const getTitleSyncStatusOwnerState = () =>
+      normalizeTitleSyncStatusOwnerState(
+        readTitleSyncStatusStorageValue(TITLE_SYNC_STATUS_OWNER_KEY, null)
+      );
+    const getCurrentTitleSyncStatusTabRecord = (
+      now = Date.now(),
+      previousTabRecord = null
+    ) => {
+      const hasFocus =
+        typeof document.hasFocus === "function" ? document.hasFocus() : false;
+      const previousTab = normalizeTitleSyncStatusTabRecord(previousTabRecord);
+      const isForeground = isCurrentTitleSyncStatusForegroundTab();
+      return {
+        tabId: titleSyncStatusTabId,
+        createdAt: titleSyncStatusTabCreatedAt,
+        lastSeen: now,
+        lastActiveAt:
+          isForeground || previousTab.isForeground === true
+            ? now
+            : previousTab.lastActiveAt || 0,
+        syncOwnerId: BACKGROUND_SYNC_OWNER_ID,
+        visibilityState: String(document.visibilityState || "hidden"),
+        hasFocus,
+        isForeground,
+      };
+    };
+    const getTitleSyncStatusPresenceWriteSignature = (tabRecord = null) => {
+      const tab = normalizeTitleSyncStatusTabRecord(tabRecord);
+      return [
+        String(tab.visibilityState || "hidden"),
+        tab.hasFocus === true ? "1" : "0",
+        tab.isForeground === true ? "1" : "0",
+      ].join("|");
+    };
+    const shouldWriteCurrentTitleSyncStatusPresence = ({
+      currentTabRecord = null,
+      previousTabRecord = null,
+      remove = false,
+      force = false,
+      now = Date.now(),
+    } = {}) => {
+      const previousTab = normalizeTitleSyncStatusTabRecord(previousTabRecord);
+      if (force) {
+        return true;
+      }
+      if (remove) {
+        return Boolean(previousTab.tabId);
+      }
+
+      const currentTab = normalizeTitleSyncStatusTabRecord(currentTabRecord);
+      if (!currentTab.tabId) {
+        return false;
+      }
+      if (!previousTab.tabId || previousTab.tabId !== currentTab.tabId) {
+        return true;
+      }
+      if (
+        getTitleSyncStatusPresenceWriteSignature(currentTab) !==
+        getTitleSyncStatusPresenceWriteSignature(previousTab)
+      ) {
+        return true;
+      }
+      return (
+        now - previousTab.lastSeen >= TITLE_SYNC_STATUS_PRESENCE_REFRESH_MIN_MS
+      );
+    };
+    const pruneTitleSyncStatusPresenceTabs = (tabs = {}, now = Date.now()) => {
+      const nextTabs = {};
+      Object.values(tabs).forEach((rawTab) => {
+        const tab = normalizeTitleSyncStatusTabRecord(rawTab);
+        if (
+          tab.tabId &&
+          tab.lastSeen > 0 &&
+          now - tab.lastSeen <= TITLE_SYNC_STATUS_PRESENCE_TTL_MS
+        ) {
+          nextTabs[tab.tabId] = tab;
+        }
+      });
+      return nextTabs;
+    };
+    let lastTitleSyncStatusPresenceGcAt = 0;
+    const deleteExpiredTitleSyncStatusPresenceRecords = (now = Date.now()) => {
+      if (now - lastTitleSyncStatusPresenceGcAt < TITLE_SYNC_STATUS_PRESENCE_TTL_MS) {
+        return 0;
+      }
+      lastTitleSyncStatusPresenceGcAt = now;
+      let deletedCount = 0;
+      listTitleSyncStatusStorageKeys().forEach((key) => {
+        if (!isTitleSyncStatusTabPresenceKey(key)) {
+          return;
+        }
+        const tab = normalizeTitleSyncStatusTabRecord(
+          readTitleSyncStatusStorageValue(key, null),
+          { tabId: getTitleSyncStatusTabIdFromPresenceKey(key) }
+        );
+        if (
+          tab.tabId &&
+          tab.tabId !== titleSyncStatusTabId &&
+          (!tab.lastSeen ||
+            now - tab.lastSeen > TITLE_SYNC_STATUS_PRESENCE_TTL_MS * 2)
+        ) {
+          if (deleteTitleSyncStatusStorageValue(key)) {
+            deletedCount += 1;
+          }
+        }
+      });
+      return deletedCount;
+    };
+    const writeTitleSyncStatusAggregatePresenceRecord = (
+      tabRecord,
+      { remove = false, now = Date.now() } = {}
+    ) => {
+      const aggregateState = normalizeTitleSyncStatusPresenceState(
+        readTitleSyncStatusStorageValue(TITLE_SYNC_STATUS_PRESENCE_KEY, null)
+      );
+      const tabs = pruneTitleSyncStatusPresenceTabs(aggregateState.tabs, now);
+      const normalizedTab = normalizeTitleSyncStatusTabRecord(tabRecord, {
+        tabId: titleSyncStatusTabId,
+      });
+      if (remove) {
+        delete tabs[titleSyncStatusTabId];
+      } else if (normalizedTab.tabId) {
+        tabs[normalizedTab.tabId] = normalizedTab;
+      }
+      return writeTitleSyncStatusStorageValue(TITLE_SYNC_STATUS_PRESENCE_KEY, {
+        version: 2,
+        updatedAt: now,
+        tabs,
+      });
+    };
+    const writeCurrentTitleSyncStatusPresence = ({
+      remove = false,
+      reason = "",
+      force = false,
+    } = {}) => {
+      const now = Date.now();
+      const presenceKey = getTitleSyncStatusTabPresenceKey(titleSyncStatusTabId);
+      const rawPreviousTabRecord = readTitleSyncStatusStorageValue(
+        presenceKey,
+        null
+      );
+      const previousTabRecord = rawPreviousTabRecord
+        ? normalizeTitleSyncStatusTabRecord(rawPreviousTabRecord, {
+            tabId: titleSyncStatusTabId,
+          })
+        : null;
+      const currentTabRecord = getCurrentTitleSyncStatusTabRecord(
+        now,
+        previousTabRecord
+      );
+      titleSyncStatusRuntimeState.currentTabRecord = currentTabRecord;
+      const buildLocalPresenceResult = () => ({
+        version: 2,
+        updatedAt: now,
+        tabs: remove ? {} : { [titleSyncStatusTabId]: currentTabRecord },
+      });
+      const shouldWrite = shouldWriteCurrentTitleSyncStatusPresence({
+        currentTabRecord,
+        previousTabRecord,
+        remove,
+        force,
+        now,
+      });
+      if (!shouldWrite) {
+        titleSyncStatusRuntimeState.lastPresenceWriteSkippedAt = now;
+        return buildLocalPresenceResult();
+      }
+      let didWrite = false;
+      if (remove) {
+        didWrite = deleteTitleSyncStatusStorageValue(presenceKey);
+      } else {
+        didWrite = writeTitleSyncStatusStorageValue(
+          presenceKey,
+          currentTabRecord
+        );
+      }
+      if (didWrite) {
+        writeTitleSyncStatusAggregatePresenceRecord(currentTabRecord, {
+          remove,
+          now,
+        });
+        titleSyncStatusRuntimeState.lastPresenceWriteAt = now;
+        emitTitleSyncStatusPresenceSignal({
+          reason: reason || "presence",
+          action: remove ? "remove" : "upsert",
+          tabId: titleSyncStatusTabId,
+          now,
+        });
+        deleteExpiredTitleSyncStatusPresenceRecords(now);
+      }
+      return buildLocalPresenceResult();
+    };
+    const writeTitleSyncStatusOwnerLease = (
+      now = Date.now(),
+      { force = false, reason = "", allowExistingOwnerOverride = false } = {}
+    ) => {
+      const currentOwner = getTitleSyncStatusOwnerState();
+      if (
+        currentOwner.tabId &&
+        currentOwner.tabId !== titleSyncStatusTabId &&
+        currentOwner.leaseUntil > now &&
+        !allowExistingOwnerOverride
+      ) {
+        return currentOwner;
+      }
+      const currentOwnerIsThisContext =
+        currentOwner.tabId === titleSyncStatusTabId &&
+        (!currentOwner.token || currentOwner.token === titleSyncStatusOwnerToken);
+      const remainingMs = currentOwnerIsThisContext
+        ? currentOwner.leaseUntil - now
+        : 0;
+      if (!force && remainingMs > TITLE_SYNC_STATUS_OWNER_LEASE_MS / 2) {
+        return currentOwner;
+      }
+      const nextOwner = {
+        tabId: titleSyncStatusTabId,
+        leaseUntil: now + TITLE_SYNC_STATUS_OWNER_LEASE_MS,
+        updatedAt: now,
+        token: titleSyncStatusOwnerToken,
+        generation: (currentOwner.generation || 0) + 1,
+      };
+      const didWrite = writeTitleSyncStatusStorageValue(
+        TITLE_SYNC_STATUS_OWNER_KEY,
+        nextOwner
+      );
+      if (didWrite) {
+        titleSyncStatusRuntimeState.lastOwnerLeaseRefreshAt = now;
+        emitTitleSyncStatusFallbackSignal("owner");
+      }
+      const verifiedOwner = getTitleSyncStatusOwnerState();
+      if (
+        verifiedOwner.tabId !== titleSyncStatusTabId ||
+        verifiedOwner.token !== titleSyncStatusOwnerToken ||
+        verifiedOwner.generation !== nextOwner.generation
+      ) {
+        return verifiedOwner;
+      }
+      return verifiedOwner;
+    };
+    const releaseTitleSyncStatusOwnerLease = () => {
+      const owner = getTitleSyncStatusOwnerState();
+      if (owner.tabId && owner.tabId !== titleSyncStatusTabId) {
+        return false;
+      }
+      if (owner.token && owner.token !== titleSyncStatusOwnerToken) {
+        return false;
+      }
+      if (!owner.tabId) {
+        return false;
+      }
+      const didDelete = deleteTitleSyncStatusStorageValue(TITLE_SYNC_STATUS_OWNER_KEY);
+      if (didDelete) {
+        emitTitleSyncStatusFallbackSignal("owner_release");
+      }
+      return didDelete;
+    };
+    const isTitleSyncStatusLeaseWorthyPhase = (phase) => {
+      const normalizedPhase =
+        normalizeAutoSyncIndicatorPhase(phase, {
+          allowRunning: true,
+          allowPending: true,
+        }) || AUTO_SYNC_INDICATOR_PHASE_IDLE;
+      return Boolean(getTitleSyncStatusPrefixForPhase(normalizedPhase));
+    };
+    const resolveTitleSyncStatusTabDisplayDecision = ({
+      currentTabId = "",
+      tabs = [],
+      state = null,
+      settings = {},
+      now = Date.now(),
+      previousOwner = null,
+      animationFrame = 0,
+    } = {}) => {
+      const normalizedCurrentTabId = String(currentTabId || "");
+      const stateRecord =
+        state && typeof state === "object" && !Array.isArray(state) ? state : {};
+      const liveTabs = (Array.isArray(tabs) ? tabs : [])
+        .map((tab) => {
+          const tabRecord =
+            tab && typeof tab === "object" && !Array.isArray(tab) ? tab : {};
+          const tabId = String(tabRecord.tabId || "");
+          return {
+            ...tabRecord,
+            tabId,
+            createdAt: Number(tabRecord.createdAt) || 0,
+            lastSeen: Number(tabRecord.lastSeen) || 0,
+            lastActiveAt: Number(tabRecord.lastActiveAt) || 0,
+            syncOwnerId: String(tabRecord.syncOwnerId || "").trim(),
+          };
+        })
+        .filter(
+          (tab) =>
+            tab.tabId &&
+            now - tab.lastSeen <= TITLE_SYNC_STATUS_PRESENCE_TTL_MS
+        )
+        .sort((a, b) => {
+          if (a.createdAt !== b.createdAt) {
+            return a.createdAt - b.createdAt;
+          }
+          return a.tabId.localeCompare(b.tabId);
+        });
+      const hasForegroundTab = liveTabs.some(isTitleSyncStatusForegroundTab);
+      const previousOwnerTabId = String(previousOwner?.tabId || "");
+      const previousOwnerLeaseUntil = Number(previousOwner?.leaseUntil) || 0;
+      const previousOwnerStillLive = liveTabs.some(
+        (tab) => tab.tabId === previousOwnerTabId
+      );
+      const displayPhase =
+        normalizeAutoSyncIndicatorPhase(stateRecord.displayPhase, {
+          allowRunning: true,
+          allowPending: true,
+        }) || AUTO_SYNC_INDICATOR_PHASE_IDLE;
+      const displayIsRunning =
+        displayPhase === AUTO_SYNC_INDICATOR_PHASE_RUNNING;
+      const displayIsResultPhase = isAutoSyncIndicatorResultPhase(displayPhase);
+      const displayLiveRunnerOwnerId = String(
+        stateRecord.displayLiveRunnerOwnerId || ""
+      ).trim();
+      const liveRunnerTab =
+        displayIsRunning && displayLiveRunnerOwnerId
+          ? liveTabs.find((tab) => tab.syncOwnerId === displayLiveRunnerOwnerId)
+          : null;
+      const hasVerifiedLiveRunner = !displayIsRunning || Boolean(liveRunnerTab);
+      const ownerPreferredTabs = [...liveTabs].sort((a, b) => {
+        if (a.lastActiveAt !== b.lastActiveAt) {
+          return b.lastActiveAt - a.lastActiveAt;
+        }
+        if (a.createdAt !== b.createdAt) {
+          return b.createdAt - a.createdAt;
+        }
+        return a.tabId.localeCompare(b.tabId);
+      });
+      const preferredOwnerTabId = ownerPreferredTabs[0]?.tabId || "";
+      const previousOwnerCanKeepLease = Boolean(
+        previousOwnerTabId &&
+          previousOwnerStillLive &&
+          previousOwnerLeaseUntil > now
+      );
+      let ownerCandidates = ownerPreferredTabs;
+      if (
+        previousOwnerTabId &&
+        previousOwnerTabId === preferredOwnerTabId &&
+        !previousOwnerCanKeepLease
+      ) {
+        // The expired preferred owner may renew only from its own tab. Other tabs
+        // skip it so a throttled/stalled owner can be taken over quickly.
+        ownerCandidates = liveTabs.filter(
+          (tab) =>
+            tab.tabId !== previousOwnerTabId ||
+            tab.tabId === normalizedCurrentTabId
+        );
+        ownerCandidates = ownerCandidates.sort((a, b) => {
+          if (a.lastActiveAt !== b.lastActiveAt) {
+            return b.lastActiveAt - a.lastActiveAt;
+          }
+          if (a.createdAt !== b.createdAt) {
+            return b.createdAt - a.createdAt;
+          }
+          return a.tabId.localeCompare(b.tabId);
+        });
+        if (ownerCandidates.length === 0) {
+          ownerCandidates = ownerPreferredTabs;
+        }
+      }
+      const ownerTabId =
+        displayIsRunning
+          ? liveRunnerTab?.tabId || ""
+          : previousOwnerCanKeepLease
+            ? previousOwnerTabId
+            : ownerCandidates[0]?.tabId || normalizedCurrentTabId;
+      const rawPrefix = hasVerifiedLiveRunner
+        ? getTitleSyncStatusPrefixForPhase(displayPhase, {
+            animationFrame,
+          })
+        : "";
+      const canRefreshOwnerLease = Boolean(
+        rawPrefix && (!displayIsRunning || liveRunnerTab)
+      );
+      const isCurrentTabSelectedOwner = Boolean(
+        normalizedCurrentTabId && normalizedCurrentTabId === ownerTabId
+      );
+      const allowOwnerLeaseHandoff = Boolean(
+        canRefreshOwnerLease &&
+          isCurrentTabSelectedOwner &&
+          !hasForegroundTab &&
+          (displayIsRunning ||
+            (displayIsResultPhase &&
+              (!previousOwnerTabId ||
+                !previousOwnerStillLive ||
+                previousOwnerLeaseUntil <= now)))
+      );
+      const allowExistingOwnerOverride = Boolean(
+        allowOwnerLeaseHandoff &&
+          ((displayIsRunning && liveRunnerTab?.tabId === normalizedCurrentTabId) ||
+            (displayIsResultPhase &&
+              previousOwnerTabId &&
+              !previousOwnerStillLive))
+      );
+      const ownerLeaseOverrideTabId =
+        allowExistingOwnerOverride && !displayIsRunning ? previousOwnerTabId : "";
+      const shouldDisplay = Boolean(
+        hasEnabledTitleSyncStatusPath(settings) &&
+        rawPrefix &&
+        !hasForegroundTab &&
+        normalizedCurrentTabId &&
+        normalizedCurrentTabId === ownerTabId
+      );
+      return {
+        shouldDisplay,
+        shouldRunAnimationTimer:
+          shouldDisplay && displayPhase === AUTO_SYNC_INDICATOR_PHASE_RUNNING,
+        ownerTabId,
+        displayPhase,
+        prefix: shouldDisplay ? rawPrefix : "",
+        hasForegroundTab,
+        canRefreshOwnerLease,
+        allowOwnerLeaseHandoff,
+        allowExistingOwnerOverride,
+        ownerLeaseOverrideTabId,
+      };
+    };
+    const getCurrentTitleSyncStatusPrefix = () => {
+      if (!hasEnabledTitleSyncStatusPath(getSettings())) {
+        return "";
+      }
+      return String(titleSyncStatusRuntimeState.currentPrefix || "");
+    };
+    const getTitleSyncStatusRuntimeStateForTest = () => ({
+      ...titleSyncStatusRuntimeState,
+      lastAppliedTitleSyncStatusPrefix,
+    });
+    const resolveInterfaceTitleBase = () => {
+      const rawTitle = String(document.title || "");
+      const currentTitle = stripLastAppliedTitleSyncStatusPrefix(rawTitle);
+      const matched = currentTitle.match(TITLE_BASE_PATTERN);
+      if (matched && matched[1]) {
+        interfaceTitleBaseCache = matched[1];
+        return interfaceTitleBaseCache;
+      }
+      if (
+        lastAppliedCustomTitleSuffix &&
+        currentTitle.endsWith(lastAppliedCustomTitleSuffix)
+      ) {
+        const strippedTitle = currentTitle.slice(
+          0,
+          -lastAppliedCustomTitleSuffix.length
+        );
+        if (strippedTitle) {
+          interfaceTitleBaseCache = strippedTitle;
+          return interfaceTitleBaseCache;
+        }
+      }
+      if (!interfaceTitleBaseCache || rawTitle !== lastAppliedDocumentTitle) {
+        interfaceTitleBaseCache = currentTitle;
+      }
+      return interfaceTitleBaseCache;
+    };
+    const refreshDocumentTitle = (options = {}) => {
+      const settingsSnapshot =
+        options.settingsSnapshot && typeof options.settingsSnapshot === "object"
+          ? options.settingsSnapshot
+          : getSettings();
+      const generalSettingsEnabled =
+        settingsSnapshot.enableGeneralSettings === true;
+      const titleBase =
+        typeof options.titleBase === "string"
+          ? options.titleBase
+          : resolveInterfaceTitleBase();
+      const nextSuffix =
+        typeof options.suffix === "string"
+          ? options.suffix
+          : generalSettingsEnabled
+            ? String(settingsSnapshot.customTitleSuffix || "")
+            : "";
+      const nextPrefix =
+        typeof options.prefix === "string"
+          ? options.prefix
+          : getCurrentTitleSyncStatusPrefix();
+      const nextTitle = composeDocumentTitle({
+        prefix: nextPrefix,
+        titleBase,
+        suffix: nextSuffix,
+      });
+      if (document.title !== nextTitle) {
+        document.title = nextTitle;
+      }
+      lastAppliedCustomTitleSuffix = nextSuffix;
+      lastAppliedTitleSyncStatusPrefix = String(nextPrefix || "").trim();
+      lastAppliedDocumentTitle = nextTitle;
+      return nextTitle;
+    };
+    const isTitleSyncStatusResultPhase = (phase) =>
+      phase === AUTO_SYNC_INDICATOR_PHASE_SUCCESS ||
+      phase === AUTO_SYNC_INDICATOR_PHASE_FAILURE ||
+      phase === AUTO_SYNC_INDICATOR_PHASE_CONFLICT;
+    const getTitleSyncStatusPhaseTimestamp = (stateInput = null) => {
+      const source = sanitizeRecordObject(stateInput);
+      return (
+        Number(
+          source.displayTimestamp ||
+            source.timestamp ||
+            source.lastResolvedTimestamp
+        ) || 0
+      );
+    };
+    const stopTitleSyncStatusExpiryTimer = () => {
+      if (titleSyncStatusExpiryTimer) {
+        clearTimeout(titleSyncStatusExpiryTimer);
+        titleSyncStatusExpiryTimer = null;
+      }
+    };
+    const stopTitleSyncStatusAnimationTimer = () => {
+      if (titleSyncStatusAnimationTimer) {
+        clearInterval(titleSyncStatusAnimationTimer);
+        titleSyncStatusAnimationTimer = null;
+      }
+      titleSyncStatusRuntimeState.animationTimerActive = false;
+    };
+    const scheduleTitleSyncStatusExpiryTimer = (
+      resolvedState,
+      displayPhase,
+      now = Date.now()
+    ) => {
+      stopTitleSyncStatusExpiryTimer();
+      if (!isTitleSyncStatusResultPhase(displayPhase)) {
+        return;
+      }
+      const ttlMs = getAutoSyncIndicatorResolvedTtlMs(displayPhase, {
+        ttlProfile: "title",
+      });
+      const timestamp = getTitleSyncStatusPhaseTimestamp(resolvedState);
+      const remainingMs = ttlMs - (now - timestamp);
+      if (remainingMs <= 0) {
+        syncTitleSyncStatusRuntime({ reason: "result_ttl_expired" });
+        return;
+      }
+      titleSyncStatusExpiryTimer = setTimeout(() => {
+        titleSyncStatusExpiryTimer = null;
+        syncTitleSyncStatusRuntime({ reason: "result_ttl_expired" });
+      }, remainingMs + 25);
+    };
+    const refreshTitleSyncStatusAnimationFrame = () => {
+      if (
+        !titleSyncStatusRuntimeState.shouldRunAnimationTimer ||
+        !titleSyncStatusRuntimeState.shouldDisplay ||
+        titleSyncStatusRuntimeState.displayPhase !== AUTO_SYNC_INDICATOR_PHASE_RUNNING
+      ) {
+        stopTitleSyncStatusAnimationTimer();
+        return;
+      }
+      titleSyncStatusRuntimeState.currentPrefix =
+        getTitleSyncStatusPrefixForPhase(AUTO_SYNC_INDICATOR_PHASE_RUNNING, {
+          animationFrame: titleSyncStatusRuntimeState.animationFrame,
+        });
+      refreshDocumentTitle({
+        prefix: titleSyncStatusRuntimeState.currentPrefix,
+      });
+    };
+    const startTitleSyncStatusAnimationTimer = () => {
+      if (titleSyncStatusAnimationTimer) {
+        titleSyncStatusRuntimeState.animationTimerActive = true;
+        return;
+      }
+      titleSyncStatusRuntimeState.animationTimerActive = true;
+      titleSyncStatusAnimationTimer = setInterval(() => {
+        titleSyncStatusRuntimeState.animationFrame =
+          (titleSyncStatusRuntimeState.animationFrame + 1) %
+          TITLE_SYNC_STATUS_RUNNING_PREFIXES.length;
+        refreshTitleSyncStatusAnimationFrame();
+      }, TITLE_SYNC_STATUS_ANIMATION_INTERVAL_MS);
+    };
+    const restoreTitleSyncStatusDocumentTitle = (settingsSnapshot = getSettings()) => {
+      titleSyncStatusRuntimeState.currentPrefix = "";
+      titleSyncStatusRuntimeState.shouldDisplay = false;
+      titleSyncStatusRuntimeState.shouldRunAnimationTimer = false;
+      return refreshDocumentTitle({
+        settingsSnapshot,
+        prefix: "",
+      });
+    };
+    const stopTitleSyncStatusDisplay = ({
+      settingsSnapshot = getSettings(),
+      restoreTitle = true,
+    } = {}) => {
+      cancelTitleSyncStatusUnifiedStateDebounce();
+      cancelTitleSyncStatusCrossTabRuntimeDebounce();
+      stopTitleSyncStatusAnimationTimer();
+      stopTitleSyncStatusExpiryTimer();
+      titleSyncStatusRuntimeState.currentPrefix = "";
+      titleSyncStatusRuntimeState.shouldDisplay = false;
+      titleSyncStatusRuntimeState.shouldRunAnimationTimer = false;
+      if (restoreTitle) {
+        restoreTitleSyncStatusDocumentTitle(settingsSnapshot);
+      }
+    };
+    const maybeRefreshTitleSyncStatusOwnerLease = (
+      decision,
+      now = Date.now(),
+      { force = false, allowOwnerLeaseRefresh = true, reason = "" } = {}
+    ) => {
+      const owner = getTitleSyncStatusOwnerState();
+      const allowExplicitHandoff = decision?.allowOwnerLeaseHandoff === true;
+      if (!allowOwnerLeaseRefresh && !allowExplicitHandoff) {
+        return owner;
+      }
+      if (
+        !decision ||
+        decision.ownerTabId !== titleSyncStatusTabId ||
+        decision.hasForegroundTab ||
+        decision.canRefreshOwnerLease === false ||
+        !isTitleSyncStatusLeaseWorthyPhase(decision.displayPhase)
+      ) {
+        return owner;
+      }
+      const ownerLeaseOverrideTabId = String(
+        decision.ownerLeaseOverrideTabId || ""
+      );
+      const canOverrideExistingOwner = Boolean(
+        decision.allowExistingOwnerOverride === true &&
+          (!ownerLeaseOverrideTabId || owner.tabId === ownerLeaseOverrideTabId)
+      );
+      if (owner.tabId && owner.tabId !== titleSyncStatusTabId && owner.leaseUntil > now) {
+        if (!canOverrideExistingOwner) {
+          return owner;
+        }
+      }
+      const ownerIsThisContext =
+        owner.tabId === titleSyncStatusTabId &&
+        (!owner.token || owner.token === titleSyncStatusOwnerToken);
+      const remainingMs = ownerIsThisContext ? owner.leaseUntil - now : 0;
+      if (!force && remainingMs > TITLE_SYNC_STATUS_OWNER_LEASE_MS / 2) {
+        return owner;
+      }
+      return writeTitleSyncStatusOwnerLease(now, {
+        force,
+        reason,
+        allowExistingOwnerOverride: canOverrideExistingOwner,
+      });
+    };
+    const runTitleSyncStatusRuntimeSync = ({
+      reason = "",
+      forceOwnerLease = false,
+      allowOwnerLeaseRefresh = true,
+    } = {}) => {
+      const now = Date.now();
+      const settings = getSettings();
+      titleSyncStatusRuntimeState.storageMode = getTitleSyncStatusStorageMode();
+
+      if (!hasEnabledTitleSyncStatusPath(settings)) {
+        stopTitleSyncStatusHeartbeat();
+        const presenceState = getTitleSyncStatusPresenceState();
+        if (presenceState.tabs[titleSyncStatusTabId]) {
+          writeCurrentTitleSyncStatusPresence({
+            remove: true,
+            reason: "disabled",
+          });
+        }
+        releaseTitleSyncStatusOwnerLease();
+        titleSyncStatusRuntimeState.displayPhase = AUTO_SYNC_INDICATOR_PHASE_IDLE;
+        titleSyncStatusRuntimeState.ownerTabId = "";
+        titleSyncStatusRuntimeState.hasForegroundTab = false;
+        stopTitleSyncStatusDisplay({ settingsSnapshot: settings });
+        return {
+          shouldDisplay: false,
+          shouldRunAnimationTimer: false,
+          ownerTabId: "",
+          displayPhase: AUTO_SYNC_INDICATOR_PHASE_IDLE,
+          prefix: "",
+          hasForegroundTab: false,
+        };
+      }
+
+      const resolvedState = getS1pSyncSystem().readState({
+        surface: SYNC_INDICATOR_STATE_PROJECTION_SURFACE_TITLE,
+        allowCache: true,
+      });
+      const nextDisplayPhase =
+        normalizeAutoSyncIndicatorPhase(resolvedState.displayPhase, {
+          allowRunning: true,
+          allowPending: true,
+        }) || AUTO_SYNC_INDICATOR_PHASE_IDLE;
+      if (
+        nextDisplayPhase === AUTO_SYNC_INDICATOR_PHASE_RUNNING &&
+        titleSyncStatusRuntimeState.displayPhase !== AUTO_SYNC_INDICATOR_PHASE_RUNNING
+      ) {
+        titleSyncStatusRuntimeState.animationFrame = 0;
+      }
+      if (nextDisplayPhase !== AUTO_SYNC_INDICATOR_PHASE_RUNNING) {
+        titleSyncStatusRuntimeState.animationFrame = 0;
+      }
+
+      const presenceState = getTitleSyncStatusPresenceState();
+      const currentTabRecord = getCurrentTitleSyncStatusTabRecord(
+        now,
+        presenceState.tabs[titleSyncStatusTabId] || null
+      );
+      const tabs = Object.values(presenceState.tabs).filter(
+        (tab) => tab?.tabId !== titleSyncStatusTabId
+      );
+      tabs.push(currentTabRecord);
+      const owner = getTitleSyncStatusOwnerState();
+      let decision = resolveTitleSyncStatusTabDisplayDecision({
+        currentTabId: titleSyncStatusTabId,
+        tabs,
+        state: resolvedState,
+        settings,
+        now,
+        previousOwner: owner,
+        animationFrame: titleSyncStatusRuntimeState.animationFrame,
+      });
+
+      const effectiveOwner = maybeRefreshTitleSyncStatusOwnerLease(decision, now, {
+        force: forceOwnerLease,
+        allowOwnerLeaseRefresh,
+        reason,
+      });
+      if (
+        effectiveOwner &&
+        effectiveOwner.tabId &&
+        effectiveOwner.tabId !== titleSyncStatusTabId &&
+        effectiveOwner.leaseUntil > now &&
+        decision.ownerTabId === titleSyncStatusTabId
+      ) {
+        decision = {
+          ...decision,
+          shouldDisplay: false,
+          shouldRunAnimationTimer: false,
+          ownerTabId: effectiveOwner.tabId,
+          prefix: "",
+        };
+      } else if (
+        decision.ownerTabId === titleSyncStatusTabId &&
+        !allowOwnerLeaseRefresh &&
+        (!effectiveOwner ||
+          effectiveOwner.tabId !== titleSyncStatusTabId ||
+          effectiveOwner.leaseUntil <= now)
+      ) {
+        decision = {
+          ...decision,
+          shouldDisplay: false,
+          shouldRunAnimationTimer: false,
+          prefix: "",
+        };
+      }
+
+      titleSyncStatusRuntimeState.currentPrefix = decision.prefix;
+      titleSyncStatusRuntimeState.displayPhase = decision.displayPhase;
+      titleSyncStatusRuntimeState.ownerTabId = decision.ownerTabId;
+      titleSyncStatusRuntimeState.hasForegroundTab = decision.hasForegroundTab;
+      titleSyncStatusRuntimeState.shouldDisplay = decision.shouldDisplay;
+      titleSyncStatusRuntimeState.shouldRunAnimationTimer =
+        decision.shouldRunAnimationTimer;
+      refreshDocumentTitle({
+        settingsSnapshot: settings,
+        prefix: decision.prefix,
+      });
+
+      if (decision.shouldRunAnimationTimer) {
+        startTitleSyncStatusAnimationTimer();
+      } else {
+        stopTitleSyncStatusAnimationTimer();
+      }
+      scheduleTitleSyncStatusExpiryTimer(resolvedState, decision.displayPhase, now);
+      return {
+        ...decision,
+        reason: String(reason || ""),
+      };
+    };
+    const getTitleSyncStatusRuntimeDecisionSnapshot = (reason = "") => ({
+      shouldDisplay: Boolean(titleSyncStatusRuntimeState.shouldDisplay),
+      shouldRunAnimationTimer: Boolean(
+        titleSyncStatusRuntimeState.shouldRunAnimationTimer
+      ),
+      ownerTabId: titleSyncStatusRuntimeState.ownerTabId || "",
+      displayPhase:
+        titleSyncStatusRuntimeState.displayPhase || AUTO_SYNC_INDICATOR_PHASE_IDLE,
+      prefix: titleSyncStatusRuntimeState.currentPrefix || "",
+      hasForegroundTab: Boolean(titleSyncStatusRuntimeState.hasForegroundTab),
+      reason: String(reason || ""),
+    });
+    const syncTitleSyncStatusRuntime = (options = {}) => {
+      const runtimeOptions =
+        options && typeof options === "object" && !Array.isArray(options)
+          ? options
+          : {};
+      if (titleSyncStatusRuntimeState.isSyncing) {
+        return getTitleSyncStatusRuntimeDecisionSnapshot(runtimeOptions.reason);
+      }
+      titleSyncStatusRuntimeState.isSyncing = true;
+      try {
+        const decision = runTitleSyncStatusRuntimeSync(runtimeOptions);
+        return decision;
+      } finally {
+        titleSyncStatusRuntimeState.isSyncing = false;
+      }
+    };
+    const flushTitleSyncStatusCrossTabRuntimeSync = () => {
+      titleSyncStatusCrossTabRuntimeDebounceTimer = null;
+      const reason =
+        pendingTitleSyncStatusCrossTabRuntimeReason || "cross_tab_change";
+      const allowOwnerLeaseRefresh =
+        pendingTitleSyncStatusCrossTabAllowsOwnerLeaseRefresh === true;
+      pendingTitleSyncStatusCrossTabRuntimeReason = "";
+      pendingTitleSyncStatusCrossTabAllowsOwnerLeaseRefresh = false;
+      syncTitleSyncStatusRuntime({
+        reason,
+        allowOwnerLeaseRefresh,
+      });
+    };
+    const scheduleTitleSyncStatusCrossTabRuntimeSync = (
+      reason = "cross_tab_change",
+      { allowOwnerLeaseRefresh = false } = {}
+    ) => {
+      pendingTitleSyncStatusCrossTabRuntimeReason =
+        String(reason || pendingTitleSyncStatusCrossTabRuntimeReason || "") ||
+        "cross_tab_change";
+      pendingTitleSyncStatusCrossTabAllowsOwnerLeaseRefresh =
+        pendingTitleSyncStatusCrossTabAllowsOwnerLeaseRefresh ||
+        allowOwnerLeaseRefresh === true;
+      if (titleSyncStatusCrossTabRuntimeDebounceTimer) {
+        return;
+      }
+      titleSyncStatusCrossTabRuntimeDebounceTimer = setTimeout(
+        flushTitleSyncStatusCrossTabRuntimeSync,
+        TITLE_SYNC_STATUS_CROSS_TAB_EVENT_DEBOUNCE_MS
+      );
+    };
+    const cancelTitleSyncStatusCrossTabRuntimeDebounce = () => {
+      if (titleSyncStatusCrossTabRuntimeDebounceTimer) {
+        clearTimeout(titleSyncStatusCrossTabRuntimeDebounceTimer);
+        titleSyncStatusCrossTabRuntimeDebounceTimer = null;
+      }
+      pendingTitleSyncStatusCrossTabRuntimeReason = "";
+      pendingTitleSyncStatusCrossTabAllowsOwnerLeaseRefresh = false;
+    };
+    const flushTitleSyncStatusUnifiedStateChange = () => {
+      titleSyncStatusUnifiedStateDebounceTimer = null;
+      const reason =
+        pendingTitleSyncStatusUnifiedStateReason || "unified_state";
+      pendingTitleSyncStatusUnifiedStateReason = "";
+      emitTitleSyncStatusFallbackSignal(reason);
+      if (window.__s1pTitleSyncStatusCrossTabSyncBound) {
+        syncTitleSyncStatusRuntime({ reason });
+      }
+    };
+    const cancelTitleSyncStatusUnifiedStateDebounce = () => {
+      if (titleSyncStatusUnifiedStateDebounceTimer) {
+        clearTimeout(titleSyncStatusUnifiedStateDebounceTimer);
+        titleSyncStatusUnifiedStateDebounceTimer = null;
+      }
+      pendingTitleSyncStatusUnifiedStateReason = "";
+    };
+    const notifyTitleSyncStatusUnifiedStateChanged = (reason = "") => {
+      pendingTitleSyncStatusUnifiedStateReason =
+        String(reason || pendingTitleSyncStatusUnifiedStateReason || "") ||
+        "unified_state";
+      if (!titleSyncStatusUnifiedStateDebounceTimer) {
+        titleSyncStatusUnifiedStateDebounceTimer = setTimeout(
+          flushTitleSyncStatusUnifiedStateChange,
+          TITLE_SYNC_STATUS_UNIFIED_STATE_DEBOUNCE_MS
+        );
+      }
+    };
+    const startTitleSyncStatusHeartbeat = () => {
+      if (titleSyncStatusHeartbeatTimer) {
+        return;
+      }
+      titleSyncStatusHeartbeatTimer = setInterval(() => {
+        writeCurrentTitleSyncStatusPresence({ reason: "heartbeat" });
+        syncTitleSyncStatusRuntime({ reason: "heartbeat" });
+      }, TITLE_SYNC_STATUS_HEARTBEAT_MS);
+    };
+    const stopTitleSyncStatusHeartbeat = () => {
+      if (titleSyncStatusHeartbeatTimer) {
+        clearInterval(titleSyncStatusHeartbeatTimer);
+        titleSyncStatusHeartbeatTimer = null;
+      }
+    };
+    const refreshTitleSyncStatusPresenceAndDisplay = (reason = "") => {
+      const settings = getSettings();
+      if (hasEnabledTitleSyncStatusPath(settings)) {
+        writeCurrentTitleSyncStatusPresence({ reason });
+        startTitleSyncStatusHeartbeat();
+      }
+      syncTitleSyncStatusRuntime({
+        reason,
+        forceOwnerLease: reason === "pageshow" || reason === "init",
+      });
+    };
+    const releaseTitleSyncStatusPresenceAndDisplay = (reason = "") => {
+      stopTitleSyncStatusHeartbeat();
+      writeCurrentTitleSyncStatusPresence({ remove: true, reason });
+      releaseTitleSyncStatusOwnerLease();
+      stopTitleSyncStatusDisplay({ restoreTitle: true });
+    };
+    const initializeTitleSyncStatusCrossTabSync = () => {
+      if (window.__s1pTitleSyncStatusCrossTabSyncBound) {
+        return;
+      }
+      window.__s1pTitleSyncStatusCrossTabSyncBound = true;
+
+      refreshTitleSyncStatusPresenceAndDisplay("init");
+
+      if (canUseTitleSyncStatusGmValueChannel()) {
+        GM_addValueChangeListener(
+          AUTO_SYNC_INDICATOR_STATE_KEY,
+          (_key, oldValue, newValue, isCrossContextChange) => {
+            const oldState = normalizeAutoSyncIndicatorState(oldValue);
+            const nextState = normalizeAutoSyncIndicatorState(newValue);
+            const differsFromPrevious = hasComparableValueChanged(
+              oldState,
+              nextState
+            );
+            if (
+              !isCrossContextChange &&
+              (getAutoSyncIndicatorWriteInFlightCount() > 0 || !differsFromPrevious)
+            ) {
+              return;
+            }
+            invalidateAutoSyncIndicatorDisplayPhaseCache();
+            scheduleTitleSyncStatusCrossTabRuntimeSync("state_change", {
+              allowOwnerLeaseRefresh: false,
+            });
+          }
+        );
+        GM_addValueChangeListener(
+          TITLE_SYNC_STATUS_PRESENCE_SIGNAL_KEY,
+          (_key, oldValue, newValue, isCrossContextChange) => {
+            scheduleTitleSyncStatusCrossTabRuntimeSync("presence_change", {
+              allowOwnerLeaseRefresh: false,
+            });
+          }
+        );
+        GM_addValueChangeListener(
+          TITLE_SYNC_STATUS_PRESENCE_KEY,
+          (_key, oldValue, newValue, isCrossContextChange) => {
+            const oldState = normalizeTitleSyncStatusPresenceState(oldValue);
+            const nextState = normalizeTitleSyncStatusPresenceState(newValue);
+            scheduleTitleSyncStatusCrossTabRuntimeSync("legacy_presence_change", {
+              allowOwnerLeaseRefresh: false,
+            });
+          }
+        );
+        GM_addValueChangeListener(
+          TITLE_SYNC_STATUS_OWNER_KEY,
+          (_key, oldValue, newValue, isCrossContextChange) => {
+            const oldOwner = normalizeTitleSyncStatusOwnerState(oldValue);
+            const nextOwner = normalizeTitleSyncStatusOwnerState(newValue);
+            scheduleTitleSyncStatusCrossTabRuntimeSync("owner_change", {
+              allowOwnerLeaseRefresh: false,
+            });
+          }
+        );
+      } else if (getTitleSyncStatusLocalStorage()) {
+        window.addEventListener("storage", (event) => {
+          if (
+            event.key === TITLE_SYNC_STATUS_PRESENCE_KEY ||
+            event.key === TITLE_SYNC_STATUS_PRESENCE_SIGNAL_KEY ||
+            isTitleSyncStatusTabPresenceKey(event.key) ||
+            event.key === TITLE_SYNC_STATUS_OWNER_KEY ||
+            event.key === TITLE_SYNC_STATUS_FALLBACK_SIGNAL_KEY
+          ) {
+            scheduleTitleSyncStatusCrossTabRuntimeSync("storage_change", {
+              allowOwnerLeaseRefresh: false,
+            });
+          }
+        });
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        refreshTitleSyncStatusPresenceAndDisplay("visibilitychange");
+      });
+      window.addEventListener("focus", () => {
+        refreshTitleSyncStatusPresenceAndDisplay("focus");
+      });
+      window.addEventListener("blur", () => {
+        refreshTitleSyncStatusPresenceAndDisplay("blur");
+      });
+      window.addEventListener("pageshow", () => {
+        startTitleSyncStatusHeartbeat();
+        refreshTitleSyncStatusPresenceAndDisplay("pageshow");
+      });
+      window.addEventListener("pagehide", () => {
+        releaseTitleSyncStatusPresenceAndDisplay("pagehide");
+      });
+      window.addEventListener("beforeunload", () => {
+        releaseTitleSyncStatusPresenceAndDisplay("beforeunload");
+      });
+    };
+
+    /*__S1P_TEST_HOOK_8__*/
+
+
+    return {
+      refreshDocumentTitle,
+      notifyTitleSyncStatusUnifiedStateChanged,
+      refreshTitleSyncStatusPresenceAndDisplay,
+      initializeTitleSyncStatusCrossTabSync,
+    };
+  };
+
   const SCRIPT_VERSION = "7.2.6";
   const SCRIPT_RELEASE_DATE = "2026-12-02";
   // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区，一次点击即可打开；
@@ -28377,138 +30423,18 @@
     return { kind: "none" };
   };
 
-  const s1pCreateSyncResultPhasePolicy = (adapters = {}) => {
-    const decideRemoteChange =
-      typeof adapters.decideRemoteChange === "function"
-        ? adapters.decideRemoteChange
-        : decideWhatToDoWithRemoteChange;
-    const applyRefresh =
-      typeof adapters.applyRefresh === "function"
-        ? adapters.applyRefresh
-        : applyRefreshPolicyForSyncResult;
-    const logSuppressed =
-      typeof adapters.logSuppressed === "function"
-        ? adapters.logSuppressed
-        : logSuppressedRemoteChangeDecision;
-    const pauseConflict =
-      typeof adapters.pauseConflict === "function"
-        ? adapters.pauseConflict
-        : setAutoSyncConflictPause;
-    const clearConflictPause =
-      typeof adapters.clearConflictPause === "function"
-        ? adapters.clearConflictPause
-        : clearAutoSyncConflictPause;
-
-    const resolve = (result = null, options = {}) => {
-      const source = s1pNormalizeSyncResultPhaseSource(options.source);
-      let refreshIntent = { kind: "none", decision: null };
-      if (result?.status === "success") {
-        const decision = decideRemoteChange(result, {
-          source,
-          ...(options.remoteChangeContext || {}),
-        });
-        refreshIntent = {
-          kind:
-            decision.shouldApply ||
-            decision.shouldReload ||
-            decision.shouldNotify
-              ? "apply"
-              : "suppress",
-          decision,
-        };
-      }
-      return {
-        source,
-        status: normalizeRemoteProbeText(result?.status, 80) || "unknown",
-        action: normalizeRemoteProbeText(result?.action, 80) || "",
-        refreshIntent,
-        conflictPauseIntent: s1pGetSyncResultPhaseConflictPauseIntent(result),
-        retryIntent: s1pGetSyncResultPhaseRetryIntent(result, { source }),
-        notificationIntent: s1pGetSyncResultPhaseNotificationIntent(result, {
-          source,
-          refreshIntent,
-        }),
-      };
-    };
-
-    const handle = async (result = null, options = {}) => {
-      const policy = resolve(result, options);
-      let conflictPauseResult = null;
-      let refreshPlan = null;
-      let notificationResult = null;
-      let retryResult = null;
-      const intentErrors = [];
-      const runBestEffortIntent = async (intent, callback) => {
-        try {
-          return await callback();
-        } catch (error) {
-          const message = error?.message || String(error);
-          intentErrors.push({ intent, message });
-          console.error(
-            `S1 Plus: Result Phase ${intent} 处理失败，已继续执行其它结果意图。`,
-            error
-          );
-          return null;
-        }
-      };
-
-      if (policy.conflictPauseIntent) {
-        conflictPauseResult = await runBestEffortIntent(
-          "conflict_pause",
-          () =>
-            policy.conflictPauseIntent.kind === "clear"
-              ? clearConflictPause(result, policy)
-              : pauseConflict(
-                  policy.conflictPauseIntent.reason,
-                  result,
-                  policy
-                )
-        );
-      }
-      if (policy.refreshIntent.kind === "apply") {
-        refreshPlan = await runBestEffortIntent("refresh", () =>
-          applyRefresh(result, {
-            ...(options.refreshOptions || {}),
-            remoteChangeDecision: policy.refreshIntent.decision,
-          })
-        );
-      } else if (policy.refreshIntent.kind === "suppress") {
-        await runBestEffortIntent("refresh_suppression", () =>
-          logSuppressed(policy.refreshIntent.decision, result, {
-            source: policy.source,
-            ...(options.remoteChangeContext || {}),
-          })
-        );
-        refreshPlan = policy.refreshIntent.decision?.refreshPlan || null;
-      }
-      if (
-        policy.notificationIntent.kind !== "none" &&
-        typeof options.notify === "function"
-      ) {
-        notificationResult = await runBestEffortIntent(
-          "notification",
-          () => options.notify(policy.notificationIntent, result)
-        );
-      }
-      if (policy.retryIntent && typeof options.scheduleRetry === "function") {
-        retryResult = await runBestEffortIntent(
-          "retry",
-          () => options.scheduleRetry(policy.retryIntent, result, policy)
-        );
-      }
-
-      return {
-        ...policy,
-        conflictPauseResult,
-        refreshPlan,
-        notificationResult,
-        retryResult,
-        intentErrors,
-      };
-    };
-
-    return { resolve, handle };
-  };
+  const { s1pCreateSyncResultPhasePolicy } = createSyncResultPhasePolicyModule({
+    applyRefreshPolicyForSyncResult,
+    clearAutoSyncConflictPause,
+    decideWhatToDoWithRemoteChange,
+    logSuppressedRemoteChangeDecision,
+    normalizeRemoteProbeText,
+    s1pGetSyncResultPhaseConflictPauseIntent,
+    s1pGetSyncResultPhaseNotificationIntent,
+    s1pGetSyncResultPhaseRetryIntent,
+    s1pNormalizeSyncResultPhaseSource,
+    setAutoSyncConflictPause,
+  });
 
   const s1pSyncResultPhasePolicy = s1pCreateSyncResultPhasePolicy();
 
@@ -31101,250 +33027,23 @@
       },
     };
   };
-  const s1pCreateSyncLifecycleAdapter = (adapter = {}) => {
-    const windowTarget = adapter.windowTarget || window;
-    const documentTarget = adapter.documentTarget || document;
-    const getVisibilityState =
-      adapter.getVisibilityState || (() => document.visibilityState);
-    const setSchedulerPageUnloading =
-      adapter.setSchedulerPageUnloading ||
-      ((value) => {
-        sharedBackgroundSyncDebouncePageUnloading = value === true;
-      });
-    const setSyncPageLifecycleUnloading =
-      adapter.setSyncPageLifecycleUnloading || s1pSetSyncPageLifecycleUnloading;
-    const clearHiddenFlush =
-      adapter.clearHiddenFlush || clearSharedBackgroundSyncDebounceHiddenFlushTimer;
-    const runCheckpoint =
-      adapter.runCheckpoint || runSyncLifecycleCheckpoint;
-    const handleVisibilityRecovery =
-      adapter.handleVisibilityRecovery ||
-      handlePendingAutoSyncRecoveryVisibilityChange;
-    const handlePageShowRecovery =
-      adapter.handlePageShowRecovery || handlePendingAutoSyncRecoveryPageShow;
-    const syncVisiblePolling =
-      adapter.syncVisiblePolling ||
-      syncVisibleRemoteFreshnessPollingForCurrentState;
-    const stopVisiblePolling =
-      adapter.stopVisiblePolling || stopVisibleRemoteFreshnessPolling;
-    const scheduleMicrotask =
-      adapter.scheduleMicrotask ||
-      ((callback) => {
-        if (typeof queueMicrotask === "function") {
-          queueMicrotask(callback);
-          return;
-        }
-        Promise.resolve().then(callback);
-      });
-    const schedulePostUnloadRecovery =
-      adapter.schedulePostUnloadRecovery ||
-      ((callback) => setTimeout(callback, 0));
-    const recoverAfterCanceledUnload =
-      adapter.recoverAfterCanceledUnload ||
-      (() => pendingDirtyScheduler.recover());
-    const bindSharedStateChange =
-      adapter.bindSharedStateChange ||
-      s1pBindSharedBackgroundSyncDebounceStateChangeHook;
-    const initializeForegroundSupport =
-      adapter.initializeForegroundSupport ||
-      s1pInitializePendingAutoSyncRecoverySupport;
-    let bound = false;
-    let lifecycleTransitionGeneration = 0;
-    let sharedStateChangeDisposer = null;
-    let foregroundSupportDisposer = null;
-    const getDisposer = (result) =>
-      typeof result === "function"
-        ? result
-        : typeof result?.dispose === "function"
-          ? result.dispose
-          : null;
-    const removeLifecycleEventListeners = () => {
-      windowTarget.removeEventListener("pagehide", handlePageHide);
-      windowTarget.removeEventListener("beforeunload", handleBeforeUnload);
-      windowTarget.removeEventListener("pageshow", handlePageShow);
-      documentTarget.removeEventListener(
-        "visibilitychange",
-        handleVisibilityChange
-      );
-    };
-    const disposeBoundSupport = () => {
-      if (sharedStateChangeDisposer) {
-        sharedStateChangeDisposer();
-        sharedStateChangeDisposer = null;
-      }
-      if (foregroundSupportDisposer) {
-        foregroundSupportDisposer();
-        foregroundSupportDisposer = null;
-      }
-    };
-    const handle = (eventName = "", event = null, overrides = {}) => {
-      const transitionGeneration = ++lifecycleTransitionGeneration;
-      const normalizedEventName = String(eventName || "").trim();
-      const phase =
-        normalizedEventName === "visibilitychange"
-          ? getVisibilityState() === "visible"
-            ? "visible"
-            : "hidden"
-          : normalizeSyncLifecyclePhase(normalizedEventName);
-      if (!phase) {
-        return Promise.resolve({
-          status: "skipped",
-          reason: "unsupported_lifecycle_event",
-          phase: "",
-          foregroundResult: null,
-        });
-      }
-      const reason =
-        normalizedEventName === "visibilitychange"
-          ? phase === "visible"
-            ? "visibility_visible"
-            : "visibility_hidden"
-          : phase;
-      recordSyncTraceEvent("sync_lifecycle_enter", {
-        scope: "sync_lifecycle_checkpoint",
-        status: "running",
-        message: "同步生命周期事件进入处理",
-        details: {
-          event: normalizedEventName,
-          phase,
-          visibilityState: getVisibilityState(),
-          eventPersisted: event?.persisted === true,
-          transitionGeneration,
-        },
-      });
-      if (phase === "visible" || phase === "pageshow") {
-        setSyncPageLifecycleUnloading(false, reason);
-        setSchedulerPageUnloading(false);
-        clearHiddenFlush();
-      } else if (phase === "pagehide" || phase === "beforeunload") {
-        setSyncPageLifecycleUnloading(true, reason);
-        setSchedulerPageUnloading(true);
-      }
-      const checkpointResult = runCheckpoint(reason, {
-        ...overrides,
-        phase,
-        event,
-      });
-      const baseResult = {
-        status: "completed",
-        reason,
-        phase,
-        checkpointResult,
-        foregroundResult: null,
-      };
-      if (phase === "hidden") {
-        stopVisiblePolling();
-        return Promise.resolve(baseResult);
-      }
-      if (phase === "visible") {
-        const foregroundResultPromise = Promise.resolve(
-          handleVisibilityRecovery(overrides)
-        );
-        syncVisiblePolling({ resetActivity: true });
-        return foregroundResultPromise.then((foregroundResult) => ({
-          ...baseResult,
-          foregroundResult,
-        }));
-      }
-      if (phase === "pageshow") {
-        const foregroundResultPromise = Promise.resolve(
-          handlePageShowRecovery(event, overrides)
-        );
-        syncVisiblePolling({
-          resetActivity: Boolean(event && event.persisted),
-        });
-        return foregroundResultPromise.then((foregroundResult) => ({
-          ...baseResult,
-          foregroundResult,
-        }));
-      }
-      scheduleMicrotask(() => {
-        if (transitionGeneration !== lifecycleTransitionGeneration) {
-          return;
-        }
-        // Scheduler recovery may be safe in the next microtask, but the sync
-        // lifecycle fence must stay closed until pageshow or a proven canceled
-        // unload. Otherwise the 50ms ownership-verification window can reopen
-        // while the page is already leaving.
-        setSchedulerPageUnloading(false);
-      });
-      if (phase === "beforeunload") {
-        schedulePostUnloadRecovery(() => {
-          if (
-            transitionGeneration !== lifecycleTransitionGeneration ||
-            getVisibilityState() !== "visible"
-          ) {
-            return;
-          }
-          setSyncPageLifecycleUnloading(false, "unload_canceled_recovery");
-          const recoveryResult = recoverAfterCanceledUnload();
-          recordSyncTraceEvent("sync_lifecycle_canceled_unload_recovery", {
-            scope: "sync_lifecycle_checkpoint",
-            status: recoveryResult?.status || "completed",
-            message: "页面取消卸载后已恢复共享后台调度",
-            details: {
-              reason: recoveryResult?.reason || "",
-            },
-          });
-        });
-      }
-      return Promise.resolve(baseResult);
-    };
-    const handlePageHide = (event) => {
-      void handle("pagehide", event);
-    };
-    const handleBeforeUnload = (event) => {
-      void handle("beforeunload", event);
-    };
-    const handlePageShow = (event) => {
-      void handle("pageshow", event);
-    };
-    const handleVisibilityChange = (event) => {
-      void handle("visibilitychange", event);
-    };
-    return Object.freeze({
-      handle,
-      bind: () => {
-        if (bound) {
-          return { status: "skipped", reason: "already_bound" };
-        }
-        try {
-          foregroundSupportDisposer = getDisposer(
-            initializeForegroundSupport()
-          );
-          sharedStateChangeDisposer = getDisposer(bindSharedStateChange());
-          windowTarget.addEventListener("pagehide", handlePageHide);
-          windowTarget.addEventListener("beforeunload", handleBeforeUnload);
-          windowTarget.addEventListener("pageshow", handlePageShow);
-          documentTarget.addEventListener(
-            "visibilitychange",
-            handleVisibilityChange
-          );
-          bound = true;
-          return { status: "bound" };
-        } catch (error) {
-          removeLifecycleEventListeners();
-          disposeBoundSupport();
-          throw error;
-        }
-      },
-      unbind: () => {
-        if (!bound) {
-          return { status: "skipped", reason: "already_unbound" };
-        }
-        lifecycleTransitionGeneration += 1;
-        setSyncPageLifecycleUnloading(false, "lifecycle_unbind", {
-          forceGeneration: true,
-        });
-        setSchedulerPageUnloading(false);
-        clearHiddenFlush();
-        removeLifecycleEventListeners();
-        disposeBoundSupport();
-        bound = false;
-        return { status: "unbound" };
-      },
-    });
-  };
+  const { s1pCreateSyncLifecycleAdapter } = createSyncLifecycleAdapterModule({
+    clearSharedBackgroundSyncDebounceHiddenFlushTimer,
+    getPendingDirtyScheduler: () => pendingDirtyScheduler,
+    handlePendingAutoSyncRecoveryPageShow,
+    handlePendingAutoSyncRecoveryVisibilityChange,
+    normalizeSyncLifecyclePhase,
+    recordSyncTraceEvent,
+    runSyncLifecycleCheckpoint,
+    s1pBindSharedBackgroundSyncDebounceStateChangeHook,
+    s1pInitializePendingAutoSyncRecoverySupport,
+    s1pSetSyncPageLifecycleUnloading,
+    setSharedBackgroundSyncDebouncePageUnloading: (value) => {
+      sharedBackgroundSyncDebouncePageUnloading = value;
+    },
+    stopVisibleRemoteFreshnessPolling,
+    syncVisibleRemoteFreshnessPollingForCurrentState,
+  });
   const s1pSyncLifecycleAdapter = s1pCreateSyncLifecycleAdapter();
   const getBackgroundSyncDebounceRuntimeStateForTest = () => ({
     hasOwnerTimer: Boolean(sharedBackgroundSyncDebounceTimer),
@@ -31437,151 +33136,26 @@
       triggerRemoteSyncPush("background_retry");
     }, fallbackDelayMs);
   };
-  const createPendingDirtyScheduler = (adapter = {}) => {
-    if (typeof adapter.scheduleFallback !== "function") {
-      throw new TypeError(
-        "Pending Dirty Scheduler requires a scheduleFallback adapter."
-      );
-    }
-    const readAdapterValue = (value, fallback) =>
-      typeof value === "function" ? value() : value ?? fallback;
-    const resolveContext = (overrides = {}) => ({
-      now:
-        Number(overrides.now) ||
-        Number(readAdapterValue(adapter.clock, 0)) ||
-        Date.now(),
-      tabId:
-        overrides.tabId ||
-        readAdapterValue(adapter.tabId, SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID),
-      settingsSnapshot:
-        overrides.settingsSnapshot ||
-        readAdapterValue(adapter.settings, null) ||
-        getSettings(),
-      scheduleTimer: overrides.scheduleTimer || adapter.scheduleTimer,
-      scheduleRecoveryTimer:
-        overrides.scheduleRecoveryTimer || adapter.scheduleRecoveryTimer,
-      triggerRemoteSyncPush:
-        overrides.triggerRemoteSyncPush || adapter.triggerRemoteSyncPush,
-      scheduleFollowUp:
-        overrides.scheduleFollowUp || adapter.scheduleFollowUp,
-      scheduleFallback: adapter.scheduleFallback,
-      triggerReason: overrides.triggerReason,
-    });
-    const queue = (dirty = {}, overrides = {}) => {
-      const context = resolveContext(overrides);
-      const readiness = isBackgroundSyncDebounceRequestAllowed(context);
-      if (!readiness.allowed) {
-        return requestSharedBackgroundSyncDebounce(dirty, context);
-      }
-      const source = normalizeBackgroundSyncDebounceSource(dirty.source);
-      const lastModified =
-        normalizeBackgroundSyncDebounceTimestamp(dirty.lastModified) ||
-        GM_getValue(LAST_LOCAL_MODIFIED_KEY, 0) ||
-        context.now;
-      const pending = markPendingAutoSyncRequest(source, lastModified, {
-        now: context.now,
-        threadId: dirty.threadId,
-      });
-      if (overrides.defer === true) {
-        return {
-          status: "retained",
-          reason: "running_sync",
-          pending,
-        };
-      }
-      const result = requestSharedBackgroundSyncDebounce(
-        { ...dirty, source, lastModified },
-        context
-      );
-      return { ...result, pending };
-    };
-    return Object.freeze({
-      queue,
-      recover: (overrides = {}) => {
-        const context = resolveContext(overrides);
-        return recoverSharedBackgroundSyncDebounceOwnerIfNeeded(
-          context.now,
-          context
-        );
-      },
-      recoverPending: (pending = getPendingAutoSyncRequest(), overrides = {}) => {
-        const context = resolveContext(overrides);
-        return getPendingAutoSyncSharedDebounceCoverage(
-          pending,
-          context.now,
-          context
-        );
-      },
-      runDue: (overrides = {}) => {
-        const context = resolveContext(overrides);
-        return handleSharedBackgroundSyncDebounceDue({
-          ...context,
-          expectedGeneration:
-            getBackgroundSyncDebounceState()?.generation || 0,
-        });
-      },
-      flush: (overrides = {}) =>
-        flushSharedBackgroundSyncDebounceForHiddenPage(
-          resolveContext(overrides)
-        ),
-      complete: (syncResult, schedulerContext = {}, overrides = {}) =>
-        cleanupBackgroundSchedulerAfterSuccess(
-          syncResult,
-          schedulerContext,
-          resolveContext(overrides)
-        ),
-      handoff: (overrides = {}) =>
-        releaseBackgroundSyncDebounceOwner(resolveContext(overrides)),
-      retry: (
-        { delayMs = 0, reason = "background_retry" } = {},
-        overrides = {}
-      ) => {
-        const context = resolveContext(overrides);
-        const pending = getPendingAutoSyncRequest();
-        const sharedResult = requestSharedBackgroundSyncDebounce(
-          {
-            source: pending?.source || "general",
-            lastModified:
-              pending?.maxLastModified ||
-              pending?.lastModified ||
-              GM_getValue(LAST_LOCAL_MODIFIED_KEY, 0) ||
-              context.now,
-            threadId: Array.isArray(pending?.threadIds)
-              ? pending.threadIds[0] || ""
-              : "",
-          },
-          {
-            ...context,
-            forceDelayMs: Math.max(0, Number(delayMs) || 0),
-            forceReason: reason,
-          }
-        );
-        if (sharedResult?.status === "scheduled") {
-          return { ...sharedResult, strategy: "shared" };
-        }
-        if (
-          sharedResult?.status === "skipped" &&
-          (sharedResult.reason === "sync_not_ready" ||
-            sharedResult.reason === "conflict_paused")
-        ) {
-          return { ...sharedResult, strategy: "blocked" };
-        }
-        context.scheduleFallback(Math.max(0, Number(delayMs) || 0), reason);
-        return {
-          status: "scheduled",
-          reason,
-          strategy: "local",
-          sharedResult,
-        };
-      },
-      reset: () => clearBackgroundSyncDebounceState(),
-      inspect: () => ({
-        state: getBackgroundSyncDebounceState(),
-        pending: getPendingAutoSyncRequest(),
-        runtime: getBackgroundSyncDebounceRuntimeStateForTest(),
-      }),
-    });
-  };
+  const { createPendingDirtyScheduler } = createPendingDirtySchedulerModule({
+    LAST_LOCAL_MODIFIED_KEY,
+    SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID,
+    cleanupBackgroundSchedulerAfterSuccess,
+    clearBackgroundSyncDebounceState,
+    flushSharedBackgroundSyncDebounceForHiddenPage,
+    getBackgroundSyncDebounceRuntimeStateForTest,
+    getBackgroundSyncDebounceState,
+    getPendingAutoSyncRequest,
+    getPendingAutoSyncSharedDebounceCoverage,
+    getSettings: () => getSettings(),
+    handleSharedBackgroundSyncDebounceDue,
+    isBackgroundSyncDebounceRequestAllowed,
+    markPendingAutoSyncRequest,
+    normalizeBackgroundSyncDebounceSource,
+    normalizeBackgroundSyncDebounceTimestamp,
+    recoverSharedBackgroundSyncDebounceOwnerIfNeeded,
+    releaseBackgroundSyncDebounceOwner,
+    requestSharedBackgroundSyncDebounce,
+  });
   const pendingDirtyScheduler = createPendingDirtyScheduler({
     clock: () => Date.now(),
     tabId: () => SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID,
@@ -43876,1423 +45450,51 @@
 
   /*__S1P_TEST_HOOK_7__*/
 
-  let interfaceTitleBaseCache = null;
-  let lastAppliedCustomTitleSuffix = "";
-  let lastAppliedTitleSyncStatusPrefix = "";
-  let lastAppliedDocumentTitle = "";
-  const titleSyncStatusTabCreatedAt = Date.now();
-  const titleSyncStatusTabId = `s1p_title_tab_${titleSyncStatusTabCreatedAt}_${Math.random()
-    .toString(36)
-    .slice(2, 10)}`;
-  const titleSyncStatusOwnerToken = `${titleSyncStatusTabId}_${Math.random()
-    .toString(36)
-    .slice(2, 10)}`;
-  let titleSyncStatusHeartbeatTimer = null;
-  let titleSyncStatusAnimationTimer = null;
-  let titleSyncStatusExpiryTimer = null;
-  let titleSyncStatusUnifiedStateDebounceTimer = null;
-  let titleSyncStatusCrossTabRuntimeDebounceTimer = null;
-  let pendingTitleSyncStatusUnifiedStateReason = "";
-  let pendingTitleSyncStatusCrossTabRuntimeReason = "";
-  let pendingTitleSyncStatusCrossTabAllowsOwnerLeaseRefresh = false;
-  const titleSyncStatusRuntimeState = {
-    currentPrefix: "",
-    animationFrame: 0,
-    animationTimerActive: false,
-    displayPhase: AUTO_SYNC_INDICATOR_PHASE_IDLE,
-    ownerTabId: "",
-    hasForegroundTab: false,
-    shouldDisplay: false,
-    shouldRunAnimationTimer: false,
-    storageMode: "",
-    lastPresenceWriteAt: 0,
-    lastOwnerLeaseRefreshAt: 0,
-    isSyncing: false,
-    currentTabRecord: null,
-    lastPresenceWriteSkippedAt: 0,
-  };
-  const TITLE_BASE_PATTERN =
-    /^(.+?)(?:论坛)?(?:\s*-\s*Stage1st)?\s*-\s*stage1\/s1\s+游戏动漫论坛$/;
-  const getTitleSyncStatusTestConstants = () => ({
+  const {
+    refreshDocumentTitle,
+    notifyTitleSyncStatusUnifiedStateChanged,
+    refreshTitleSyncStatusPresenceAndDisplay,
+    initializeTitleSyncStatusCrossTabSync,
+  } = createTitleSyncStatusModule({
+    AUTO_SYNC_INDICATOR_PHASE_CONFLICT,
+    AUTO_SYNC_INDICATOR_PHASE_FAILURE,
+    AUTO_SYNC_INDICATOR_PHASE_IDLE,
+    AUTO_SYNC_INDICATOR_PHASE_PENDING,
+    AUTO_SYNC_INDICATOR_PHASE_RUNNING,
+    AUTO_SYNC_INDICATOR_PHASE_SUCCESS,
     AUTO_SYNC_INDICATOR_RUNNING_MIN_VISIBLE_MS,
-    BACKGROUND_SYNC_OWNER_ID,
+    AUTO_SYNC_INDICATOR_STATE_KEY,
     BACKGROUND_SYNC_LOCK_KEY,
     BACKGROUND_SYNC_LOCK_TTL_MS,
+    BACKGROUND_SYNC_OWNER_ID,
     GLOBAL_SYNC_LOCK_KEY,
+    SYNC_INDICATOR_STATE_PROJECTION_SURFACE_TITLE,
     SYNC_LOCK_MODE_BACKGROUND,
     TITLE_SYNC_STATUS_ANIMATION_INTERVAL_MS,
-    TITLE_SYNC_STATUS_SUCCESS_TTL_MS,
-    TITLE_SYNC_STATUS_FAILURE_TTL_MS,
     TITLE_SYNC_STATUS_CONFLICT_TTL_MS,
-    TITLE_SYNC_STATUS_PRESENCE_TTL_MS,
-    TITLE_SYNC_STATUS_OWNER_LEASE_MS,
-    TITLE_SYNC_STATUS_HEARTBEAT_MS,
-    TITLE_SYNC_STATUS_PRESENCE_REFRESH_MIN_MS,
-    TITLE_SYNC_STATUS_UNIFIED_STATE_DEBOUNCE_MS,
     TITLE_SYNC_STATUS_CROSS_TAB_EVENT_DEBOUNCE_MS,
-    TITLE_SYNC_STATUS_PRESENCE_KEY,
-    TITLE_SYNC_STATUS_TAB_PRESENCE_KEY_PREFIX,
-    TITLE_SYNC_STATUS_PRESENCE_SIGNAL_KEY,
+    TITLE_SYNC_STATUS_FAILURE_TTL_MS,
+    TITLE_SYNC_STATUS_FALLBACK_SIGNAL_KEY,
+    TITLE_SYNC_STATUS_HEARTBEAT_MS,
     TITLE_SYNC_STATUS_OWNER_KEY,
+    TITLE_SYNC_STATUS_OWNER_LEASE_MS,
+    TITLE_SYNC_STATUS_PRESENCE_KEY,
+    TITLE_SYNC_STATUS_PRESENCE_REFRESH_MIN_MS,
+    TITLE_SYNC_STATUS_PRESENCE_SIGNAL_KEY,
+    TITLE_SYNC_STATUS_PRESENCE_TTL_MS,
+    TITLE_SYNC_STATUS_RUNNING_PREFIXES,
+    TITLE_SYNC_STATUS_SUCCESS_TTL_MS,
+    TITLE_SYNC_STATUS_TAB_PRESENCE_KEY_PREFIX,
+    TITLE_SYNC_STATUS_UNIFIED_STATE_DEBOUNCE_MS,
+    getAutoSyncIndicatorResolvedTtlMs,
+    getAutoSyncIndicatorWriteInFlightCount: () => autoSyncIndicatorWriteInFlightCount,
+    getS1pSyncSystem: () => s1pSyncSystem,
+    getSettings,
+    invalidateAutoSyncIndicatorDisplayPhaseCache,
+    isAutoSyncIndicatorResultPhase,
+    normalizeAutoSyncIndicatorPhase,
+    normalizeAutoSyncIndicatorState,
   });
-  const getTitleSyncStatusPrefixForPhase = (
-    phase,
-    { animationFrame = titleSyncStatusRuntimeState.animationFrame } = {}
-  ) => {
-    const normalizedPhase =
-      normalizeAutoSyncIndicatorPhase(phase, {
-        allowRunning: true,
-        allowPending: true,
-      }) || AUTO_SYNC_INDICATOR_PHASE_IDLE;
-    switch (normalizedPhase) {
-      case AUTO_SYNC_INDICATOR_PHASE_RUNNING: {
-        const frameIndex =
-          Math.abs(Math.floor(Number(animationFrame) || 0)) %
-          TITLE_SYNC_STATUS_RUNNING_PREFIXES.length;
-        return TITLE_SYNC_STATUS_RUNNING_PREFIXES[frameIndex];
-      }
-      case AUTO_SYNC_INDICATOR_PHASE_SUCCESS:
-        return "[同步成功]";
-      case AUTO_SYNC_INDICATOR_PHASE_FAILURE:
-        return "[同步失败]";
-      case AUTO_SYNC_INDICATOR_PHASE_CONFLICT:
-        return "[冲突]";
-      case AUTO_SYNC_INDICATOR_PHASE_PENDING:
-      case AUTO_SYNC_INDICATOR_PHASE_IDLE:
-      default:
-        return "";
-    }
-  };
-  const stripLastAppliedTitleSyncStatusPrefix = (
-    title,
-    prefix = lastAppliedTitleSyncStatusPrefix
-  ) => {
-    const sourceTitle = String(title || "");
-    const candidates = [];
-    const explicitPrefix = String(prefix || "").trim();
-    if (explicitPrefix) {
-      candidates.push(explicitPrefix);
-    }
-    const lastPrefix = String(lastAppliedTitleSyncStatusPrefix || "").trim();
-    if (lastPrefix && !candidates.includes(lastPrefix)) {
-      candidates.push(lastPrefix);
-    }
-    for (const candidate of candidates) {
-      if (sourceTitle.startsWith(`${candidate} `)) {
-        return sourceTitle.slice(candidate.length + 1);
-      }
-      if (sourceTitle.startsWith(candidate)) {
-        return sourceTitle.slice(candidate.length);
-      }
-    }
-    return sourceTitle;
-  };
-  const composeDocumentTitle = ({ prefix = "", titleBase = "", suffix = "" } = {}) => {
-    const normalizedPrefix = String(prefix || "").trim();
-    const normalizedTitleBase = String(titleBase || "");
-    const normalizedSuffix = String(suffix || "");
-    const titleWithSuffix = `${normalizedTitleBase}${normalizedSuffix}`;
-    return normalizedPrefix
-      ? `${normalizedPrefix} ${titleWithSuffix}`
-      : titleWithSuffix;
-  };
-  const hasEnabledTitleSyncStatusPath = (settingsSnapshot = {}) =>
-    Boolean(
-      settingsSnapshot.syncRemoteEnabled === true &&
-      settingsSnapshot.syncShowTitleSyncStatus === true
-    );
-  const isTitleSyncStatusForegroundTab = (tabSnapshot = null) => {
-    if (
-      tabSnapshot &&
-      typeof tabSnapshot === "object" &&
-      typeof tabSnapshot.isForeground === "boolean"
-    ) {
-      return tabSnapshot.isForeground;
-    }
-    const visibilityState =
-      tabSnapshot && typeof tabSnapshot === "object"
-        ? tabSnapshot.visibilityState
-        : document.visibilityState;
-    const hasFocus =
-      tabSnapshot && typeof tabSnapshot === "object"
-        ? tabSnapshot.hasFocus
-        : typeof document.hasFocus === "function" && document.hasFocus();
-    return visibilityState === "visible" && hasFocus === true;
-  };
-  const isCurrentTitleSyncStatusForegroundTab = () => {
-    const hasFocus =
-      typeof document.hasFocus === "function" && document.hasFocus();
-    return document.visibilityState === "visible" && hasFocus === true;
-  };
-  const canUseTitleSyncStatusGmValueChannel = () =>
-    typeof GM_getValue === "function" &&
-    typeof GM_setValue === "function" &&
-    typeof GM_addValueChangeListener === "function";
-  const getTitleSyncStatusLocalStorage = () => {
-    try {
-      if (typeof window !== "undefined" && window.localStorage) {
-        return window.localStorage;
-      }
-      if (typeof localStorage !== "undefined") {
-        return localStorage;
-      }
-    } catch (error) {
-      return null;
-    }
-    return null;
-  };
-  const getTitleSyncStatusStorageMode = () => {
-    if (canUseTitleSyncStatusGmValueChannel()) {
-      return "gm";
-    }
-    return getTitleSyncStatusLocalStorage() ? "localStorage" : "none";
-  };
-  const readTitleSyncStatusStorageValue = (key, fallbackValue = null) => {
-    if (canUseTitleSyncStatusGmValueChannel()) {
-      return GM_getValue(key, fallbackValue);
-    }
-    const storage = getTitleSyncStatusLocalStorage();
-    if (!storage) {
-      return fallbackValue;
-    }
-    const rawValue = storage.getItem(key);
-    if (!rawValue) {
-      return fallbackValue;
-    }
-    try {
-      return JSON.parse(rawValue);
-    } catch (error) {
-      return fallbackValue;
-    }
-  };
-  const writeTitleSyncStatusStorageValue = (key, value) => {
-    if (canUseTitleSyncStatusGmValueChannel()) {
-      GM_setValue(key, value);
-      return true;
-    }
-    const storage = getTitleSyncStatusLocalStorage();
-    if (!storage) {
-      return false;
-    }
-    try {
-      storage.setItem(key, JSON.stringify(value));
-      return true;
-    } catch (error) {
-      console.warn("S1 Plus: 标题同步状态 fallback 写入失败:", error);
-      return false;
-    }
-  };
-  const deleteTitleSyncStatusStorageValue = (key) => {
-    if (canUseTitleSyncStatusGmValueChannel()) {
-      if (typeof GM_deleteValue === "function") {
-        GM_deleteValue(key);
-      } else {
-        GM_setValue(key, null);
-      }
-      return true;
-    }
-    const storage = getTitleSyncStatusLocalStorage();
-    if (!storage) {
-      return false;
-    }
-    try {
-      storage.removeItem(key);
-      return true;
-    } catch (error) {
-      return false;
-    }
-  };
-  const listTitleSyncStatusStorageKeys = () => {
-    if (canUseTitleSyncStatusGmValueChannel()) {
-      if (typeof GM_listValues === "function") {
-        try {
-          return GM_listValues().map((key) => String(key || ""));
-        } catch (_) {
-          return [];
-        }
-      }
-      return [];
-    }
-    const storage = getTitleSyncStatusLocalStorage();
-    if (!storage || typeof storage.length !== "number") {
-      return [];
-    }
-    const keys = [];
-    for (let index = 0; index < storage.length; index += 1) {
-      const key =
-        typeof storage.key === "function" ? storage.key(index) : null;
-      if (key) {
-        keys.push(String(key));
-      }
-    }
-    return keys;
-  };
-  const encodeTitleSyncStatusPresenceTabId = (tabId = "") =>
-    encodeURIComponent(String(tabId || "").trim());
-  const decodeTitleSyncStatusPresenceTabId = (encodedTabId = "") => {
-    try {
-      return decodeURIComponent(String(encodedTabId || ""));
-    } catch (_) {
-      return String(encodedTabId || "");
-    }
-  };
-  const getTitleSyncStatusTabPresenceKey = (tabId = "") => {
-    const normalizedTabId = String(tabId || "").trim();
-    return normalizedTabId
-      ? `${TITLE_SYNC_STATUS_TAB_PRESENCE_KEY_PREFIX}${encodeTitleSyncStatusPresenceTabId(normalizedTabId)}`
-      : "";
-  };
-  const isTitleSyncStatusTabPresenceKey = (key = "") =>
-    String(key || "").startsWith(TITLE_SYNC_STATUS_TAB_PRESENCE_KEY_PREFIX);
-  const getTitleSyncStatusTabIdFromPresenceKey = (key = "") => {
-    const sourceKey = String(key || "");
-    if (!isTitleSyncStatusTabPresenceKey(sourceKey)) {
-      return "";
-    }
-    return decodeTitleSyncStatusPresenceTabId(
-      sourceKey.slice(TITLE_SYNC_STATUS_TAB_PRESENCE_KEY_PREFIX.length)
-    );
-  };
-  const emitTitleSyncStatusPresenceSignal = ({
-    reason = "",
-    action = "upsert",
-    tabId = titleSyncStatusTabId,
-    now = Date.now(),
-  } = {}) => {
-    const signal = {
-      version: 1,
-      updatedAt: now,
-      tabId: String(tabId || ""),
-      action: String(action || "upsert"),
-      reason: String(reason || ""),
-      nonce: Math.random(),
-    };
-    const didWrite = writeTitleSyncStatusStorageValue(
-      TITLE_SYNC_STATUS_PRESENCE_SIGNAL_KEY,
-      signal
-    );
-    if (!didWrite) {
-      emitTitleSyncStatusFallbackSignal(reason || "presence_signal");
-    }
-    return didWrite;
-  };
-  const emitTitleSyncStatusFallbackSignal = (reason = "") => {
-    if (canUseTitleSyncStatusGmValueChannel()) {
-      return false;
-    }
-    const storage = getTitleSyncStatusLocalStorage();
-    if (!storage) {
-      return false;
-    }
-    try {
-      storage.setItem(
-        TITLE_SYNC_STATUS_FALLBACK_SIGNAL_KEY,
-        JSON.stringify({
-          ts: Date.now(),
-          sender: titleSyncStatusTabId,
-          reason: String(reason || ""),
-          nonce: Math.random(),
-        })
-      );
-      return true;
-    } catch (error) {
-      return false;
-    }
-  };
-  const normalizeTitleSyncStatusTabRecord = (tabRecord, fallback = {}) => {
-    const source = sanitizeRecordObject(tabRecord);
-    const fallbackSource = sanitizeRecordObject(fallback);
-    const tabId = String(source.tabId || fallbackSource.tabId || "").trim();
-    const createdAt =
-      Number(source.createdAt) || Number(fallbackSource.createdAt) || 0;
-    const lastSeen =
-      Number(source.lastSeen) || Number(fallbackSource.lastSeen) || 0;
-    const lastActiveAt =
-      Number(source.lastActiveAt) || Number(fallbackSource.lastActiveAt) || 0;
-    const syncOwnerId = String(
-      source.syncOwnerId || fallbackSource.syncOwnerId || ""
-    ).trim();
-    const visibilityState = String(
-      source.visibilityState || fallbackSource.visibilityState || "hidden"
-    );
-    const hasFocus =
-      typeof source.hasFocus === "boolean"
-        ? source.hasFocus
-        : fallbackSource.hasFocus === true;
-    const isForeground =
-      typeof source.isForeground === "boolean"
-        ? source.isForeground
-        : visibilityState === "visible" && hasFocus === true;
-    return {
-      tabId,
-      createdAt,
-      lastSeen,
-      lastActiveAt,
-      syncOwnerId,
-      visibilityState,
-      hasFocus,
-      isForeground,
-    };
-  };
-  const normalizeTitleSyncStatusPresenceState = (value = null) => {
-    const source = sanitizeRecordObject(value);
-    const rawTabs = Array.isArray(value)
-      ? value
-      : Array.isArray(source.tabs)
-        ? source.tabs
-        : isObjectRecord(source.tabs)
-          ? Object.values(source.tabs)
-          : [];
-    const tabs = {};
-    rawTabs.forEach((rawTab) => {
-      const tab = normalizeTitleSyncStatusTabRecord(rawTab);
-      if (tab.tabId) {
-        tabs[tab.tabId] = tab;
-      }
-    });
-    return {
-      version: 1,
-      updatedAt: Number(source.updatedAt) || 0,
-      tabs,
-    };
-  };
-  const normalizeTitleSyncStatusOwnerState = (value = null) => {
-    const source = sanitizeRecordObject(value);
-    return {
-      tabId: String(source.tabId || "").trim(),
-      leaseUntil: Number(source.leaseUntil) || 0,
-      updatedAt: Number(source.updatedAt) || 0,
-      token: String(source.token || "").trim(),
-      generation: Math.max(0, Math.floor(Number(source.generation) || 0)),
-    };
-  };
-  const readTitleSyncStatusPartitionedPresenceTabs = () => {
-    const tabs = {};
-    listTitleSyncStatusStorageKeys().forEach((key) => {
-      if (!isTitleSyncStatusTabPresenceKey(key)) {
-        return;
-      }
-      const fallbackTabId = getTitleSyncStatusTabIdFromPresenceKey(key);
-      const tab = normalizeTitleSyncStatusTabRecord(
-        readTitleSyncStatusStorageValue(key, null),
-        { tabId: fallbackTabId }
-      );
-      if (tab.tabId) {
-        tabs[tab.tabId] = tab;
-      }
-    });
-    return tabs;
-  };
-  const getTitleSyncStatusPresenceState = () => {
-    const legacyState = normalizeTitleSyncStatusPresenceState(
-      readTitleSyncStatusStorageValue(TITLE_SYNC_STATUS_PRESENCE_KEY, null)
-    );
-    const partitionedTabs = readTitleSyncStatusPartitionedPresenceTabs();
-    const tabs = {
-      ...legacyState.tabs,
-      ...partitionedTabs,
-    };
-    return {
-      version: 2,
-      updatedAt: Math.max(
-        Number(legacyState.updatedAt) || 0,
-        ...Object.values(tabs).map((tab) => Number(tab.lastSeen) || 0)
-      ),
-      tabs,
-    };
-  };
-  const getTitleSyncStatusOwnerState = () =>
-    normalizeTitleSyncStatusOwnerState(
-      readTitleSyncStatusStorageValue(TITLE_SYNC_STATUS_OWNER_KEY, null)
-    );
-  const getCurrentTitleSyncStatusTabRecord = (
-    now = Date.now(),
-    previousTabRecord = null
-  ) => {
-    const hasFocus =
-      typeof document.hasFocus === "function" ? document.hasFocus() : false;
-    const previousTab = normalizeTitleSyncStatusTabRecord(previousTabRecord);
-    const isForeground = isCurrentTitleSyncStatusForegroundTab();
-    return {
-      tabId: titleSyncStatusTabId,
-      createdAt: titleSyncStatusTabCreatedAt,
-      lastSeen: now,
-      lastActiveAt:
-        isForeground || previousTab.isForeground === true
-          ? now
-          : previousTab.lastActiveAt || 0,
-      syncOwnerId: BACKGROUND_SYNC_OWNER_ID,
-      visibilityState: String(document.visibilityState || "hidden"),
-      hasFocus,
-      isForeground,
-    };
-  };
-  const getTitleSyncStatusPresenceWriteSignature = (tabRecord = null) => {
-    const tab = normalizeTitleSyncStatusTabRecord(tabRecord);
-    return [
-      String(tab.visibilityState || "hidden"),
-      tab.hasFocus === true ? "1" : "0",
-      tab.isForeground === true ? "1" : "0",
-    ].join("|");
-  };
-  const shouldWriteCurrentTitleSyncStatusPresence = ({
-    currentTabRecord = null,
-    previousTabRecord = null,
-    remove = false,
-    force = false,
-    now = Date.now(),
-  } = {}) => {
-    const previousTab = normalizeTitleSyncStatusTabRecord(previousTabRecord);
-    if (force) {
-      return true;
-    }
-    if (remove) {
-      return Boolean(previousTab.tabId);
-    }
-
-    const currentTab = normalizeTitleSyncStatusTabRecord(currentTabRecord);
-    if (!currentTab.tabId) {
-      return false;
-    }
-    if (!previousTab.tabId || previousTab.tabId !== currentTab.tabId) {
-      return true;
-    }
-    if (
-      getTitleSyncStatusPresenceWriteSignature(currentTab) !==
-      getTitleSyncStatusPresenceWriteSignature(previousTab)
-    ) {
-      return true;
-    }
-    return (
-      now - previousTab.lastSeen >= TITLE_SYNC_STATUS_PRESENCE_REFRESH_MIN_MS
-    );
-  };
-  const pruneTitleSyncStatusPresenceTabs = (tabs = {}, now = Date.now()) => {
-    const nextTabs = {};
-    Object.values(tabs).forEach((rawTab) => {
-      const tab = normalizeTitleSyncStatusTabRecord(rawTab);
-      if (
-        tab.tabId &&
-        tab.lastSeen > 0 &&
-        now - tab.lastSeen <= TITLE_SYNC_STATUS_PRESENCE_TTL_MS
-      ) {
-        nextTabs[tab.tabId] = tab;
-      }
-    });
-    return nextTabs;
-  };
-  let lastTitleSyncStatusPresenceGcAt = 0;
-  const deleteExpiredTitleSyncStatusPresenceRecords = (now = Date.now()) => {
-    if (now - lastTitleSyncStatusPresenceGcAt < TITLE_SYNC_STATUS_PRESENCE_TTL_MS) {
-      return 0;
-    }
-    lastTitleSyncStatusPresenceGcAt = now;
-    let deletedCount = 0;
-    listTitleSyncStatusStorageKeys().forEach((key) => {
-      if (!isTitleSyncStatusTabPresenceKey(key)) {
-        return;
-      }
-      const tab = normalizeTitleSyncStatusTabRecord(
-        readTitleSyncStatusStorageValue(key, null),
-        { tabId: getTitleSyncStatusTabIdFromPresenceKey(key) }
-      );
-      if (
-        tab.tabId &&
-        tab.tabId !== titleSyncStatusTabId &&
-        (!tab.lastSeen ||
-          now - tab.lastSeen > TITLE_SYNC_STATUS_PRESENCE_TTL_MS * 2)
-      ) {
-        if (deleteTitleSyncStatusStorageValue(key)) {
-          deletedCount += 1;
-        }
-      }
-    });
-    return deletedCount;
-  };
-  const writeTitleSyncStatusAggregatePresenceRecord = (
-    tabRecord,
-    { remove = false, now = Date.now() } = {}
-  ) => {
-    const aggregateState = normalizeTitleSyncStatusPresenceState(
-      readTitleSyncStatusStorageValue(TITLE_SYNC_STATUS_PRESENCE_KEY, null)
-    );
-    const tabs = pruneTitleSyncStatusPresenceTabs(aggregateState.tabs, now);
-    const normalizedTab = normalizeTitleSyncStatusTabRecord(tabRecord, {
-      tabId: titleSyncStatusTabId,
-    });
-    if (remove) {
-      delete tabs[titleSyncStatusTabId];
-    } else if (normalizedTab.tabId) {
-      tabs[normalizedTab.tabId] = normalizedTab;
-    }
-    return writeTitleSyncStatusStorageValue(TITLE_SYNC_STATUS_PRESENCE_KEY, {
-      version: 2,
-      updatedAt: now,
-      tabs,
-    });
-  };
-  const writeCurrentTitleSyncStatusPresence = ({
-    remove = false,
-    reason = "",
-    force = false,
-  } = {}) => {
-    const now = Date.now();
-    const presenceKey = getTitleSyncStatusTabPresenceKey(titleSyncStatusTabId);
-    const rawPreviousTabRecord = readTitleSyncStatusStorageValue(
-      presenceKey,
-      null
-    );
-    const previousTabRecord = rawPreviousTabRecord
-      ? normalizeTitleSyncStatusTabRecord(rawPreviousTabRecord, {
-          tabId: titleSyncStatusTabId,
-        })
-      : null;
-    const currentTabRecord = getCurrentTitleSyncStatusTabRecord(
-      now,
-      previousTabRecord
-    );
-    titleSyncStatusRuntimeState.currentTabRecord = currentTabRecord;
-    const buildLocalPresenceResult = () => ({
-      version: 2,
-      updatedAt: now,
-      tabs: remove ? {} : { [titleSyncStatusTabId]: currentTabRecord },
-    });
-    const shouldWrite = shouldWriteCurrentTitleSyncStatusPresence({
-      currentTabRecord,
-      previousTabRecord,
-      remove,
-      force,
-      now,
-    });
-    if (!shouldWrite) {
-      titleSyncStatusRuntimeState.lastPresenceWriteSkippedAt = now;
-      return buildLocalPresenceResult();
-    }
-    let didWrite = false;
-    if (remove) {
-      didWrite = deleteTitleSyncStatusStorageValue(presenceKey);
-    } else {
-      didWrite = writeTitleSyncStatusStorageValue(
-        presenceKey,
-        currentTabRecord
-      );
-    }
-    if (didWrite) {
-      writeTitleSyncStatusAggregatePresenceRecord(currentTabRecord, {
-        remove,
-        now,
-      });
-      titleSyncStatusRuntimeState.lastPresenceWriteAt = now;
-      emitTitleSyncStatusPresenceSignal({
-        reason: reason || "presence",
-        action: remove ? "remove" : "upsert",
-        tabId: titleSyncStatusTabId,
-        now,
-      });
-      deleteExpiredTitleSyncStatusPresenceRecords(now);
-    }
-    return buildLocalPresenceResult();
-  };
-  const writeTitleSyncStatusOwnerLease = (
-    now = Date.now(),
-    { force = false, reason = "", allowExistingOwnerOverride = false } = {}
-  ) => {
-    const currentOwner = getTitleSyncStatusOwnerState();
-    if (
-      currentOwner.tabId &&
-      currentOwner.tabId !== titleSyncStatusTabId &&
-      currentOwner.leaseUntil > now &&
-      !allowExistingOwnerOverride
-    ) {
-      return currentOwner;
-    }
-    const currentOwnerIsThisContext =
-      currentOwner.tabId === titleSyncStatusTabId &&
-      (!currentOwner.token || currentOwner.token === titleSyncStatusOwnerToken);
-    const remainingMs = currentOwnerIsThisContext
-      ? currentOwner.leaseUntil - now
-      : 0;
-    if (!force && remainingMs > TITLE_SYNC_STATUS_OWNER_LEASE_MS / 2) {
-      return currentOwner;
-    }
-    const nextOwner = {
-      tabId: titleSyncStatusTabId,
-      leaseUntil: now + TITLE_SYNC_STATUS_OWNER_LEASE_MS,
-      updatedAt: now,
-      token: titleSyncStatusOwnerToken,
-      generation: (currentOwner.generation || 0) + 1,
-    };
-    const didWrite = writeTitleSyncStatusStorageValue(
-      TITLE_SYNC_STATUS_OWNER_KEY,
-      nextOwner
-    );
-    if (didWrite) {
-      titleSyncStatusRuntimeState.lastOwnerLeaseRefreshAt = now;
-      emitTitleSyncStatusFallbackSignal("owner");
-    }
-    const verifiedOwner = getTitleSyncStatusOwnerState();
-    if (
-      verifiedOwner.tabId !== titleSyncStatusTabId ||
-      verifiedOwner.token !== titleSyncStatusOwnerToken ||
-      verifiedOwner.generation !== nextOwner.generation
-    ) {
-      return verifiedOwner;
-    }
-    return verifiedOwner;
-  };
-  const releaseTitleSyncStatusOwnerLease = () => {
-    const owner = getTitleSyncStatusOwnerState();
-    if (owner.tabId && owner.tabId !== titleSyncStatusTabId) {
-      return false;
-    }
-    if (owner.token && owner.token !== titleSyncStatusOwnerToken) {
-      return false;
-    }
-    if (!owner.tabId) {
-      return false;
-    }
-    const didDelete = deleteTitleSyncStatusStorageValue(TITLE_SYNC_STATUS_OWNER_KEY);
-    if (didDelete) {
-      emitTitleSyncStatusFallbackSignal("owner_release");
-    }
-    return didDelete;
-  };
-  const isTitleSyncStatusLeaseWorthyPhase = (phase) => {
-    const normalizedPhase =
-      normalizeAutoSyncIndicatorPhase(phase, {
-        allowRunning: true,
-        allowPending: true,
-      }) || AUTO_SYNC_INDICATOR_PHASE_IDLE;
-    return Boolean(getTitleSyncStatusPrefixForPhase(normalizedPhase));
-  };
-  const resolveTitleSyncStatusTabDisplayDecision = ({
-    currentTabId = "",
-    tabs = [],
-    state = null,
-    settings = {},
-    now = Date.now(),
-    previousOwner = null,
-    animationFrame = 0,
-  } = {}) => {
-    const normalizedCurrentTabId = String(currentTabId || "");
-    const stateRecord =
-      state && typeof state === "object" && !Array.isArray(state) ? state : {};
-    const liveTabs = (Array.isArray(tabs) ? tabs : [])
-      .map((tab) => {
-        const tabRecord =
-          tab && typeof tab === "object" && !Array.isArray(tab) ? tab : {};
-        const tabId = String(tabRecord.tabId || "");
-        return {
-          ...tabRecord,
-          tabId,
-          createdAt: Number(tabRecord.createdAt) || 0,
-          lastSeen: Number(tabRecord.lastSeen) || 0,
-          lastActiveAt: Number(tabRecord.lastActiveAt) || 0,
-          syncOwnerId: String(tabRecord.syncOwnerId || "").trim(),
-        };
-      })
-      .filter(
-        (tab) =>
-          tab.tabId &&
-          now - tab.lastSeen <= TITLE_SYNC_STATUS_PRESENCE_TTL_MS
-      )
-      .sort((a, b) => {
-        if (a.createdAt !== b.createdAt) {
-          return a.createdAt - b.createdAt;
-        }
-        return a.tabId.localeCompare(b.tabId);
-      });
-    const hasForegroundTab = liveTabs.some(isTitleSyncStatusForegroundTab);
-    const previousOwnerTabId = String(previousOwner?.tabId || "");
-    const previousOwnerLeaseUntil = Number(previousOwner?.leaseUntil) || 0;
-    const previousOwnerStillLive = liveTabs.some(
-      (tab) => tab.tabId === previousOwnerTabId
-    );
-    const displayPhase =
-      normalizeAutoSyncIndicatorPhase(stateRecord.displayPhase, {
-        allowRunning: true,
-        allowPending: true,
-      }) || AUTO_SYNC_INDICATOR_PHASE_IDLE;
-    const displayIsRunning =
-      displayPhase === AUTO_SYNC_INDICATOR_PHASE_RUNNING;
-    const displayIsResultPhase = isAutoSyncIndicatorResultPhase(displayPhase);
-    const displayLiveRunnerOwnerId = String(
-      stateRecord.displayLiveRunnerOwnerId || ""
-    ).trim();
-    const liveRunnerTab =
-      displayIsRunning && displayLiveRunnerOwnerId
-        ? liveTabs.find((tab) => tab.syncOwnerId === displayLiveRunnerOwnerId)
-        : null;
-    const hasVerifiedLiveRunner = !displayIsRunning || Boolean(liveRunnerTab);
-    const ownerPreferredTabs = [...liveTabs].sort((a, b) => {
-      if (a.lastActiveAt !== b.lastActiveAt) {
-        return b.lastActiveAt - a.lastActiveAt;
-      }
-      if (a.createdAt !== b.createdAt) {
-        return b.createdAt - a.createdAt;
-      }
-      return a.tabId.localeCompare(b.tabId);
-    });
-    const preferredOwnerTabId = ownerPreferredTabs[0]?.tabId || "";
-    const previousOwnerCanKeepLease = Boolean(
-      previousOwnerTabId &&
-        previousOwnerStillLive &&
-        previousOwnerLeaseUntil > now
-    );
-    let ownerCandidates = ownerPreferredTabs;
-    if (
-      previousOwnerTabId &&
-      previousOwnerTabId === preferredOwnerTabId &&
-      !previousOwnerCanKeepLease
-    ) {
-      // The expired preferred owner may renew only from its own tab. Other tabs
-      // skip it so a throttled/stalled owner can be taken over quickly.
-      ownerCandidates = liveTabs.filter(
-        (tab) =>
-          tab.tabId !== previousOwnerTabId ||
-          tab.tabId === normalizedCurrentTabId
-      );
-      ownerCandidates = ownerCandidates.sort((a, b) => {
-        if (a.lastActiveAt !== b.lastActiveAt) {
-          return b.lastActiveAt - a.lastActiveAt;
-        }
-        if (a.createdAt !== b.createdAt) {
-          return b.createdAt - a.createdAt;
-        }
-        return a.tabId.localeCompare(b.tabId);
-      });
-      if (ownerCandidates.length === 0) {
-        ownerCandidates = ownerPreferredTabs;
-      }
-    }
-    const ownerTabId =
-      displayIsRunning
-        ? liveRunnerTab?.tabId || ""
-        : previousOwnerCanKeepLease
-          ? previousOwnerTabId
-          : ownerCandidates[0]?.tabId || normalizedCurrentTabId;
-    const rawPrefix = hasVerifiedLiveRunner
-      ? getTitleSyncStatusPrefixForPhase(displayPhase, {
-          animationFrame,
-        })
-      : "";
-    const canRefreshOwnerLease = Boolean(
-      rawPrefix && (!displayIsRunning || liveRunnerTab)
-    );
-    const isCurrentTabSelectedOwner = Boolean(
-      normalizedCurrentTabId && normalizedCurrentTabId === ownerTabId
-    );
-    const allowOwnerLeaseHandoff = Boolean(
-      canRefreshOwnerLease &&
-        isCurrentTabSelectedOwner &&
-        !hasForegroundTab &&
-        (displayIsRunning ||
-          (displayIsResultPhase &&
-            (!previousOwnerTabId ||
-              !previousOwnerStillLive ||
-              previousOwnerLeaseUntil <= now)))
-    );
-    const allowExistingOwnerOverride = Boolean(
-      allowOwnerLeaseHandoff &&
-        ((displayIsRunning && liveRunnerTab?.tabId === normalizedCurrentTabId) ||
-          (displayIsResultPhase &&
-            previousOwnerTabId &&
-            !previousOwnerStillLive))
-    );
-    const ownerLeaseOverrideTabId =
-      allowExistingOwnerOverride && !displayIsRunning ? previousOwnerTabId : "";
-    const shouldDisplay = Boolean(
-      hasEnabledTitleSyncStatusPath(settings) &&
-      rawPrefix &&
-      !hasForegroundTab &&
-      normalizedCurrentTabId &&
-      normalizedCurrentTabId === ownerTabId
-    );
-    return {
-      shouldDisplay,
-      shouldRunAnimationTimer:
-        shouldDisplay && displayPhase === AUTO_SYNC_INDICATOR_PHASE_RUNNING,
-      ownerTabId,
-      displayPhase,
-      prefix: shouldDisplay ? rawPrefix : "",
-      hasForegroundTab,
-      canRefreshOwnerLease,
-      allowOwnerLeaseHandoff,
-      allowExistingOwnerOverride,
-      ownerLeaseOverrideTabId,
-    };
-  };
-  const getCurrentTitleSyncStatusPrefix = () => {
-    if (!hasEnabledTitleSyncStatusPath(getSettings())) {
-      return "";
-    }
-    return String(titleSyncStatusRuntimeState.currentPrefix || "");
-  };
-  const getTitleSyncStatusRuntimeStateForTest = () => ({
-    ...titleSyncStatusRuntimeState,
-    lastAppliedTitleSyncStatusPrefix,
-  });
-  const resolveInterfaceTitleBase = () => {
-    const rawTitle = String(document.title || "");
-    const currentTitle = stripLastAppliedTitleSyncStatusPrefix(rawTitle);
-    const matched = currentTitle.match(TITLE_BASE_PATTERN);
-    if (matched && matched[1]) {
-      interfaceTitleBaseCache = matched[1];
-      return interfaceTitleBaseCache;
-    }
-    if (
-      lastAppliedCustomTitleSuffix &&
-      currentTitle.endsWith(lastAppliedCustomTitleSuffix)
-    ) {
-      const strippedTitle = currentTitle.slice(
-        0,
-        -lastAppliedCustomTitleSuffix.length
-      );
-      if (strippedTitle) {
-        interfaceTitleBaseCache = strippedTitle;
-        return interfaceTitleBaseCache;
-      }
-    }
-    if (!interfaceTitleBaseCache || rawTitle !== lastAppliedDocumentTitle) {
-      interfaceTitleBaseCache = currentTitle;
-    }
-    return interfaceTitleBaseCache;
-  };
-  const refreshDocumentTitle = (options = {}) => {
-    const settingsSnapshot =
-      options.settingsSnapshot && typeof options.settingsSnapshot === "object"
-        ? options.settingsSnapshot
-        : getSettings();
-    const generalSettingsEnabled =
-      settingsSnapshot.enableGeneralSettings === true;
-    const titleBase =
-      typeof options.titleBase === "string"
-        ? options.titleBase
-        : resolveInterfaceTitleBase();
-    const nextSuffix =
-      typeof options.suffix === "string"
-        ? options.suffix
-        : generalSettingsEnabled
-          ? String(settingsSnapshot.customTitleSuffix || "")
-          : "";
-    const nextPrefix =
-      typeof options.prefix === "string"
-        ? options.prefix
-        : getCurrentTitleSyncStatusPrefix();
-    const nextTitle = composeDocumentTitle({
-      prefix: nextPrefix,
-      titleBase,
-      suffix: nextSuffix,
-    });
-    if (document.title !== nextTitle) {
-      document.title = nextTitle;
-    }
-    lastAppliedCustomTitleSuffix = nextSuffix;
-    lastAppliedTitleSyncStatusPrefix = String(nextPrefix || "").trim();
-    lastAppliedDocumentTitle = nextTitle;
-    return nextTitle;
-  };
-  const isTitleSyncStatusResultPhase = (phase) =>
-    phase === AUTO_SYNC_INDICATOR_PHASE_SUCCESS ||
-    phase === AUTO_SYNC_INDICATOR_PHASE_FAILURE ||
-    phase === AUTO_SYNC_INDICATOR_PHASE_CONFLICT;
-  const getTitleSyncStatusPhaseTimestamp = (stateInput = null) => {
-    const source = sanitizeRecordObject(stateInput);
-    return (
-      Number(
-        source.displayTimestamp ||
-          source.timestamp ||
-          source.lastResolvedTimestamp
-      ) || 0
-    );
-  };
-  const stopTitleSyncStatusExpiryTimer = () => {
-    if (titleSyncStatusExpiryTimer) {
-      clearTimeout(titleSyncStatusExpiryTimer);
-      titleSyncStatusExpiryTimer = null;
-    }
-  };
-  const stopTitleSyncStatusAnimationTimer = () => {
-    if (titleSyncStatusAnimationTimer) {
-      clearInterval(titleSyncStatusAnimationTimer);
-      titleSyncStatusAnimationTimer = null;
-    }
-    titleSyncStatusRuntimeState.animationTimerActive = false;
-  };
-  const scheduleTitleSyncStatusExpiryTimer = (
-    resolvedState,
-    displayPhase,
-    now = Date.now()
-  ) => {
-    stopTitleSyncStatusExpiryTimer();
-    if (!isTitleSyncStatusResultPhase(displayPhase)) {
-      return;
-    }
-    const ttlMs = getAutoSyncIndicatorResolvedTtlMs(displayPhase, {
-      ttlProfile: "title",
-    });
-    const timestamp = getTitleSyncStatusPhaseTimestamp(resolvedState);
-    const remainingMs = ttlMs - (now - timestamp);
-    if (remainingMs <= 0) {
-      syncTitleSyncStatusRuntime({ reason: "result_ttl_expired" });
-      return;
-    }
-    titleSyncStatusExpiryTimer = setTimeout(() => {
-      titleSyncStatusExpiryTimer = null;
-      syncTitleSyncStatusRuntime({ reason: "result_ttl_expired" });
-    }, remainingMs + 25);
-  };
-  const refreshTitleSyncStatusAnimationFrame = () => {
-    if (
-      !titleSyncStatusRuntimeState.shouldRunAnimationTimer ||
-      !titleSyncStatusRuntimeState.shouldDisplay ||
-      titleSyncStatusRuntimeState.displayPhase !== AUTO_SYNC_INDICATOR_PHASE_RUNNING
-    ) {
-      stopTitleSyncStatusAnimationTimer();
-      return;
-    }
-    titleSyncStatusRuntimeState.currentPrefix =
-      getTitleSyncStatusPrefixForPhase(AUTO_SYNC_INDICATOR_PHASE_RUNNING, {
-        animationFrame: titleSyncStatusRuntimeState.animationFrame,
-      });
-    refreshDocumentTitle({
-      prefix: titleSyncStatusRuntimeState.currentPrefix,
-    });
-  };
-  const startTitleSyncStatusAnimationTimer = () => {
-    if (titleSyncStatusAnimationTimer) {
-      titleSyncStatusRuntimeState.animationTimerActive = true;
-      return;
-    }
-    titleSyncStatusRuntimeState.animationTimerActive = true;
-    titleSyncStatusAnimationTimer = setInterval(() => {
-      titleSyncStatusRuntimeState.animationFrame =
-        (titleSyncStatusRuntimeState.animationFrame + 1) %
-        TITLE_SYNC_STATUS_RUNNING_PREFIXES.length;
-      refreshTitleSyncStatusAnimationFrame();
-    }, TITLE_SYNC_STATUS_ANIMATION_INTERVAL_MS);
-  };
-  const restoreTitleSyncStatusDocumentTitle = (settingsSnapshot = getSettings()) => {
-    titleSyncStatusRuntimeState.currentPrefix = "";
-    titleSyncStatusRuntimeState.shouldDisplay = false;
-    titleSyncStatusRuntimeState.shouldRunAnimationTimer = false;
-    return refreshDocumentTitle({
-      settingsSnapshot,
-      prefix: "",
-    });
-  };
-  const stopTitleSyncStatusDisplay = ({
-    settingsSnapshot = getSettings(),
-    restoreTitle = true,
-  } = {}) => {
-    cancelTitleSyncStatusUnifiedStateDebounce();
-    cancelTitleSyncStatusCrossTabRuntimeDebounce();
-    stopTitleSyncStatusAnimationTimer();
-    stopTitleSyncStatusExpiryTimer();
-    titleSyncStatusRuntimeState.currentPrefix = "";
-    titleSyncStatusRuntimeState.shouldDisplay = false;
-    titleSyncStatusRuntimeState.shouldRunAnimationTimer = false;
-    if (restoreTitle) {
-      restoreTitleSyncStatusDocumentTitle(settingsSnapshot);
-    }
-  };
-  const maybeRefreshTitleSyncStatusOwnerLease = (
-    decision,
-    now = Date.now(),
-    { force = false, allowOwnerLeaseRefresh = true, reason = "" } = {}
-  ) => {
-    const owner = getTitleSyncStatusOwnerState();
-    const allowExplicitHandoff = decision?.allowOwnerLeaseHandoff === true;
-    if (!allowOwnerLeaseRefresh && !allowExplicitHandoff) {
-      return owner;
-    }
-    if (
-      !decision ||
-      decision.ownerTabId !== titleSyncStatusTabId ||
-      decision.hasForegroundTab ||
-      decision.canRefreshOwnerLease === false ||
-      !isTitleSyncStatusLeaseWorthyPhase(decision.displayPhase)
-    ) {
-      return owner;
-    }
-    const ownerLeaseOverrideTabId = String(
-      decision.ownerLeaseOverrideTabId || ""
-    );
-    const canOverrideExistingOwner = Boolean(
-      decision.allowExistingOwnerOverride === true &&
-        (!ownerLeaseOverrideTabId || owner.tabId === ownerLeaseOverrideTabId)
-    );
-    if (owner.tabId && owner.tabId !== titleSyncStatusTabId && owner.leaseUntil > now) {
-      if (!canOverrideExistingOwner) {
-        return owner;
-      }
-    }
-    const ownerIsThisContext =
-      owner.tabId === titleSyncStatusTabId &&
-      (!owner.token || owner.token === titleSyncStatusOwnerToken);
-    const remainingMs = ownerIsThisContext ? owner.leaseUntil - now : 0;
-    if (!force && remainingMs > TITLE_SYNC_STATUS_OWNER_LEASE_MS / 2) {
-      return owner;
-    }
-    return writeTitleSyncStatusOwnerLease(now, {
-      force,
-      reason,
-      allowExistingOwnerOverride: canOverrideExistingOwner,
-    });
-  };
-  const runTitleSyncStatusRuntimeSync = ({
-    reason = "",
-    forceOwnerLease = false,
-    allowOwnerLeaseRefresh = true,
-  } = {}) => {
-    const now = Date.now();
-    const settings = getSettings();
-    titleSyncStatusRuntimeState.storageMode = getTitleSyncStatusStorageMode();
-
-    if (!hasEnabledTitleSyncStatusPath(settings)) {
-      stopTitleSyncStatusHeartbeat();
-      const presenceState = getTitleSyncStatusPresenceState();
-      if (presenceState.tabs[titleSyncStatusTabId]) {
-        writeCurrentTitleSyncStatusPresence({
-          remove: true,
-          reason: "disabled",
-        });
-      }
-      releaseTitleSyncStatusOwnerLease();
-      titleSyncStatusRuntimeState.displayPhase = AUTO_SYNC_INDICATOR_PHASE_IDLE;
-      titleSyncStatusRuntimeState.ownerTabId = "";
-      titleSyncStatusRuntimeState.hasForegroundTab = false;
-      stopTitleSyncStatusDisplay({ settingsSnapshot: settings });
-      return {
-        shouldDisplay: false,
-        shouldRunAnimationTimer: false,
-        ownerTabId: "",
-        displayPhase: AUTO_SYNC_INDICATOR_PHASE_IDLE,
-        prefix: "",
-        hasForegroundTab: false,
-      };
-    }
-
-    const resolvedState = s1pSyncSystem.readState({
-      surface: SYNC_INDICATOR_STATE_PROJECTION_SURFACE_TITLE,
-      allowCache: true,
-    });
-    const nextDisplayPhase =
-      normalizeAutoSyncIndicatorPhase(resolvedState.displayPhase, {
-        allowRunning: true,
-        allowPending: true,
-      }) || AUTO_SYNC_INDICATOR_PHASE_IDLE;
-    if (
-      nextDisplayPhase === AUTO_SYNC_INDICATOR_PHASE_RUNNING &&
-      titleSyncStatusRuntimeState.displayPhase !== AUTO_SYNC_INDICATOR_PHASE_RUNNING
-    ) {
-      titleSyncStatusRuntimeState.animationFrame = 0;
-    }
-    if (nextDisplayPhase !== AUTO_SYNC_INDICATOR_PHASE_RUNNING) {
-      titleSyncStatusRuntimeState.animationFrame = 0;
-    }
-
-    const presenceState = getTitleSyncStatusPresenceState();
-    const currentTabRecord = getCurrentTitleSyncStatusTabRecord(
-      now,
-      presenceState.tabs[titleSyncStatusTabId] || null
-    );
-    const tabs = Object.values(presenceState.tabs).filter(
-      (tab) => tab?.tabId !== titleSyncStatusTabId
-    );
-    tabs.push(currentTabRecord);
-    const owner = getTitleSyncStatusOwnerState();
-    let decision = resolveTitleSyncStatusTabDisplayDecision({
-      currentTabId: titleSyncStatusTabId,
-      tabs,
-      state: resolvedState,
-      settings,
-      now,
-      previousOwner: owner,
-      animationFrame: titleSyncStatusRuntimeState.animationFrame,
-    });
-
-    const effectiveOwner = maybeRefreshTitleSyncStatusOwnerLease(decision, now, {
-      force: forceOwnerLease,
-      allowOwnerLeaseRefresh,
-      reason,
-    });
-    if (
-      effectiveOwner &&
-      effectiveOwner.tabId &&
-      effectiveOwner.tabId !== titleSyncStatusTabId &&
-      effectiveOwner.leaseUntil > now &&
-      decision.ownerTabId === titleSyncStatusTabId
-    ) {
-      decision = {
-        ...decision,
-        shouldDisplay: false,
-        shouldRunAnimationTimer: false,
-        ownerTabId: effectiveOwner.tabId,
-        prefix: "",
-      };
-    } else if (
-      decision.ownerTabId === titleSyncStatusTabId &&
-      !allowOwnerLeaseRefresh &&
-      (!effectiveOwner ||
-        effectiveOwner.tabId !== titleSyncStatusTabId ||
-        effectiveOwner.leaseUntil <= now)
-    ) {
-      decision = {
-        ...decision,
-        shouldDisplay: false,
-        shouldRunAnimationTimer: false,
-        prefix: "",
-      };
-    }
-
-    titleSyncStatusRuntimeState.currentPrefix = decision.prefix;
-    titleSyncStatusRuntimeState.displayPhase = decision.displayPhase;
-    titleSyncStatusRuntimeState.ownerTabId = decision.ownerTabId;
-    titleSyncStatusRuntimeState.hasForegroundTab = decision.hasForegroundTab;
-    titleSyncStatusRuntimeState.shouldDisplay = decision.shouldDisplay;
-    titleSyncStatusRuntimeState.shouldRunAnimationTimer =
-      decision.shouldRunAnimationTimer;
-    refreshDocumentTitle({
-      settingsSnapshot: settings,
-      prefix: decision.prefix,
-    });
-
-    if (decision.shouldRunAnimationTimer) {
-      startTitleSyncStatusAnimationTimer();
-    } else {
-      stopTitleSyncStatusAnimationTimer();
-    }
-    scheduleTitleSyncStatusExpiryTimer(resolvedState, decision.displayPhase, now);
-    return {
-      ...decision,
-      reason: String(reason || ""),
-    };
-  };
-  const getTitleSyncStatusRuntimeDecisionSnapshot = (reason = "") => ({
-    shouldDisplay: Boolean(titleSyncStatusRuntimeState.shouldDisplay),
-    shouldRunAnimationTimer: Boolean(
-      titleSyncStatusRuntimeState.shouldRunAnimationTimer
-    ),
-    ownerTabId: titleSyncStatusRuntimeState.ownerTabId || "",
-    displayPhase:
-      titleSyncStatusRuntimeState.displayPhase || AUTO_SYNC_INDICATOR_PHASE_IDLE,
-    prefix: titleSyncStatusRuntimeState.currentPrefix || "",
-    hasForegroundTab: Boolean(titleSyncStatusRuntimeState.hasForegroundTab),
-    reason: String(reason || ""),
-  });
-  const syncTitleSyncStatusRuntime = (options = {}) => {
-    const runtimeOptions =
-      options && typeof options === "object" && !Array.isArray(options)
-        ? options
-        : {};
-    if (titleSyncStatusRuntimeState.isSyncing) {
-      return getTitleSyncStatusRuntimeDecisionSnapshot(runtimeOptions.reason);
-    }
-    titleSyncStatusRuntimeState.isSyncing = true;
-    try {
-      const decision = runTitleSyncStatusRuntimeSync(runtimeOptions);
-      return decision;
-    } finally {
-      titleSyncStatusRuntimeState.isSyncing = false;
-    }
-  };
-  const flushTitleSyncStatusCrossTabRuntimeSync = () => {
-    titleSyncStatusCrossTabRuntimeDebounceTimer = null;
-    const reason =
-      pendingTitleSyncStatusCrossTabRuntimeReason || "cross_tab_change";
-    const allowOwnerLeaseRefresh =
-      pendingTitleSyncStatusCrossTabAllowsOwnerLeaseRefresh === true;
-    pendingTitleSyncStatusCrossTabRuntimeReason = "";
-    pendingTitleSyncStatusCrossTabAllowsOwnerLeaseRefresh = false;
-    syncTitleSyncStatusRuntime({
-      reason,
-      allowOwnerLeaseRefresh,
-    });
-  };
-  const scheduleTitleSyncStatusCrossTabRuntimeSync = (
-    reason = "cross_tab_change",
-    { allowOwnerLeaseRefresh = false } = {}
-  ) => {
-    pendingTitleSyncStatusCrossTabRuntimeReason =
-      String(reason || pendingTitleSyncStatusCrossTabRuntimeReason || "") ||
-      "cross_tab_change";
-    pendingTitleSyncStatusCrossTabAllowsOwnerLeaseRefresh =
-      pendingTitleSyncStatusCrossTabAllowsOwnerLeaseRefresh ||
-      allowOwnerLeaseRefresh === true;
-    if (titleSyncStatusCrossTabRuntimeDebounceTimer) {
-      return;
-    }
-    titleSyncStatusCrossTabRuntimeDebounceTimer = setTimeout(
-      flushTitleSyncStatusCrossTabRuntimeSync,
-      TITLE_SYNC_STATUS_CROSS_TAB_EVENT_DEBOUNCE_MS
-    );
-  };
-  const cancelTitleSyncStatusCrossTabRuntimeDebounce = () => {
-    if (titleSyncStatusCrossTabRuntimeDebounceTimer) {
-      clearTimeout(titleSyncStatusCrossTabRuntimeDebounceTimer);
-      titleSyncStatusCrossTabRuntimeDebounceTimer = null;
-    }
-    pendingTitleSyncStatusCrossTabRuntimeReason = "";
-    pendingTitleSyncStatusCrossTabAllowsOwnerLeaseRefresh = false;
-  };
-  const flushTitleSyncStatusUnifiedStateChange = () => {
-    titleSyncStatusUnifiedStateDebounceTimer = null;
-    const reason =
-      pendingTitleSyncStatusUnifiedStateReason || "unified_state";
-    pendingTitleSyncStatusUnifiedStateReason = "";
-    emitTitleSyncStatusFallbackSignal(reason);
-    if (window.__s1pTitleSyncStatusCrossTabSyncBound) {
-      syncTitleSyncStatusRuntime({ reason });
-    }
-  };
-  const cancelTitleSyncStatusUnifiedStateDebounce = () => {
-    if (titleSyncStatusUnifiedStateDebounceTimer) {
-      clearTimeout(titleSyncStatusUnifiedStateDebounceTimer);
-      titleSyncStatusUnifiedStateDebounceTimer = null;
-    }
-    pendingTitleSyncStatusUnifiedStateReason = "";
-  };
-  const notifyTitleSyncStatusUnifiedStateChanged = (reason = "") => {
-    pendingTitleSyncStatusUnifiedStateReason =
-      String(reason || pendingTitleSyncStatusUnifiedStateReason || "") ||
-      "unified_state";
-    if (!titleSyncStatusUnifiedStateDebounceTimer) {
-      titleSyncStatusUnifiedStateDebounceTimer = setTimeout(
-        flushTitleSyncStatusUnifiedStateChange,
-        TITLE_SYNC_STATUS_UNIFIED_STATE_DEBOUNCE_MS
-      );
-    }
-  };
-  const startTitleSyncStatusHeartbeat = () => {
-    if (titleSyncStatusHeartbeatTimer) {
-      return;
-    }
-    titleSyncStatusHeartbeatTimer = setInterval(() => {
-      writeCurrentTitleSyncStatusPresence({ reason: "heartbeat" });
-      syncTitleSyncStatusRuntime({ reason: "heartbeat" });
-    }, TITLE_SYNC_STATUS_HEARTBEAT_MS);
-  };
-  const stopTitleSyncStatusHeartbeat = () => {
-    if (titleSyncStatusHeartbeatTimer) {
-      clearInterval(titleSyncStatusHeartbeatTimer);
-      titleSyncStatusHeartbeatTimer = null;
-    }
-  };
-  const refreshTitleSyncStatusPresenceAndDisplay = (reason = "") => {
-    const settings = getSettings();
-    if (hasEnabledTitleSyncStatusPath(settings)) {
-      writeCurrentTitleSyncStatusPresence({ reason });
-      startTitleSyncStatusHeartbeat();
-    }
-    syncTitleSyncStatusRuntime({
-      reason,
-      forceOwnerLease: reason === "pageshow" || reason === "init",
-    });
-  };
-  const releaseTitleSyncStatusPresenceAndDisplay = (reason = "") => {
-    stopTitleSyncStatusHeartbeat();
-    writeCurrentTitleSyncStatusPresence({ remove: true, reason });
-    releaseTitleSyncStatusOwnerLease();
-    stopTitleSyncStatusDisplay({ restoreTitle: true });
-  };
-  const initializeTitleSyncStatusCrossTabSync = () => {
-    if (window.__s1pTitleSyncStatusCrossTabSyncBound) {
-      return;
-    }
-    window.__s1pTitleSyncStatusCrossTabSyncBound = true;
-
-    refreshTitleSyncStatusPresenceAndDisplay("init");
-
-    if (canUseTitleSyncStatusGmValueChannel()) {
-      GM_addValueChangeListener(
-        AUTO_SYNC_INDICATOR_STATE_KEY,
-        (_key, oldValue, newValue, isCrossContextChange) => {
-          const oldState = normalizeAutoSyncIndicatorState(oldValue);
-          const nextState = normalizeAutoSyncIndicatorState(newValue);
-          const differsFromPrevious = hasComparableValueChanged(
-            oldState,
-            nextState
-          );
-          if (
-            !isCrossContextChange &&
-            (autoSyncIndicatorWriteInFlightCount > 0 || !differsFromPrevious)
-          ) {
-            return;
-          }
-          invalidateAutoSyncIndicatorDisplayPhaseCache();
-          scheduleTitleSyncStatusCrossTabRuntimeSync("state_change", {
-            allowOwnerLeaseRefresh: false,
-          });
-        }
-      );
-      GM_addValueChangeListener(
-        TITLE_SYNC_STATUS_PRESENCE_SIGNAL_KEY,
-        (_key, oldValue, newValue, isCrossContextChange) => {
-          scheduleTitleSyncStatusCrossTabRuntimeSync("presence_change", {
-            allowOwnerLeaseRefresh: false,
-          });
-        }
-      );
-      GM_addValueChangeListener(
-        TITLE_SYNC_STATUS_PRESENCE_KEY,
-        (_key, oldValue, newValue, isCrossContextChange) => {
-          const oldState = normalizeTitleSyncStatusPresenceState(oldValue);
-          const nextState = normalizeTitleSyncStatusPresenceState(newValue);
-          scheduleTitleSyncStatusCrossTabRuntimeSync("legacy_presence_change", {
-            allowOwnerLeaseRefresh: false,
-          });
-        }
-      );
-      GM_addValueChangeListener(
-        TITLE_SYNC_STATUS_OWNER_KEY,
-        (_key, oldValue, newValue, isCrossContextChange) => {
-          const oldOwner = normalizeTitleSyncStatusOwnerState(oldValue);
-          const nextOwner = normalizeTitleSyncStatusOwnerState(newValue);
-          scheduleTitleSyncStatusCrossTabRuntimeSync("owner_change", {
-            allowOwnerLeaseRefresh: false,
-          });
-        }
-      );
-    } else if (getTitleSyncStatusLocalStorage()) {
-      window.addEventListener("storage", (event) => {
-        if (
-          event.key === TITLE_SYNC_STATUS_PRESENCE_KEY ||
-          event.key === TITLE_SYNC_STATUS_PRESENCE_SIGNAL_KEY ||
-          isTitleSyncStatusTabPresenceKey(event.key) ||
-          event.key === TITLE_SYNC_STATUS_OWNER_KEY ||
-          event.key === TITLE_SYNC_STATUS_FALLBACK_SIGNAL_KEY
-        ) {
-          scheduleTitleSyncStatusCrossTabRuntimeSync("storage_change", {
-            allowOwnerLeaseRefresh: false,
-          });
-        }
-      });
-    }
-
-    document.addEventListener("visibilitychange", () => {
-      refreshTitleSyncStatusPresenceAndDisplay("visibilitychange");
-    });
-    window.addEventListener("focus", () => {
-      refreshTitleSyncStatusPresenceAndDisplay("focus");
-    });
-    window.addEventListener("blur", () => {
-      refreshTitleSyncStatusPresenceAndDisplay("blur");
-    });
-    window.addEventListener("pageshow", () => {
-      startTitleSyncStatusHeartbeat();
-      refreshTitleSyncStatusPresenceAndDisplay("pageshow");
-    });
-    window.addEventListener("pagehide", () => {
-      releaseTitleSyncStatusPresenceAndDisplay("pagehide");
-    });
-    window.addEventListener("beforeunload", () => {
-      releaseTitleSyncStatusPresenceAndDisplay("beforeunload");
-    });
-  };
-
-  /*__S1P_TEST_HOOK_8__*/
-
   // --- 界面定制功能 ---
   const applyInterfaceCustomizations = () => {
     const settings = getSettings();
