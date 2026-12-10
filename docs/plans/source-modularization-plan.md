@@ -16,7 +16,7 @@ P2 拆出 `S1Plus-UI.lib.js` 后，Greasy Fork 的合规与体积红线已经解
 **本方案目标**（在不做浏览器扩展、不新增更多运行时 `@require` Library 的前提下）：
 1. **开发态彻底模块化**：将主脚本与 UI Library 拆分为 `src/` 下的多文件 ES 模块，按领域职责清晰分层，通过 `import` / `export` 强制依赖边界。
 2. **构建态 100% 保持 Greasy Fork 合规**：使用 Rollup（关闭 minify、扁平 scope hoisting）将 `src/` 拼接为可读非压缩源码，写回根目录 `S1Plus.js` 与 `S1Plus-UI.lib.js`。
-3. **零破坏兼容既有测试与发布链路**：保留全量 69 个测试、23 处 `/*__S1P_TEST_HOOK_N__*/`、同步架构不变量门禁（INV-1..INV-6）、本地加载器（`S1Plus-Local-Mac.user.js`）与去压缩化发布脚本，全程渐进抽离、每步可回滚。
+3. **零破坏兼容既有测试与发布链路**：保留全量 69 个测试、23 处 `/*__S1P_TEST_HOOK_N__*/`、同步架构不变量门禁（INV-1..INV-5）、本地加载器（`S1Plus-Local-Mac.user.js`）与去压缩化发布脚本，全程渐进抽离、每步可回滚。
 
 ---
 
@@ -34,7 +34,8 @@ P2 拆出 `S1Plus-UI.lib.js` 后，Greasy Fork 的合规与体积红线已经解
    - **双产物共享工具的刻意保留**：`escapeHTML`、`sanitizeRecordObject` 等基础函数在 `S1Plus.js`（来自 `src/shared/`）和 `S1Plus-UI.lib.js`（位于 `createS1pUiModule` 闭包内）各保留一份；由于两份脚本需独立加载且 UI 库受限于「顶层严格 1 个声明」，后续 Phase 5 不得尝试跨产物去重而破坏该硬约束。
 3. **不破坏既有 CommonJS 测试环境**：`package.json` 显式声明 `"type": "commonjs"`，确保全部 69 个 CommonJS 测试行为不变（并消除 Node 24 向上目录探测 `package.json` 的问题）；构建脚本采用 `.mjs`。
 4. **测试钩子完整保留**：构建脚本在写出产物后校验 23 处 `/*__S1P_TEST_HOOK_0__*/`–`/*__S1P_TEST_HOOK_22__*/` 注释均完好存在，防止 Rollup 优化误删或移动。
-5. **不削弱任何同步架构不变量**：`syncBaselineBoundary`、`s1pSyncImportBoundary` 等隔离闭包形态在拆分后原样保留，`tests/check-sync-architectural-invariants.js` 的 INV-1..INV-6 必须原样通过。
+5. **不削弱任何同步架构不变量**：`syncBaselineBoundary`、`s1pSyncImportBoundary` 等隔离闭包形态在拆分后原样保留，`tests/check-sync-architectural-invariants.js` 的 INV-1..INV-5 必须原样通过。
+   - **编号术语更正**：该检查器实际断言的是 INV-1、INV-3、INV-5 三条不变量族（运行输出为 `Static contract check passed (INV-1..INV-5)`）；文件头注释 `[ARCH-INV-6]` 不是第六条不变量，而是「本文件是唯一静态契约白名单」的元标记。早前文档写成的「INV-1..INV-6」会夸大实际覆盖范围，已统一改为 INV-1..INV-5。
 
 ---
 
@@ -102,15 +103,15 @@ src/
 
 ### Phase 4（3–4 天）：抽离核心数据与同步引擎（高不变量区）（✅ 已完成）
 - 实际拆离（4 个原子提交，共 9 个新模块 + `deepCloneSyncValue` 迁入 `src/shared/utils.js`）：
-  - **4.1** `src/main/core-data/index.js`（1,343 行：直接 ES 导出 `CoreBusinessData` 比较/分片/适配器 + 10 依赖窄工厂 `createCoreBusinessDataFactory`）；
-  - **4.2** `src/main/sync/result-phase-policy.js`（150 行）、`src/main/sync/lifecycle-adapter.js`（265 行）、`src/main/sync/dirty-scheduler.js`（169 行）、`src/main/sync/title-status.js`（1,472 行，含 Hook 8）；
-  - **4.3** `src/main/sync/transport.js`（1,061 行，LAN + GitHub/Gist 纯传输层，0 外部 `let`）、`src/main/sync/system-facade.js`（718 行，含 Hook 13/14，0 外部 `let`）、`src/main/core-data/reading-progress.js`（344 行）；
-  - **4.4** `src/main/core-data/settings.js`（1,283 行，含 Hook 5/6/7，0 外部 `let`）。
-- **不变量刻意保留边界**：`syncBaselineBoundary`、`s1pSyncImportBoundary`、`bumpLocalContentGeneration` 与 `performAutoSync` 保留在 `src/main/index.js` 内共址，既原样满足 INV-1..INV-6（含 `bumpLocalContentGeneration` 精确出现 3 次、`setSyncBaselineState` 闭包隔离等反绕过绊线），又避免了 150+ 依赖宽工厂壳带来的 25k+ 字符膨胀。
+  - **4.1** `src/main/core-data/index.js`（1,342 行：直接 ES 导出 `CoreBusinessData` 比较/分片/适配器 + 10 依赖窄工厂 `createCoreBusinessDataFactory`）；
+  - **4.2** `src/main/sync/result-phase-policy.js`（147 行）、`src/main/sync/lifecycle-adapter.js`（262 行）、`src/main/sync/dirty-scheduler.js`（168 行）、`src/main/sync/title-status.js`（1,468 行，含 Hook 8）；
+  - **4.3** `src/main/sync/transport.js`（1,059 行，LAN + GitHub/Gist 纯传输层，0 外部 `let`）、`src/main/sync/system-facade.js`（713 行，含 Hook 13/14，0 外部 `let`）、`src/main/core-data/reading-progress.js`（341 行）；
+  - **4.4** `src/main/core-data/settings.js`（1,281 行，含 Hook 5/6/7，0 外部 `let`）。
+- **不变量刻意保留边界**：`syncBaselineBoundary`、`s1pSyncImportBoundary`、`bumpLocalContentGeneration` 与 `performAutoSync` 保留在 `src/main/index.js` 内共址，既原样满足 INV-1..INV-5（含 `bumpLocalContentGeneration` 精确出现 3 次、`setSyncBaselineState` 闭包隔离等反绕过绊线），又避免了 150+ 依赖宽工厂壳带来的 25k+ 字符膨胀。
 - **实测结果**：
-  - `src/main/index.js` 从 35,595 行降至 **29,424 行**（Phase 4 净减 **6,171 行**，累计相对拆前 49,231 行净减 **19,807 行 / -40.2%**）；
-  - 产物字符增长：`S1Plus.js` 在 Phase 4 从 1,720,733 字符增至 **1,753,547 字符 / 1,817,108 字节**（Phase 4 增 **+32,814 字符 / +1.91%**），距 `2,097,152` 上限余量 **343,605 字符（16.4%）**，稳居 250,000 红线之上；`S1Plus-UI.lib.js` 仍与拆前逐字节一致；
-  - 校验全绿：`scripts/check-module-boundaries.js` **24 个已抽离模块 0 违规**、`tests/check-sync-architectural-invariants.js` INV-1..INV-6 全通过、AST `TemplateElement` **1,296 / 1,296 零差异**、`scripts/bench-hotspots.js`（speedup 2.83× / styleRecalcTriggers 1 / templateCreations 0）、**70 / 70** 全量测试通过（同步将 `test-title-sync-status.js` 升级为 `extractFunctionBlock`、`test-settings-tab-panel-css.js` 两处阅读记录弹窗断言改为缩进无关正则，零断言削弱）。
+  - `src/main/index.js` 从 35,595 行降至 **29,423 行**（Phase 4 净减 **6,172 行**，累计相对拆前 49,230 行净减 **19,807 行 / -40.2%**）；
+  - 产物字符增长：`S1Plus.js` 在 Phase 4 从 **1,720,833 字符（`2233bc6`）** 增至 **1,753,547 字符 / 1,817,108 字节**（Phase 4 增 **+32,714 字符 / +1.90%**），距 `2,097,152` 上限余量 **343,605 字符（16.4%）**，稳居 250,000 红线之上；`S1Plus-UI.lib.js` 仍与拆前逐字节一致；
+  - 校验全绿：`scripts/check-module-boundaries.js` **24 个已抽离模块 0 违规**、`tests/check-sync-architectural-invariants.js` INV-1..INV-5 全通过、AST `TemplateElement` **1,296 / 1,296 零差异**、`scripts/bench-hotspots.js`（speedup ~2.7–2.8× / styleRecalcTriggers 1 / templateCreations 0）、**70 / 70** 全量测试通过（同步将 `test-title-sync-status.js` 升级为 `extractFunctionBlock`、`test-settings-tab-panel-css.js` 两处阅读记录弹窗断言改为缩进无关正则，零断言削弱）。
 
 ### Phase 5（2–3 天）：拆分 `src/ui-lib/` 内部
 - 将 14,635 行的 `src/ui-lib/index.js` 按页签与组件拆为 `settings-modal/`、`popovers/`、`post-actions/`、`dialogs/`。

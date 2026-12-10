@@ -4,7 +4,11 @@
 const assert = require("assert/strict");
 const fs = require("fs");
 const path = require("path");
-const { sourceCodeWithCss: sourceCode, extractFunctionBlock } = require("./s1plus-test-helpers");
+const {
+  sourceCode: sourceCodeJs,
+  sourceCodeWithCss: sourceCode,
+  extractFunctionBlock,
+} = require("./s1plus-test-helpers");
 
 const nuxCss = fs.readFileSync(
   path.join(__dirname, "..", "S1 NUX.css"),
@@ -141,7 +145,7 @@ assert.match(
   "通知入口必须只转发到已注册的 scheduler。"
 );
 const updateNavbarSyncButtonBlock = extractFunctionBlock(
-  sourceCode,
+  sourceCodeJs,
   "const updateNavbarSyncButton = () => {"
 );
 assert.ok(updateNavbarSyncButtonBlock, "未能定位 updateNavbarSyncButton 代码块。");

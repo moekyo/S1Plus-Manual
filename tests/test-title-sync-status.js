@@ -5,6 +5,7 @@ const assert = require("assert/strict");
 const {
   createHarness: createBaseHarness,
   extractFunctionBlock,
+  sourceCode: sourceCodeJs,
   sourceCodeWithResources: sourceCode,
   toPlainObject,
 } = require("./s1plus-test-helpers");
@@ -77,7 +78,7 @@ const expectNotMatch = (pattern, message) => {
 
 const getTitleSyncStatusSource = () => {
   const block = extractFunctionBlock(
-    sourceCode,
+    sourceCodeJs,
     "const createTitleSyncStatusModule = ("
   );
   assert.ok(block, "未能定位标题同步状态实现区块。");

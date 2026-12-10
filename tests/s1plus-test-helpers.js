@@ -661,112 +661,100 @@ const createHarness = ({
 
 const toPlainObject = (value) => JSON.parse(JSON.stringify(value));
 
+// AST 反查缓存：parseAst 对 1.7MB 产物的解析开销大，按源头字符串复用一次索引。
+let cachedParseAst = null;
+let cachedBlockIndexSource = null;
+let cachedBlockIndex = null;
+
+const loadParseAst = () => {
+  if (cachedParseAst !== null) return cachedParseAst;
+  try {
+    // 惰性加载：没有 node_modules 时不影响不使用本函数的测试文件。
+    cachedParseAst = require("rollup/parseAst").parseAst;
+  } catch (error) {
+    cachedParseAst = undefined;
+  }
+  return cachedParseAst;
+};
+
+const buildBlockIndex = (source) => {
+  if (cachedBlockIndexSource === source) return cachedBlockIndex;
+  const parseAst = loadParseAst();
+  const index = new Map();
+  if (typeof parseAst === "function") {
+    let ast;
+    try {
+      ast = parseAst(source, { allowReturnOutsideFunction: true });
+    } catch (error) {
+      // 响亮失败：调用方传了带非 JS 尾部（CSS/JSON）的拼接源。别静默回退到词法扫描，
+      // 那会把提取错误暴露成难以定位的断言失败。
+      throw new Error(
+        `[s1plus-test-helpers] extractFunctionBlock 需要可解析的 JavaScript 源码` +
+          `（${error.message}）；请传入 sourceCode 而不是 sourceCodeWithCss / sourceCodeWithResources。`
+      );
+    }
+    const push = (name, node) => {
+      if (!index.has(name)) index.set(name, []);
+      index.get(name).push({ start: node.start, end: node.end });
+    };
+    const seen = new Set();
+    const walk = (node) => {
+      if (!node || typeof node !== "object") return;
+      if (Array.isArray(node)) {
+        for (const child of node) walk(child);
+        return;
+      }
+      if (seen.has(node)) return;
+      seen.add(node);
+      if (node.type === "VariableDeclarator" && node.id?.type === "Identifier") {
+        push(node.id.name, node);
+      } else if (
+        (node.type === "FunctionDeclaration" || node.type === "ClassDeclaration") &&
+        node.id?.type === "Identifier"
+      ) {
+        push(node.id.name, node);
+      }
+      for (const key of Object.keys(node)) {
+        if (key === "start" || key === "end" || key === "loc" || key === "range") continue;
+        walk(node[key]);
+      }
+    };
+    walk(ast);
+  }
+  cachedBlockIndexSource = source;
+  cachedBlockIndex = index;
+  return index;
+};
+
+/**
+ * 按 `const <Name> = ...` / `function <Name>(...)` 锚点取出该声明在源码中的精确区间。
+ *
+ * 用 `rollup/parseAst` 的 AST 节点边界定位，而不是手写词法扫描 —— 手写版本会被
+ * 正则字面量（`/}/`、`/{/`）和字符串/注释里的括号打乱深度计数，导致切出的区块
+ * 截断（断言响亮失败）或过长（静默包含相邻函数，测试误通过）。
+ *
+ * 返回值与旧实现一致：从锚点起点到声明结尾，且若紧跟 `;` 则包含它。
+ */
 const extractFunctionBlock = (source, anchor) => {
+  if (typeof source !== "string" || typeof anchor !== "string" || !anchor) return "";
   const start = source.indexOf(anchor);
   if (start === -1) return "";
-  let searchFrom = start;
-  const openParen = source.indexOf("(", start);
-  const firstBrace = source.indexOf("{", start);
-  if (openParen !== -1 && (firstBrace === -1 || openParen < firstBrace)) {
-    let parenDepth = 0;
-    for (let i = openParen; i < source.length; i++) {
-      const ch = source[i];
-      if (ch === "(") parenDepth += 1;
-      else if (ch === ")") {
-        parenDepth -= 1;
-        if (parenDepth === 0) {
-          searchFrom = i + 1;
-          break;
-        }
-      }
-    }
-  }
-  const openBrace = source.indexOf("{", searchFrom);
-  if (openBrace === -1) return "";
-  let depth = 0;
-  let state = "code"; // code | single | double | template | lineComment | blockComment
-  const templateBraceDepths = [];
-  for (let i = openBrace; i < source.length; i++) {
-    const ch = source[i];
-    const next = source[i + 1];
-    if (state === "lineComment") {
-      if (ch === "\n") state = "code";
-      continue;
-    }
-    if (state === "blockComment") {
-      if (ch === "*" && next === "/") {
-        state = "code";
-        i += 1;
-      }
-      continue;
-    }
-    if (state === "single" || state === "double") {
-      if (ch === "\\") {
-        i += 1;
-        continue;
-      }
-      if ((state === "single" && ch === "'") || (state === "double" && ch === '"')) {
-        state = "code";
-      }
-      continue;
-    }
-    if (state === "template") {
-      if (ch === "\\") {
-        i += 1;
-        continue;
-      }
-      if (ch === "`") {
-        state = "code";
-        continue;
-      }
-      if (ch === "$" && next === "{") {
-        templateBraceDepths.push(depth);
-        depth += 1;
-        state = "code";
-        i += 1;
-      }
-      continue;
-    }
-    if (ch === "/" && next === "/") {
-      state = "lineComment";
-      i += 1;
-      continue;
-    }
-    if (ch === "/" && next === "*") {
-      state = "blockComment";
-      i += 1;
-      continue;
-    }
-    if (ch === "'") {
-      state = "single";
-      continue;
-    }
-    if (ch === '"') {
-      state = "double";
-      continue;
-    }
-    if (ch === "`") {
-      state = "template";
-      continue;
-    }
-    if (ch === "{") {
-      depth += 1;
-    } else if (ch === "}") {
-      depth -= 1;
-      if (
-        templateBraceDepths.length > 0 &&
-        depth === templateBraceDepths[templateBraceDepths.length - 1]
-      ) {
-        templateBraceDepths.pop();
-        state = "template";
-        continue;
-      }
-      if (depth === 0) {
-        return source.slice(start, i + 2);
-      }
-    }
-  }
-  return "";
+
+  const anchorMatch = /^(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/.exec(anchor);
+  const anchorName = anchorMatch
+    ? anchorMatch[1]
+    : /^function\s+([A-Za-z_$][\w$]*)\s*\(/.exec(anchor)?.[1];
+  if (!anchorName) return "";
+
+  const candidates = buildBlockIndex(source).get(anchorName);
+  if (!candidates || candidates.length === 0) return "";
+
+  const expectedStart = start + anchor.indexOf(anchorName);
+  const node =
+    candidates.find((candidate) => candidate.start === expectedStart) ||
+    candidates.find((candidate) => candidate.start >= start);
+  if (!node) return "";
+  return source.slice(start, source[node.end] === ";" ? node.end + 1 : node.end);
 };
 
 module.exports = {

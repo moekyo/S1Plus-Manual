@@ -2,14 +2,18 @@
 "use strict";
 
 const assert = require("assert/strict");
-const { sourceCodeWithResources: sourceCode, extractFunctionBlock } = require("./s1plus-test-helpers");
+const {
+  sourceCode: sourceCodeJs,
+  sourceCodeWithResources: sourceCode,
+  extractFunctionBlock,
+} = require("./s1plus-test-helpers");
 
 const expectMatch = (pattern, message) => {
   assert.match(sourceCode, pattern, message);
 };
 
 const navbarSyncButtonBlock = extractFunctionBlock(
-  sourceCode,
+  sourceCodeJs,
   "const updateNavbarSyncButton = () => {"
 );
 
