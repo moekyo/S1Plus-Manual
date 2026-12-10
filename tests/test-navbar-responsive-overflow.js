@@ -140,9 +140,23 @@ assert.match(
   /const requestNavbarLayoutReconcile = \(\) => \{[\s\S]*?navbarLayoutReconcileRequest\(\)/,
   "通知入口必须只转发到已注册的 scheduler。"
 );
-const updateNavbarSyncButtonBlock = sourceCode.slice(
-  sourceCode.indexOf("const updateNavbarSyncButton = () => {"),
-  sourceCode.indexOf("const ensureMyThreadsQuickLink = () => {")
+const extractArrowBlock = (source, anchor) => {
+  const start = source.indexOf(anchor);
+  assert.notEqual(start, -1, `未能定位 ${anchor}`);
+  const openBrace = source.indexOf("{", start);
+  let depth = 0;
+  for (let i = openBrace; i < source.length; i++) {
+    if (source[i] === "{") depth += 1;
+    else if (source[i] === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(start, i + 2);
+    }
+  }
+  assert.fail(`未能闭合 ${anchor}`);
+};
+const updateNavbarSyncButtonBlock = extractArrowBlock(
+  sourceCode,
+  "const updateNavbarSyncButton = () => {"
 );
 assert.match(
   updateNavbarSyncButtonBlock,
