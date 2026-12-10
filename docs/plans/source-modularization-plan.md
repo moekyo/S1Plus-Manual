@@ -1,7 +1,7 @@
 # S1 Plus 源码层模块化拆分与 Rollup 可读构建方案
 
 - **日期**：2026-12-09
-- **状态**：**Phase 1 + Phase 2 + Phase 3 + Phase 4 已完成（`refactor/source-modularization` 分支），待进入 Phase 5**
+- **状态**：**Phase 1 + Phase 2 + Phase 3 + Phase 4 + Phase 5 已完成（`refactor/source-modularization` 分支）**
 - **关联文档**：`docs/plans/performance-and-modularization-plan.md`、`docs/plans/p2-ui-lib-deps-inventory.md`
 - **适用范围**：`src/`（新增源码目录）、`S1Plus.js`、`S1Plus-UI.lib.js`、`package.json`、`scripts/build-src.mjs`、`scripts/check-release-artifact.js`、`tests/`
 
@@ -113,9 +113,16 @@ src/
   - 产物字符增长：`S1Plus.js` 在 Phase 4 从 **1,720,833 字符（`2233bc6`）** 增至 **1,753,547 字符 / 1,817,108 字节**（Phase 4 增 **+32,714 字符 / +1.90%**），距 `2,097,152` 上限余量 **343,605 字符（16.4%）**，稳居 250,000 红线之上；`S1Plus-UI.lib.js` 仍与拆前逐字节一致；
   - 校验全绿：`scripts/check-module-boundaries.js` **24 个已抽离模块 0 违规**、`tests/check-sync-architectural-invariants.js` INV-1..INV-5 全通过、AST `TemplateElement` **1,296 / 1,296 零差异**、`scripts/bench-hotspots.js`（speedup ~2.7–2.8× / styleRecalcTriggers 1 / templateCreations 0）、**70 / 70** 全量测试通过（同步将 `test-title-sync-status.js` 升级为 `extractFunctionBlock`、`test-settings-tab-panel-css.js` 两处阅读记录弹窗断言改为缩进无关正则，零断言削弱）。
 
-### Phase 5（2–3 天）：拆分 `src/ui-lib/` 内部
-- 将 14,635 行的 `src/ui-lib/index.js` 按页签与组件拆为 `settings-modal/`、`popovers/`、`post-actions/`、`dialogs/`。
-- **硬门禁**：`tests/test-ui-lib-contract.js`（A1–A4 / B1）与 `scripts/check-release-artifact.js` 全绿，对外仍仅暴露单个 `createS1pUiModule(deps)` 顶层声明。
+### Phase 5（2–3 天）：拆分 `src/ui-lib/` 内部（✅ 已完成）
+- 实际拆离（4 个原子提交，共 8 个模块 + `scripts/build-src.mjs` 新增纯字符串拼接 `createUiLibScopeWrapPlugin()` 确保顶层严格 1 个声明）：
+  - **5.1** `src/ui-lib/auto-sign/index.js`（452 行，含 Hook 12）、`src/ui-lib/floating-controls/index.js`（304 行），并将 `scripts/check-module-boundaries.js` 扩展覆盖 `src/ui-lib/**/*.js`；
+  - **5.2** `src/ui-lib/popovers/index.js`（827 行）、`src/ui-lib/reading-progress/index.js`（1,593 行）、`src/ui-lib/post-actions/index.js`（900 行）；
+  - **5.3** `src/ui-lib/dialogs/index.js`（2,569 行）、`src/ui-lib/manual-sync/index.js`（1,793 行，含 Hook 10）；
+  - **5.4** `src/ui-lib/settings-modal/index.js`（6,298 行）。
+- **实测结果**：
+  - `src/ui-lib/index.js` 从 14,626 行降至 **927 行**（净减 **13,699 行 / -93.7%**），收口为纯 12 组解构 + 8 模块装配入口；
+  - 产物字符变化：`S1Plus-UI.lib.js` 为 **566,618 字符 / 587,071 字节**（较拆前 536,558 字符增 **+30,060 字符 / +5.60%**，距 `2,097,152` 上限余量 **1,530,534 字符 / 73.0%**）；`S1Plus.js` 维持 **1,753,547 字符 / 1,817,108 字节**（余量 **343,605 字符 / 16.4%**）；
+  - 校验全绿：`tests/test-ui-lib-contract.js`（A1–A4 / B1 全通过，对外严格 1 个顶层声明）、`scripts/check-module-boundaries.js`（**32 个已抽离模块 0 违规**）、`scripts/check-top-level-scope.js`、`scripts/check-release-artifact.js --check-libs-only`、`tests/check-sync-architectural-invariants.js`（INV-1..INV-5）、AST `TemplateElement` 双产物零差异（`S1Plus.js` 1,296/1,296、`S1Plus-UI.lib.js` 706/706）、`scripts/bench-hotspots.js`（speedup 2.83× / styleRecalcTriggers 1 / templateCreations 0）、**70 / 70** 全量测试通过。
 
 ### Phase 6（长期渐进，可选）：测试方式演进
 - 后续新增或改造模块时，优先直接 `import` `src/` 下的模块编写纯单元测试，不再往 `tests/s1plus-test-hooks.js` 新增字符串注入钩子。

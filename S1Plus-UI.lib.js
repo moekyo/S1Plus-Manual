@@ -2591,6324 +2591,179 @@ const createUiDialogsModule = ({
   };
 };
 
-const createUiManualSyncModule = ({
-  AUTO_SYNC_INDICATOR_OPERATION_PULL,
-  AUTO_SYNC_INDICATOR_OPERATION_PUSH,
-  AUTO_SYNC_INDICATOR_PHASE_CONFLICT,
-  AUTO_SYNC_INDICATOR_PHASE_FAILURE,
-  AUTO_SYNC_INDICATOR_PHASE_SUCCESS,
-  AUTO_SYNC_INDICATOR_SOURCE_MANUAL_SYNC,
-  IS_S1P_TEST_MODE,
-  REMOTE_VERSION_CONFLICT_CODE,
-  SVG_ICON_KEBAB,
-  SYNC_LOCK_LOST_CODE,
-  SYNC_LOCK_MODE_MANUAL,
-  SYNC_PREEMPT_SCOPE_ALL,
-  SYNC_PREEMPT_SCOPE_AUTOMATIC_ONLY,
-  SYNC_REMOTE_APPLY_ORIGIN_MERGED_PAYLOAD,
-  SYNC_REMOTE_APPLY_ORIGIN_OVERWRITE,
-  SYNC_RUNTIME_SESSION_ID,
-  SYNC_TRIGGER_SOURCE_MANUAL_SYNC,
-  TOOLBAR_ICONS,
-  acquireManualSyncLock,
-  applyAutoPullRefreshPolicy,
-  applyRemoteSnapshotToLocal,
-  assertSyncLockOwned,
-  blockThread,
+const createUiSettingsModalModule = ({
+  AUTO_SYNC_INDICATOR_PHASE_IDLE,
+  BOOKMARK_PANEL_PREVIEW_MAX_LENGTH,
+  IMAGE_PREVIEW_DEFAULT_HEIGHT,
+  IMAGE_PREVIEW_DEFAULT_WIDTH,
+  IMAGE_PREVIEW_LIMIT_MAX,
+  IMAGE_PREVIEW_LIMIT_MIN,
+  LINK_OPEN_MODE_HELP_TOOLTIP_CONFIG,
+  LINK_OPEN_MODE_HELP_TOOLTIP_TEXT,
+  LOCAL_IMPORT_ORIGIN_USER_JSON,
+  NARROW_SCREEN_MAX_WIDTH_PX,
+  NATIVE_BLACKLIST_VIEW_URL,
+  OPEN_IN_NEW_TAB_CONTROL_CONFIGS,
+  REMOTE_SYNC_AUTH_REJECTED_CODE,
+  S1P_DEBUG_ENTRY_QUICK_ACCESS,
+  S1P_FIRST_LEVEL_GLASS_SETTINGS_PRESET_CLASS,
+  S1P_IMAGE_VIEWER_DEFAULT_ZOOM_SCALE_DEFAULT_PERCENT,
+  S1P_IMAGE_VIEWER_DEFAULT_ZOOM_SCALE_MAX_PERCENT,
+  S1P_IMAGE_VIEWER_DEFAULT_ZOOM_SCALE_MIN_PERCENT,
+  S1P_IMAGE_VIEWER_WHEEL_MODE_SCROLL,
+  S1P_IMAGE_VIEWER_WHEEL_MODE_ZOOM,
+  S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_DEFAULT_PERCENT,
+  S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_MAX_PERCENT,
+  S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_MIN_PERCENT,
+  S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_DEFAULT_PERCENT,
+  S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_MAX_PERCENT,
+  S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_MIN_PERCENT,
+  SCRIPT_RELEASE_DATE,
+  SCRIPT_VERSION,
+  SVG_ICON_CHECK,
+  SVG_ICON_EXTERNAL_LINK,
+  SVG_ICON_EYE,
+  SVG_ICON_EYE_SLASH,
+  SVG_ICON_GRID,
+  SVG_ICON_HELP_CIRCLE,
+  SVG_ICON_SEARCH,
+  SVG_ICON_X_CIRCLE,
+  SYNC_AUTO_CHECK_MODE_HELP_TOOLTIP_CONFIG,
+  SYNC_AUTO_CHECK_MODE_HELP_TOOLTIP_TEXT,
+  SYNC_BASELINE_STATE_KEY,
+  VERSION_HOVER_REVEAL_MS,
+  addProgressJumpButtons,
+  applyGlobalLinkBehavior,
+  applyImageSizeLimits,
+  applyInterfaceCustomizations,
+  applyNuxSegmentedContrastFix,
+  applyNuxSettingsScrollbarThemeFix,
+  applyNuxTransitionIsolationFix,
+  applyNuxVineTabToneFix,
+  applySettingsRuntimeEffectsForPaths,
+  applyUserThreadBlocklist,
+  bindEscCloseForStyledModal,
   blockUser,
-  buildConfirmationMarkup,
-  buildImportedSyncBaselineState,
-  buildMergedReadProgressPayload,
+  buildFirstLevelGlassClassName,
+  buildModalCloseButtonHtml,
   buildS1pDialogContentClassName,
+  buildS1pFullscreenModalClassName,
   buildS1pModalSurfaceClassName,
-  buildSyncBaselineStateForDataPair,
-  buildSyncNoticeHtml,
+  buildSettingsModalSearchHighlightRegex,
   clearAutoSyncConflictPause,
   clearAutoSyncRuntimeQueue,
-  clearForegroundFollowUpSoftBlock,
-  clearLocalAutoSyncSchedulingForManualOverride,
   clearPendingAutoSyncRequest,
   clearPendingCleanupInfo,
+  clearRemoteProbeState,
+  clearSettingsModalEscKeydownHandler,
+  closeS1pLayeredModalWithSequence,
   closeS1pModalSurface,
-  commitSyncedBaseline,
-  createAutoPullRefreshMessages,
-  createS1pModalBackdropClickGuard,
-  decideSyncActionByVersion,
-  dismissExistingConfirmModal,
-  emitSyncCompletionLog,
-  evaluateCleanupSyncShortcut,
-  exportLocalDataObject,
-  extractUidFromProfileHref,
-  fetchRemoteData,
-  getActiveAutoSyncConflictPause,
-  getAutoSyncIndicatorOperationFromSyncAction,
-  getBlockedUsers,
-  getCleanupNoticeDescriptor,
-  getCleanupSyncMessageBundle,
-  getForceSyncInFlight,
-  getIsInitialSyncInProgress,
-  getLocalContentGeneration,
-  getLocalSyncDeviceId,
-  getManualSyncInFlightPromise,
-  getManualSyncRootCauseDescriptor,
-  getPendingCleanupInfo,
-  getPendingForegroundRemoteSyncRequest,
-  getS1pLayoutViewportWidth,
-  getSettings,
-  getSyncBaselineState,
-  getSyncDiagnostics,
-  isLocalDataEmpty,
-  isSyncLockOwned,
-  mergeSyncDiagnosticsContext,
-  migrateAndValidateRemoteData,
-  mountS1pModalSurface,
-  normalizeNumericId,
-  pushRemoteData,
-  recordSuccessfulRemoteWriteIfNeeded,
-  recordSyncAttempt,
-  recordSyncConflict,
-  recordSyncFailure,
-  recordSyncSuccess,
-  recordSyncTraceEvent,
-  refreshAutoSyncIndicatorAfterManualLockRelease,
-  releaseManualSyncLock,
-  resetAutoSyncFailureState,
-  resolveS1pModalSurfaceContext,
-  sanitizeAdvancedModalHtml,
-  saveSyncDiagnostics,
-  setAutoSyncIndicatorResolvedPhase,
-  setCustomTooltip,
-  setManualSyncInFlightPromise,
-  setSanitizedIconHtml,
-  settlePendingForegroundRemoteSyncRequestIfCovered,
-  shortHashForLog,
-  showMessage,
-  startManualSyncLockHeartbeat,
-  stopManualSyncLockHeartbeat,
-  updateLastSyncTimeDisplay,
-}) => {
-  /**
-   * [MODIFIED V4] 创建手动同步时的对比详情HTML (增加阅读进度智能更新提示)
-   * @param {object} localDataObj - 本地数据对象
-   * @param {object} remoteDataObj - 远程数据对象
-   * @param {boolean} isConflict - 是否为冲突状态
-   * @param {object|null} pendingCleanupInfo - cleanup provenance 信息
-   * @returns {string} - 用于弹窗的HTML字符串
-   */
-  const createSyncComparisonHtml = (
-    localDataObj,
-    remoteDataObj,
-    isConflict,
-    pendingCleanupInfo = null,
-    syncDecision = null,
-    displayContext = {}
-  ) => {
-    const lastSyncInfo = GM_getValue("s1p_last_manual_sync_info", null);
-    let lastActionHtml = "";
-    if (lastSyncInfo && lastSyncInfo.timestamp && lastSyncInfo.action) {
-      const actionText = lastSyncInfo.action === "push" ? "推送" : "拉取";
-      const formattedTime = new Date(lastSyncInfo.timestamp).toLocaleString(
-        "zh-CN",
-        { hour12: false }
-      );
-      lastActionHtml = `<div class="s1p-sync-last-action">这台电脑上次手动操作: 于 ${formattedTime} <strong>${actionText}</strong>了数据</div>`;
-    }
-
-    const conflictPauseState =
-      displayContext && typeof displayContext === "object"
-        ? displayContext.conflictPauseState || null
-        : null;
-    const currentThreadId =
-      displayContext && typeof displayContext === "object"
-        ? displayContext.currentThreadId || ""
-        : "";
-    const rootCauseNoticeHtml = buildSyncNoticeHtml(
-      getManualSyncRootCauseDescriptor({
-        syncDecision,
-        conflictPauseState,
-      })
-    );
-    const cleanupNoticeHtml = buildSyncNoticeHtml(
-      getCleanupNoticeDescriptor(pendingCleanupInfo, {
-        currentThreadId,
-      })
-    );
-
-    const localNewer =
-      syncDecision && typeof syncDecision === "object"
-        ? syncDecision.localNewer === true
-        : false;
-    let title = "";
-    if (isConflict) {
-      title = `<h2 class="s1p-sync-conflict-title">检测到同步冲突！</h2><p>无法安全自动判定新旧，请仔细选择要保留的版本。</p>`;
-    } else if (localNewer) {
-      title = `<h2>本地数据较新</h2><p>建议选择“推送”以更新云端备份。</p>`;
-    } else {
-      title = `<h2>云端备份较新</h2><p>建议选择“拉取”以更新本地数据。</p>`;
-    }
-
-    const formatTime = (ts) =>
-      new Date(ts || 0).toLocaleString("zh-CN", { hour12: false });
-    const localTime = formatTime(localDataObj.lastUpdated);
-    const remoteTime = formatTime(remoteDataObj.lastUpdated);
-    const newerBadge = '<span class="s1p-newer-badge">(较新)</span>';
-
-    const categories = [
-      { label: "屏蔽用户", key: "users" },
-      { label: "屏蔽帖子", key: "threads" },
-      { label: "用户标记", key: "user_tags" },
-      { label: "回复收藏", key: "bookmarked_replies" },
-      { label: "标题规则", key: "title_filter_rules" },
-      { label: "阅读进度", key: "read_progress" },
-    ];
-
-    const sortAndStringify = (obj) => {
-      // 一个简化的确定性序列化，用于对比
-      if (!obj || typeof obj !== "object") return JSON.stringify(obj);
-      return JSON.stringify(
-        Object.keys(obj)
-          .sort()
-          .reduce((result, key) => {
-            result[key] = obj[key];
-            return result;
-          }, Object.create(null))
-      );
-    };
-
-    const tableRows = categories
-      .map((cat) => {
-        const localData = localDataObj.data[cat.key] || {};
-        const remoteData = remoteDataObj.data[cat.key] || {};
-        const localCount = Object.keys(localData).length;
-        const remoteCount = Object.keys(remoteData).length;
-
-        let localBadge = "";
-        let remoteBadge = "";
-
-        // [核心升级] 仅对“阅读进度”进行智能更新检查
-        if (
-          cat.key === "read_progress" &&
-          localCount === remoteCount &&
-          localCount > 0
-        ) {
-          const localContentStr = sortAndStringify(localData);
-          const remoteContentStr = sortAndStringify(remoteData);
-
-          if (localContentStr !== remoteContentStr) {
-            // 内容不一致，根据整体时间戳判断哪边是更新的
-            const updateBadge =
-              '<span class="s1p-progress-update-badge">(内容更新)</span>';
-            if (localNewer) {
-              localBadge = updateBadge;
-            } else {
-              remoteBadge = updateBadge;
-            }
-          }
-        }
-
-        return `
-            <div class="s1p-sync-comparison-row">
-                <div class="s1p-sync-comparison-label">${cat.label}</div>
-                <div class="s1p-sync-comparison-value">${localCount} ${localBadge}</div>
-                <div class="s1p-sync-comparison-value">${remoteCount} ${remoteBadge}</div>
-            </div>
-        `;
-      })
-      .join("");
-
-    return `
-        ${title}
-        ${rootCauseNoticeHtml}
-        ${cleanupNoticeHtml}
-        ${lastActionHtml}
-        <div class="s1p-sync-comparison-table">
-            <div class="s1p-sync-comparison-row s1p-sync-comparison-header">
-                <div>数据项</div>
-                <div>本地数量</div>
-                <div>云端数量</div>
-            </div>
-            ${tableRows}
-            <div class="s1p-sync-comparison-row">
-                <div class="s1p-sync-comparison-label">最后更新</div>
-                <div class="s1p-sync-comparison-value">${localTime} ${localNewer && !isConflict ? newerBadge : ""
-      }</div>
-                <div class="s1p-sync-comparison-value">${remoteTime} ${!localNewer && !isConflict ? newerBadge : ""
-      }</div>
-            </div>
-        </div>
-    `;
-  };
-
-  /*__S1P_TEST_HOOK_10__*/
-
-  /**
-   * [NEW] 获取当前页面的帖子ID
-   * @returns {string|null} 帖子ID或null
-   */
-  const getCurrentThreadId = () => {
-    const threadIdMatch = window.location.href.match(/thread-(\d+)-/);
-    if (threadIdMatch && threadIdMatch[1]) {
-      return threadIdMatch[1];
-    }
-    const params = new URLSearchParams(window.location.search);
-    const tid = params.get("tid") || params.get("ptid");
-    if (tid) {
-      return tid;
-    }
-    const tidInput = document.querySelector('input[name="tid"]#tid');
-    if (tidInput && tidInput.value) {
-      return tidInput.value;
-    }
-    return null;
-  };
-
-  // 导航栏的“拉取 / 推送”只是安全比较流程的方向偏好：方向只决定对比弹窗里
-  // 先推荐哪一侧，不会让任何一侧被静默覆盖。
-  const normalizeManualSyncPreferredDirection = (value) => {
-    const normalized = String(value || "").trim();
-    return normalized === AUTO_SYNC_INDICATOR_OPERATION_PUSH ||
-      normalized === AUTO_SYNC_INDICATOR_OPERATION_PULL
-      ? normalized
-      : "";
-  };
-
-  // [ARCH-INV-1] 手动同步同样存在“导出快照 → 网络推送（数秒）→ 写基线”的窗口，
-  // 期间的内容写入不得被基线误记为已覆盖。导出快照时抓取代数，写基线时绑定。
-  let manualCoveredContentGeneration = 0;
-  const captureManualCoveredContentGeneration = () => {
-    manualCoveredContentGeneration = getLocalContentGeneration();
-    return manualCoveredContentGeneration;
-  };
-
-  const handleManualSync = async (
-    suppressInitialMessage = false,
-    isInitialSetup = false,
-    options = {}
-  ) => {
-    const MANUAL_SYNC_LOCK_BUSY_MESSAGE =
-      "当前有其他同步任务正在执行，本次手动同步已跳过，请稍后再试。";
-    const MANUAL_SYNC_LOCK_LOST_MESSAGE =
-      "手动同步锁已失效，本次任务已中止，请重新发起同步。";
-    // 首次设置后的首次同步检查走当前实际传输（LAN 开启时走 LAN，立即灌入 Hub）；
-    // 用户主动点“手动同步”仍走 Gist，作为备份。
-    const manualSyncTransport = isInitialSetup ? "" : "gist";
-    const useSettingsSecondaryModal =
-      options?.useSettingsSecondaryModal === true;
-    const withManualSyncModalOptions = (modalOptions = {}) => ({
-      ...(modalOptions || {}),
-      ...(useSettingsSecondaryModal ? { useSettingsSecondaryModal: true } : {}),
-    });
-
-    if (getManualSyncInFlightPromise()) {
-      if (!suppressInitialMessage) {
-        showMessage("手动同步正在进行，请稍候...", null);
-      }
-      emitSyncCompletionLog({
-        scope: "manual_sync",
-        scopeLabel: "手动同步",
-        outcome: "skipped",
-        result: { status: "skipped", reason: "manual_sync_busy" },
-      });
-      return getManualSyncInFlightPromise();
-    }
-    if (getForceSyncInFlight()) {
-      if (!suppressInitialMessage) {
-        showMessage("手动同步正在进行，请稍候...", null);
-      }
-      emitSyncCompletionLog({
-        scope: "manual_sync",
-        scopeLabel: "手动同步",
-        outcome: "skipped",
-        result: { status: "skipped", reason: "force_sync_busy" },
-      });
-      return false;
-    }
-
-    if (
-      !(await acquireManualSyncLock({
-        preemptActiveSync: isInitialSetup,
-        preemptScope: isInitialSetup
-          ? SYNC_PREEMPT_SCOPE_AUTOMATIC_ONLY
-          : SYNC_PREEMPT_SCOPE_ALL,
-        operation: "initial_setup_manual_sync",
-      }))
-    ) {
-      showMessage(MANUAL_SYNC_LOCK_BUSY_MESSAGE, false);
-      emitSyncCompletionLog({
-        scope: "manual_sync",
-        scopeLabel: "手动同步",
-        outcome: "skipped",
-        result: { status: "skipped", reason: "manual_sync_busy" },
-      });
-      return false;
-    }
-    const pendingForegroundRemoteSyncAtStart =
-      getPendingForegroundRemoteSyncRequest();
-    clearLocalAutoSyncSchedulingForManualOverride();
-    startManualSyncLockHeartbeat();
-    let manualSyncLockHeldByThisRun = true;
-    recordSyncTraceEvent("manual_sync_lock_acquired", {
-      scope: "manual_sync",
-      status: "running",
-      message: "手动同步已取得同步锁",
-      details: { isInitialSetup },
-    });
-
-    const assertManualSyncLockOwned = (stage) => {
-      assertSyncLockOwned(SYNC_LOCK_MODE_MANUAL, `manual_sync:${stage}`);
-    };
-    const runWithManualSyncLockGuard = async (stage, callback) => {
-      assertManualSyncLockOwned(`${stage}:before`);
-      const result = await callback();
-      assertManualSyncLockOwned(`${stage}:after`);
-      return result;
-    };
-    const releaseManualSyncLockForDecision = () => {
-      if (!manualSyncLockHeldByThisRun) {
-        return;
-      }
-      stopManualSyncLockHeartbeat();
-      releaseManualSyncLock();
-      manualSyncLockHeldByThisRun = false;
-      recordSyncTraceEvent("manual_sync_lock_released_for_choice", {
-        scope: "manual_sync",
-        status: "waiting",
-        message: "手动同步进入用户选择阶段，已临时释放同步锁",
-      });
-    };
-    const ensureManualSyncLockForDecisionAction = async (stage) => {
-      if (manualSyncLockHeldByThisRun && isSyncLockOwned(SYNC_LOCK_MODE_MANUAL)) {
-        return true;
-      }
-      if (manualSyncLockHeldByThisRun) {
-        stopManualSyncLockHeartbeat();
-        releaseManualSyncLock();
-        manualSyncLockHeldByThisRun = false;
-      }
-      if (!(await acquireManualSyncLock())) {
-        showMessage(MANUAL_SYNC_LOCK_BUSY_MESSAGE, false);
-        return false;
-      }
-      startManualSyncLockHeartbeat();
-      manualSyncLockHeldByThisRun = true;
-      assertManualSyncLockOwned(`${stage}:lock_ready`);
-      return true;
-    };
-
-    const currentManualSyncPromise = new Promise((resolve) => {
-      let manualCompletionLogged = false;
-      let manualCompletionResult = null;
-      const setManualCompletionResult = (result) => {
-        if (result && typeof result === "object" && !Array.isArray(result)) {
-          manualCompletionResult = result;
-        }
-        return manualCompletionResult;
-      };
-      const getManualCompletionResultForValue = (value) => {
-        if (manualCompletionResult) {
-          return manualCompletionResult;
-        }
-        if (value === true) {
-          return { status: "success", action: "manual_sync" };
-        }
-        if (value === false) {
-          return { status: "failure", reason: "manual_sync_failed" };
-        }
-        return { status: "skipped", reason: "manual_sync_cancelled" };
-      };
-      const resolveManualSync = (value, result = null) => {
-        if (result) {
-          setManualCompletionResult(result);
-        }
-        if (!manualCompletionLogged) {
-          manualCompletionLogged = true;
-          emitSyncCompletionLog({
-            scope: "manual_sync",
-            scopeLabel: "手动同步",
-            outcome: getManualCompletionResultForValue(value).status,
-            result: getManualCompletionResultForValue(value),
-          });
-        }
-        resolve(value);
-      };
-      (async () => {
-        const settings = getSettings();
-        if (
-          !settings.syncRemoteEnabled ||
-          !settings.syncRemoteGistId ||
-          !settings.syncRemotePat
-        ) {
-          showMessage("远程同步未启用或配置不完整。", false);
-          return resolveManualSync(false, {
-            status: "skipped",
-            reason: "sync_not_ready",
-          });
-        }
-
-        let remoteMetaUpdatedAt;
-        recordSyncAttempt("manual", "manual_sync");
-        recordSyncTraceEvent("manual_sync_start", {
-          scope: "manual_sync",
-          status: "running",
-          message: isInitialSetup ? "初始化手动同步开始" : "手动同步开始",
-          details: {
-            isInitialSetup,
-            suppressInitialMessage,
-            triggerSource: SYNC_TRIGGER_SOURCE_MANUAL_SYNC,
-          },
-        });
-        const buildManualSyncDiagnosticsContext = (overrides = {}) => ({
-          triggerSource: SYNC_TRIGGER_SOURCE_MANUAL_SYNC,
-          localSyncDeviceId: getLocalSyncDeviceId(settings),
-          ...overrides,
-        });
-        // 含导入的动作：拉取/初始恢复/合并回写。它们先推送合并结果、再把同一份
-        // 内容导入本地，因此基线必须使用“导入后的代数”。
-        const isManualPullOnlyAction = (action = "") =>
-          action === "manual_pull" ||
-          action === "initial_pull_recover" ||
-          action === "smart_merge_pull";
-
-        const noteManualSuccess = (
-          action,
-          syncBaseline = null,
-          diagnosticContext = {}
-        ) => {
-          setManualCompletionResult({
-            status: "success",
-            action,
-            remoteUpdatedAt: syncBaseline?.remoteUpdatedAt || null,
-          });
-          clearPendingAutoSyncRequest();
-          clearAutoSyncRuntimeQueue();
-          clearAutoSyncConflictPause();
-          let foregroundPendingSettlement = {
-            status: "skipped",
-            reason: "missing_sync_baseline",
-          };
-          if (syncBaseline) {
-            // 推送类动作绑定导出时代数；拉取类使用导入后的代数。两者都必须显式提供。
-            const manualBaselineGenerationRaw =
-              syncBaseline?.localContentGeneration;
-            const manualBaselineGeneration = isManualPullOnlyAction(action)
-              ? manualBaselineGenerationRaw !== null &&
-                manualBaselineGenerationRaw !== undefined &&
-                Number.isFinite(Number(manualBaselineGenerationRaw))
-                ? Number(manualBaselineGenerationRaw)
-                : getLocalContentGeneration()
-              : manualCoveredContentGeneration;
-            commitSyncedBaseline({
-              syncBaseline,
-              coveredContentGeneration: manualBaselineGeneration,
-              reason: action,
-            });
-            manualCoveredContentGeneration = 0;
-            foregroundPendingSettlement =
-              settlePendingForegroundRemoteSyncRequestIfCovered(
-                pendingForegroundRemoteSyncAtStart,
-                "manual_sync_success"
-              );
-          }
-          // 手动同步成功后，立即覆盖后台指示器的旧失败/冲突态，避免残留样式持续到 TTL 结束。
-          setAutoSyncIndicatorResolvedPhase(AUTO_SYNC_INDICATOR_PHASE_SUCCESS, {
-            source: AUTO_SYNC_INDICATOR_SOURCE_MANUAL_SYNC,
-            reason: action,
-            operation: getAutoSyncIndicatorOperationFromSyncAction(action),
-          });
-          recordSuccessfulRemoteWriteIfNeeded({
-            action,
-            remoteUpdatedAt: syncBaseline?.remoteUpdatedAt || null,
-            contentHash: syncBaseline?.contentHash || "",
-            threadId:
-              normalizeNumericId(diagnosticContext.threadId) ||
-              getCurrentThreadId() ||
-              "",
-            syncMode: "manual",
-            deviceId: getLocalSyncDeviceId(settings),
-            sessionId: SYNC_RUNTIME_SESSION_ID,
-          });
-          resetAutoSyncFailureState();
-          recordSyncSuccess(
-            action,
-            "manual",
-            buildManualSyncDiagnosticsContext(diagnosticContext)
-          );
-          recordSyncTraceEvent("manual_sync_action_success", {
-            scope: "manual_sync",
-            status: "success",
-            message: "手动同步动作成功",
-            details: {
-              action,
-              remoteUpdatedAt: syncBaseline?.remoteUpdatedAt || "",
-              contentHash: shortHashForLog(syncBaseline?.contentHash),
-              foregroundPendingSettlement:
-                foregroundPendingSettlement.status || "",
-            },
-          });
-          updateLastSyncTimeDisplay();
-        };
-        const noteManualFailure = (message, diagnosticContext = {}) => {
-          setManualCompletionResult({
-            status: "failure",
-            error: message || "未知错误",
-          });
-          setAutoSyncIndicatorResolvedPhase(AUTO_SYNC_INDICATOR_PHASE_FAILURE);
-          recordSyncFailure(
-            message,
-            "manual",
-            buildManualSyncDiagnosticsContext(diagnosticContext)
-          );
-          recordSyncTraceEvent("manual_sync_action_failure", {
-            scope: "manual_sync",
-            status: "failure",
-            message: "手动同步动作失败",
-            details: { error: message || "未知错误" },
-            level: "error",
-          });
-          updateLastSyncTimeDisplay();
-        };
-        const noteManualConflict = (reason, diagnosticContext = {}) => {
-          setManualCompletionResult({
-            status: "conflict",
-            reason: reason || "manual_conflict",
-          });
-          clearPendingAutoSyncRequest();
-          clearForegroundFollowUpSoftBlock();
-          setAutoSyncIndicatorResolvedPhase(AUTO_SYNC_INDICATOR_PHASE_CONFLICT);
-          recordSyncConflict(
-            reason,
-            "manual",
-            buildManualSyncDiagnosticsContext(diagnosticContext)
-          );
-          recordSyncTraceEvent("manual_sync_action_conflict", {
-            scope: "manual_sync",
-            status: "conflict",
-            message: "手动同步动作检测到冲突",
-            details: { reason: reason || "manual_conflict" },
-            level: "warn",
-          });
-          updateLastSyncTimeDisplay();
-        };
-        const tryReacquireDecisionLock = async (stage) => {
-          if (await ensureManualSyncLockForDecisionAction(stage)) {
-            recordSyncTraceEvent("manual_sync_lock_reacquired", {
-              scope: "manual_sync",
-              status: "running",
-              message: "手动同步选择动作已重新取得锁",
-              details: { stage },
-            });
-            return true;
-          }
-          resolveManualSync(false, {
-            status: "skipped",
-            reason: "manual_sync_busy",
-            stage,
-          });
-          return false;
-        };
-        const resolveWithLockLostNotice = (stage = "") => {
-          showMessage(MANUAL_SYNC_LOCK_LOST_MESSAGE, false);
-          resolveManualSync(false, {
-            status: "skipped",
-            reason: "lock_lost",
-            stage,
-          });
-        };
-        const handleManualLockLostError = (error) => {
-          if (error?.code !== SYNC_LOCK_LOST_CODE) {
-            return false;
-          }
-          resolveWithLockLostNotice(error?.syncLockStage || "unknown");
-          return true;
-        };
-        const fetchLatestValidatedRemoteForDecision = async (
-          stageSuffix,
-          emptyDataErrorMessage
-        ) => {
-          const { data: latestRawRemoteData, meta: latestMeta } =
-            await runWithManualSyncLockGuard(
-              `fetch_remote_data_${stageSuffix}`,
-              () => fetchRemoteData({ transport: manualSyncTransport })
-            );
-          if (Object.keys(latestRawRemoteData).length === 0) {
-            throw new Error(emptyDataErrorMessage);
-          }
-          const latestRemoteDataObject = await runWithManualSyncLockGuard(
-            `validate_remote_data_${stageSuffix}`,
-            () => migrateAndValidateRemoteData(latestRawRemoteData)
-          );
-          return {
-            remoteDataObject: latestRemoteDataObject,
-            remoteUpdatedAt:
-              typeof latestMeta?.updatedAt === "string"
-                ? latestMeta.updatedAt
-                : null,
-          };
-        };
-
-        if (!suppressInitialMessage) {
-          showMessage("正在检查云端数据...", null);
-        }
-
-        try {
-          const { data: rawRemoteData, meta } = await runWithManualSyncLockGuard(
-            "fetch_remote_data",
-            () => fetchRemoteData({ transport: manualSyncTransport })
-          );
-          remoteMetaUpdatedAt =
-            typeof meta?.updatedAt === "string" ? meta.updatedAt : undefined;
-
-          const remoteExists = Object.keys(rawRemoteData).length > 0;
-          recordSyncTraceEvent("manual_sync_remote_loaded", {
-            scope: "manual_sync",
-            status: "running",
-            message: "手动同步已读取云端数据",
-            details: {
-              remoteExists,
-              remoteUpdatedAt: remoteMetaUpdatedAt || "",
-              isInitialSetup,
-            },
-          });
-
-          // [优化] 如果是首次设置且本地为空环境，且云端有数据，则直接引导拉取
-          if (isInitialSetup && isLocalDataEmpty() && remoteExists) {
-            await runWithManualSyncLockGuard(
-              "validate_remote_data_for_initial_pull",
-              () => migrateAndValidateRemoteData(rawRemoteData)
-            );
-            const pullAction = {
-              text: "立即从云端恢复数据",
-              className: "s1p-confirm",
-              action: async () => {
-                if (!(await tryReacquireDecisionLock("initial_pull_recover"))) {
-                  return;
-                }
-                try {
-                  const {
-                    remoteDataObject: latestRemoteDataObj,
-                    remoteUpdatedAt: latestRemoteUpdatedAt,
-                  } = await fetchLatestValidatedRemoteForDecision(
-                    "initial_pull_confirm",
-                    "云端没有数据，无法恢复。"
-                  );
-
-                  const result = applyRemoteSnapshotToLocal({
-                    remoteDataObject: latestRemoteDataObj,
-                    origin: SYNC_REMOTE_APPLY_ORIGIN_OVERWRITE,
-                  });
-                  if (result.success) {
-                    const syncBaseline = await buildImportedSyncBaselineState({
-                      remoteDataObject: latestRemoteDataObj,
-                      remoteUpdatedAt: latestRemoteUpdatedAt,
-                    });
-                    GM_setValue("s1p_last_sync_timestamp", Date.now());
-                    noteManualSuccess(
-                      "initial_pull_recover",
-                      syncBaseline,
-                      {
-                        remoteWriter: latestRemoteDataObj.lastWriter || null,
-                      }
-                    );
-                    showMessage("恢复成功！页面即将刷新。", true);
-                    setTimeout(() => {
-                      location.reload();
-                    }, 1200);
-                    resolveManualSync(true);
-                  } else {
-                    noteManualFailure(result.message);
-                    showMessage(`恢复失败: ${result.message}`, false);
-                    resolveManualSync(false);
-                  }
-                } catch (error) {
-                  if (handleManualLockLostError(error)) {
-                    return;
-                  }
-                  noteManualFailure(error?.message || "恢复失败");
-                  showMessage(`恢复失败: ${error?.message || "未知错误"}`, false);
-                  resolveManualSync(false);
-                }
-              },
-            };
-            const cancelAction = {
-              text: "暂不恢复",
-              className: "s1p-cancel",
-              action: () => {
-                showMessage("已跳过数据恢复。", null);
-                resolveManualSync(null);
-              },
-            };
-            releaseManualSyncLockForDecision();
-            recordSyncTraceEvent("manual_sync_waiting_user_choice", {
-              scope: "manual_sync",
-              status: "waiting",
-              message: "初始化同步等待用户确认是否从云端恢复",
-              details: { choice: "initial_pull_recover" },
-            });
-            createAdvancedConfirmationModal(
-              "初始化 S1 Plus 同步",
-              "检测到这台电脑尚无本地数据，但云端已有备份，是否立即从云端恢复您的配置？",
-              [pullAction, cancelAction],
-              withManualSyncModalOptions({
-                modalClassName: "s1p-sync-modal",
-                contentSize: "expanded",
-                onDismiss: () => {
-                  resolveManualSync(null);
-                },
-              })
-            );
-            return;
-          }
-
-          if (!remoteExists) {
-            const pushAction = {
-              text: "推送本地数据到云端",
-              className: "s1p-confirm",
-              action: async () => {
-                if (!(await tryReacquireDecisionLock("initial_push_seed"))) {
-                  return;
-                }
-                showMessage("正在向云端推送数据...", null);
-                try {
-                  captureManualCoveredContentGeneration();
-                  const localData = await runWithManualSyncLockGuard(
-                    "export_local_data_initial_push",
-                    () => exportLocalDataObject()
-                  );
-                  const pushResult = await runWithManualSyncLockGuard(
-                    "push_initial_local_data",
-                    () =>
-                      pushRemoteData(localData, {
-                        expectedRemoteUpdatedAt: remoteMetaUpdatedAt,
-                        transport: manualSyncTransport,
-                        writerContext: {
-                          action: "initial_push_seed",
-                          syncMode: "manual",
-                          threadId: getCurrentThreadId() || "",
-                        },
-                        settingsSnapshot: settings,
-                      })
-                  );
-                  GM_setValue("s1p_last_sync_timestamp", Date.now());
-                  GM_setValue("s1p_last_manual_sync_info", {
-                    action: "push",
-                    timestamp: Date.now(),
-                  });
-                  noteManualSuccess("initial_push_seed", buildSyncBaselineStateForDataPair({
-                    localDataObject: localData,
-                    remoteUpdatedAt: pushResult?.updatedAt || null,
-                  }), {
-                    remoteWriter: pushResult?.writerMetadata || null,
-                  });
-                  showMessage("推送成功！已初始化云端备份。", true);
-                  resolveManualSync(true);
-                } catch (e) {
-                  if (e?.code === REMOTE_VERSION_CONFLICT_CODE) {
-                    noteManualConflict("remote_changed_before_initial_push");
-                    showMessage(
-                      "推送失败：云端数据已变化，请重新发起全局手动同步。",
-                      false
-                    );
-                    resolveManualSync(false);
-                    return;
-                  }
-                  noteManualFailure(e.message);
-                  showMessage(`推送失败: ${e.message}`, false);
-                  resolveManualSync(false);
-                }
-              },
-            };
-            const cancelAction = {
-              text: "取消",
-              className: "s1p-cancel",
-              action: () => {
-                showMessage("操作已取消。", null);
-                resolveManualSync(null);
-              },
-            };
-            releaseManualSyncLockForDecision();
-            recordSyncTraceEvent("manual_sync_waiting_user_choice", {
-              scope: "manual_sync",
-              status: "waiting",
-              message: "初始化同步等待用户确认是否推送本地数据",
-              details: { choice: "initial_push_seed" },
-            });
-            createAdvancedConfirmationModal(
-              "初始化云端同步",
-              "<p>检测到云端备份为空，是否将当前本地数据作为初始版本推送到云端？</p>",
-              [pushAction, cancelAction],
-              withManualSyncModalOptions({
-                modalClassName: "s1p-sync-modal",
-                contentSize: "expanded",
-                allowBodyHtml: true,
-                onDismiss: () => {
-                  resolveManualSync(null);
-                },
-              })
-            );
-            return;
-          }
-
-          const remote = await runWithManualSyncLockGuard(
-            "validate_remote_data",
-            () => migrateAndValidateRemoteData(rawRemoteData)
-          );
-          captureManualCoveredContentGeneration();
-          const localDataObject = await runWithManualSyncLockGuard(
-            "export_local_data",
-            () => exportLocalDataObject()
-          );
-          const versionDecision = decideSyncActionByVersion({
-            localDataObject,
-            remoteDataObject: remote,
-            remoteUpdatedAt: remoteMetaUpdatedAt,
-          });
-          const currentThreadId = getCurrentThreadId();
-          const pendingCleanupInfo = getPendingCleanupInfo();
-          const decisionDiagnostics = {
-            localHash: shortHashForLog(localDataObject.contentHash),
-            remoteHash: shortHashForLog(remote.contentHash),
-            baselineHash: shortHashForLog(getSyncBaselineState()?.contentHash),
-            cleanupInfo: pendingCleanupInfo,
-            threadId: currentThreadId || "",
-            remoteWriter: remote.lastWriter || null,
-          };
-          recordSyncTraceEvent("manual_sync_decision", {
-            scope: "manual_sync",
-            status: "running",
-            message: "手动同步决策完成",
-            details: {
-              action: versionDecision.action || "",
-              reason: versionDecision.reason || "",
-              localNewer: versionDecision.localNewer === true,
-              remoteUpdatedAt: remoteMetaUpdatedAt || "",
-              ...decisionDiagnostics,
-            },
-          });
-
-          if (versionDecision.action === "no_change") {
-            clearPendingCleanupInfo();
-            showMessage("数据已是最新，无需同步。", true);
-            GM_setValue("s1p_last_sync_timestamp", Date.now());
-            noteManualSuccess(
-              "no_change",
-              buildSyncBaselineStateForDataPair({
-                localDataObject,
-                remoteDataObject: remote,
-                remoteUpdatedAt: remoteMetaUpdatedAt || null,
-              }),
-              decisionDiagnostics
-            );
-            return resolveManualSync(true);
-          }
-
-          const localNewer = versionDecision.localNewer === true;
-          const activeConflictPause = getActiveAutoSyncConflictPause();
-          const cleanupShortcutDecision = await evaluateCleanupSyncShortcut({
-            pendingCleanupInfo,
-            localDataObject,
-            remoteDataObject: remote,
-            versionDecision,
-            currentThreadId,
-            activeConflictPause,
-          });
-
-          if (pendingCleanupInfo && !cleanupShortcutDecision.allowed) {
-            console.log("S1 Plus (Sync): cleanup shortcut guard blocked.", {
-              reason: cleanupShortcutDecision.reason,
-              source: pendingCleanupInfo.source,
-              currentThreadId: currentThreadId || "",
-              deletedCount: pendingCleanupInfo.deletedCount,
-            });
-            saveSyncDiagnostics(
-              mergeSyncDiagnosticsContext(getSyncDiagnostics(), {
-                ...buildManualSyncDiagnosticsContext(decisionDiagnostics),
-                syncResultKind: "blocked",
-                syncResultCode: "cleanup_shortcut_rejected",
-                syncBlockKind: "cleanup_guard",
-                syncBlockReason: cleanupShortcutDecision.reason,
-              })
-            );
-          }
-
-          if (cleanupShortcutDecision.allowed) {
-            const cleanupMessages = getCleanupSyncMessageBundle(
-              cleanupShortcutDecision.cleanupInfo
-            );
-            console.log(
-              "S1 Plus (Sync): cleanup provenance guard passed, executing cleanup shortcut push.",
-              {
-                source: cleanupShortcutDecision.cleanupInfo?.source || "",
-                currentThreadId: currentThreadId || "",
-                deletedCount: cleanupShortcutDecision.cleanupInfo?.deletedCount || 0,
-              }
-            );
-            showMessage(cleanupMessages.syncingMessage, null);
-            try {
-              const pushResult = await runWithManualSyncLockGuard(
-                "push_cleanup_auto_sync",
-                () =>
-                  pushRemoteData(localDataObject, {
-                    expectedRemoteUpdatedAt: remoteMetaUpdatedAt,
-                    transport: manualSyncTransport,
-                    writerContext: {
-                      action: "cleanup_shortcut_push",
-                      syncMode: "manual",
-                      threadId: getCurrentThreadId() || "",
-                    },
-                    settingsSnapshot: settings,
-                  })
-              );
-              clearPendingCleanupInfo();
-              GM_setValue("s1p_last_sync_timestamp", Date.now());
-              GM_setValue("s1p_last_manual_sync_info", {
-                action: "push",
-                timestamp: Date.now(),
-              });
-              noteManualSuccess(
-                "cleanup_shortcut_push",
-                buildSyncBaselineStateForDataPair({
-                  localDataObject,
-                  remoteUpdatedAt: pushResult?.updatedAt || null,
-                }),
-                {
-                  ...decisionDiagnostics,
-                  remoteWriter: pushResult?.writerMetadata || null,
-                }
-              );
-              showMessage(cleanupMessages.successMessage, true);
-              return resolveManualSync(true);
-            } catch (e) {
-              if (e?.code === REMOTE_VERSION_CONFLICT_CODE) {
-                noteManualConflict(
-                  "remote_changed_before_cleanup_push",
-                  decisionDiagnostics
-                );
-                showMessage(
-                  "自动推送失败：云端数据已变化，请重新发起全局手动同步。",
-                  false
-                );
-                return resolveManualSync(false);
-              }
-              noteManualFailure(e.message, decisionDiagnostics);
-              showMessage(`自动推送失败: ${e.message}`, false);
-              return resolveManualSync(false);
-            }
-          }
-
-          // 当在帖子内且只有当前帖子的阅读进度变化时，自动处理。
-          if (
-            currentThreadId &&
-            !getIsInitialSyncInProgress() &&
-            (versionDecision.action === "push" || versionDecision.action === "pull") &&
-            localDataObject.baseContentHash === remote.baseContentHash
-          ) {
-            if (localNewer) {
-              showMessage(
-                "阅读进度已更新，正在自动推送到云端...",
-                null
-              );
-              try {
-                const pushResult = await runWithManualSyncLockGuard(
-                  "push_smart_progress",
-                  () =>
-                    pushRemoteData(localDataObject, {
-                      expectedRemoteUpdatedAt: remoteMetaUpdatedAt,
-                      transport: manualSyncTransport,
-                      writerContext: {
-                        action: "smart_progress_push",
-                        syncMode: "manual",
-                        threadId: getCurrentThreadId() || "",
-                      },
-                      settingsSnapshot: settings,
-                    })
-                );
-                GM_setValue("s1p_last_sync_timestamp", Date.now());
-                noteManualSuccess(
-                  "smart_progress_push",
-                  buildSyncBaselineStateForDataPair({
-                    localDataObject,
-                    remoteUpdatedAt: pushResult?.updatedAt || null,
-                }),
-                  {
-                    ...decisionDiagnostics,
-                    remoteWriter: pushResult?.writerMetadata || null,
-                  }
-                );
-                showMessage("已将本地最新进度推送到云端。", true);
-                return resolveManualSync(true);
-              } catch (e) {
-                if (e?.code === REMOTE_VERSION_CONFLICT_CODE) {
-                  noteManualConflict(
-                    "remote_changed_before_smart_push",
-                    decisionDiagnostics
-                  );
-                  showMessage(
-                    "自动推送失败：云端数据已变化，请重新发起全局手动同步。",
-                    false
-                  );
-                  return resolveManualSync(false);
-                }
-                noteManualFailure(e.message, decisionDiagnostics);
-                showMessage(`自动推送失败: ${e.message}`, false);
-                return resolveManualSync(false);
-              }
-            } else {
-              showMessage("正在合并云端数据与当前阅读进度...", null);
-              const { payload: mergedPayload, contentHash: mergedContentHash } =
-                await runWithManualSyncLockGuard(
-                  "build_smart_merge_pull_payload",
-                  () => buildMergedReadProgressPayload(localDataObject, remote)
-                );
-              const pushResult = await runWithManualSyncLockGuard(
-                "push_smart_merge_pull_payload",
-                () =>
-                  pushRemoteData(mergedPayload, {
-                    expectedRemoteUpdatedAt: remoteMetaUpdatedAt,
-                    transport: manualSyncTransport,
-                    writerContext: {
-                      action: "smart_merge_pull",
-                      syncMode: "manual",
-                      threadId: getCurrentThreadId() || "",
-                    },
-                    settingsSnapshot: settings,
-                  })
-              );
-              assertManualSyncLockOwned("smart_merge_pull_import");
-              applyRemoteSnapshotToLocal({
-                origin: SYNC_REMOTE_APPLY_ORIGIN_MERGED_PAYLOAD,
-                mergedPayload,
-              });
-              GM_setValue("s1p_last_sync_timestamp", Date.now());
-              noteManualSuccess(
-                "smart_merge_pull",
-                buildSyncBaselineStateForDataPair({
-                  localDataObject: mergedPayload,
-                  remoteUpdatedAt: pushResult?.updatedAt || null,
-                }),
-                {
-                  ...decisionDiagnostics,
-                  remoteWriter: pushResult?.writerMetadata || null,
-                }
-              );
-              applyAutoPullRefreshPolicy({
-                action: "merged_read_progress",
-                reason: "manual_smart_merge_pull",
-                messages: createAutoPullRefreshMessages(
-                  "已保留并合并最新阅读进度。正在刷新页面...",
-                  "已保留并合并最新阅读进度。"
-                ),
-              });
-              return resolveManualSync(true);
-            }
-          }
-          // --- 阅读进度自动处理结束 ---
-
-          // 如果以上自动处理未通过，则进入手动选择流程
-          const isConflict = versionDecision.action === "conflict";
-          if (isConflict) {
-            noteManualConflict(
-              versionDecision.reason || "manual_decision_required",
-              decisionDiagnostics
-            );
-          }
-          const bodyHtml = createSyncComparisonHtml(
-            localDataObject,
-            remote,
-            isConflict,
-            pendingCleanupInfo,
-            versionDecision,
-            {
-              currentThreadId,
-              conflictPauseState: activeConflictPause,
-            }
-          );
-          const pullAction = {
-            text: "从云端拉取",
-            className: "s1p-confirm",
-            action: async () => {
-              if (!(await tryReacquireDecisionLock("manual_pull_choice"))) {
-                return;
-              }
-              try {
-                const {
-                  remoteDataObject: latestRemote,
-                  remoteUpdatedAt: latestRemoteUpdatedAt,
-                } = await fetchLatestValidatedRemoteForDecision(
-                  "manual_pull_confirm",
-                  "云端没有数据，无法拉取。"
-                );
-                const result = applyRemoteSnapshotToLocal({
-                  remoteDataObject: latestRemote,
-                  origin: SYNC_REMOTE_APPLY_ORIGIN_OVERWRITE,
-                });
-                if (result.success) {
-                  const syncBaseline = await buildImportedSyncBaselineState({
-                    remoteDataObject: latestRemote,
-                    remoteUpdatedAt: latestRemoteUpdatedAt,
-                  });
-                  clearPendingCleanupInfo();
-                  GM_setValue("s1p_last_sync_timestamp", Date.now());
-                  GM_setValue("s1p_last_manual_sync_info", {
-                    action: "pull",
-                    timestamp: Date.now(),
-                  });
-                  noteManualSuccess(
-                    "manual_pull",
-                    syncBaseline,
-                    {
-                      ...decisionDiagnostics,
-                      remoteHash: shortHashForLog(latestRemote.contentHash),
-                      remoteWriter: latestRemote.lastWriter || null,
-                    }
-                  );
-                  showMessage(`拉取成功！页面即将刷新。`, true);
-                  setTimeout(() => {
-                    location.reload();
-                  }, 1200);
-                  resolveManualSync(true);
-                } else {
-                  noteManualFailure(result.message, decisionDiagnostics);
-                  showMessage(`导入失败: ${result.message}`, false);
-                  resolveManualSync(false);
-                }
-              } catch (error) {
-                if (handleManualLockLostError(error)) {
-                  return;
-                }
-                noteManualFailure(
-                  error?.message || "导入失败",
-                  decisionDiagnostics
-                );
-                showMessage(`导入失败: ${error?.message || "未知错误"}`, false);
-                resolveManualSync(false);
-              }
-            },
-          };
-          const pushAction = {
-            text: "向云端推送",
-            className: "s1p-confirm",
-            action: async () => {
-              if (!(await tryReacquireDecisionLock("manual_push_choice"))) {
-                return;
-              }
-              try {
-                const pushResult = await runWithManualSyncLockGuard(
-                  "push_manual_choice",
-                  () =>
-                    pushRemoteData(localDataObject, {
-                      expectedRemoteUpdatedAt: remoteMetaUpdatedAt,
-                      transport: manualSyncTransport,
-                      writerContext: {
-                        action: "manual_push",
-                        syncMode: "manual",
-                        threadId: getCurrentThreadId() || "",
-                      },
-                      settingsSnapshot: settings,
-                    })
-                );
-                clearPendingCleanupInfo();
-                GM_setValue("s1p_last_sync_timestamp", Date.now());
-                GM_setValue("s1p_last_manual_sync_info", {
-                  action: "push",
-                  timestamp: Date.now(),
-                });
-                noteManualSuccess(
-                  "manual_push",
-                  buildSyncBaselineStateForDataPair({
-                    localDataObject,
-                    remoteUpdatedAt: pushResult?.updatedAt || null,
-                }),
-                  {
-                    ...decisionDiagnostics,
-                    remoteWriter: pushResult?.writerMetadata || null,
-                  }
-                );
-                showMessage("推送成功！已更新云端备份。", true);
-                resolveManualSync(true);
-              } catch (e) {
-                if (e?.code === REMOTE_VERSION_CONFLICT_CODE) {
-                  noteManualConflict(
-                    "remote_changed_before_manual_push",
-                    decisionDiagnostics
-                  );
-                  showMessage(
-                    "推送失败：云端数据已变化，请重新发起全局手动同步。",
-                    false
-                  );
-                  resolveManualSync(false);
-                  return;
-                }
-                noteManualFailure(e.message, decisionDiagnostics);
-                showMessage(`推送失败: ${e.message}`, false);
-                resolveManualSync(false);
-              }
-            },
-          };
-          const cancelAction = {
-            text: "取消",
-            className: "s1p-cancel",
-            action: () => {
-              showMessage("操作已取消。", null);
-              resolveManualSync(null);
-            },
-          };
-          releaseManualSyncLockForDecision();
-          const preferredDirection = normalizeManualSyncPreferredDirection(
-            options?.preferredDirection
-          );
-          recordSyncTraceEvent("manual_sync_waiting_user_choice", {
-            scope: "manual_sync",
-            status: "waiting",
-            message: "手动同步等待用户选择拉取、推送或取消",
-            details: {
-              action: versionDecision.action || "",
-              reason: versionDecision.reason || "",
-              isConflict,
-              preferredDirection,
-            },
-          });
-          createAdvancedConfirmationModal(
-            preferredDirection === AUTO_SYNC_INDICATOR_OPERATION_PUSH
-              ? "手动同步选择（推送优先）"
-              : preferredDirection === AUTO_SYNC_INDICATOR_OPERATION_PULL
-                ? "手动同步选择（拉取优先）"
-                : "手动同步选择",
-            bodyHtml,
-            preferredDirection === AUTO_SYNC_INDICATOR_OPERATION_PUSH
-              ? [pushAction, pullAction, cancelAction]
-              : [pullAction, pushAction, cancelAction],
-            withManualSyncModalOptions({
-              modalClassName: "s1p-sync-modal",
-              contentSize: "expanded",
-              allowBodyHtml: true,
-              onDismiss: () => {
-                resolveManualSync(null);
-              },
-            })
-          );
-        } catch (error) {
-          if (handleManualLockLostError(error)) {
-            return;
-          }
-          const corruptionErrorMessage = "云端备份已损坏";
-          if (error?.message.includes(corruptionErrorMessage)) {
-            const forcePushAction = {
-              text: "强制推送，覆盖云端",
-              className: "s1p-confirm",
-              action: async () => {
-                if (
-                  !(await tryReacquireDecisionLock("manual_force_push_repair"))
-                ) {
-                  return;
-                }
-                try {
-                  captureManualCoveredContentGeneration();
-                  const localDataObjectForPush = await runWithManualSyncLockGuard(
-                    "export_local_data_force_repair",
-                    () => exportLocalDataObject()
-                  );
-                  const pushResult = await runWithManualSyncLockGuard(
-                    "push_force_repair",
-                    () =>
-                      pushRemoteData(localDataObjectForPush, {
-                        expectedRemoteUpdatedAt: remoteMetaUpdatedAt,
-                        transport: manualSyncTransport,
-                        writerContext: {
-                          action: "manual_force_push_repair",
-                          syncMode: "manual",
-                          threadId: getCurrentThreadId() || "",
-                        },
-                        settingsSnapshot: settings,
-                      })
-                  );
-                  GM_setValue("s1p_last_sync_timestamp", Date.now());
-                  GM_setValue("s1p_last_manual_sync_info", {
-                    action: "push",
-                    timestamp: Date.now(),
-                  });
-                  noteManualSuccess("manual_force_push_repair", buildSyncBaselineStateForDataPair({
-                    localDataObject: localDataObjectForPush,
-                    remoteUpdatedAt: pushResult?.updatedAt || null,
-                  }), {
-                    remoteWriter: pushResult?.writerMetadata || null,
-                  });
-                  showMessage("推送成功！已使用本地数据修复云端备份。", true);
-                  resolveManualSync(true);
-                } catch (e) {
-                  if (e?.code === REMOTE_VERSION_CONFLICT_CODE) {
-                    noteManualConflict("remote_changed_before_repair_push");
-                    showMessage(
-                      "强制推送失败：云端数据已变化，请重新发起全局手动同步。",
-                      false
-                    );
-                    resolveManualSync(false);
-                    return;
-                  }
-                  noteManualFailure(e.message);
-                  showMessage(`强制推送失败: ${e.message}`, false);
-                  resolveManualSync(false);
-                }
-              },
-            };
-            const cancelAction = {
-              text: "暂不处理",
-              className: "s1p-cancel",
-              action: () => {
-                showMessage("操作已取消。云端备份仍处于损坏状态。", null);
-                resolveManualSync(null);
-              },
-            };
-            releaseManualSyncLockForDecision();
-            recordSyncTraceEvent("manual_sync_waiting_user_choice", {
-              scope: "manual_sync",
-              status: "waiting",
-              message: "云端备份损坏，等待用户确认是否强制修复",
-              details: { choice: "manual_force_push_repair" },
-            });
-            createAdvancedConfirmationModal(
-              "检测到云端备份损坏",
-              `<p class="s1p-sync-danger-text">云端备份文件校验失败，为保护数据已暂停同步。</p><p>是否用当前健康的本地数据强制覆盖云端损坏的备份？</p>`,
-              [forcePushAction, cancelAction],
-              withManualSyncModalOptions({
-                modalClassName: "s1p-sync-modal",
-                contentSize: "expanded",
-                allowBodyHtml: true,
-                onDismiss: () => {
-                  resolveManualSync(null);
-                },
-              })
-            );
-          } else {
-            noteManualFailure(error.message);
-            showMessage(`操作失败: ${error.message}`, false);
-            resolveManualSync(false);
-          }
-        }
-      })().catch((error) => {
-        if (error?.code === SYNC_LOCK_LOST_CODE) {
-          console.warn("S1 Plus: 手动同步因锁失效被中止。", {
-            mode: error?.syncLockMode || SYNC_LOCK_MODE_MANUAL,
-            stage: error?.syncLockStage || "unknown",
-          });
-          showMessage(MANUAL_SYNC_LOCK_LOST_MESSAGE, false);
-          resolveManualSync(false);
-          return;
-        }
-        const fallbackMessage = error?.message || "未知错误";
-        console.error("S1 Plus: 手动同步发生未捕获异常:", error);
-        recordSyncFailure(fallbackMessage, "manual");
-        updateLastSyncTimeDisplay();
-        showMessage(`操作失败: ${fallbackMessage}`, false);
-        resolveManualSync(false);
-      });
-    });
-
-    setManualSyncInFlightPromise(currentManualSyncPromise);
-    return currentManualSyncPromise.finally(() => {
-      stopManualSyncLockHeartbeat();
-      releaseManualSyncLock();
-      refreshAutoSyncIndicatorAfterManualLockRelease();
-      recordSyncTraceEvent("manual_sync_lock_released", {
-        scope: "manual_sync",
-        status: "released",
-        message: "手动同步已释放同步锁并刷新指示器",
-      });
-      manualSyncLockHeldByThisRun = false;
-      setManualSyncInFlightPromise(null);
-    });
-  };
-
-  const createAdvancedConfirmationModal = (
-    title,
-    bodyHtml,
-    buttons,
-    options = {}
-  ) => {
-    const {
-      modalClassName,
-      allowTitleHtml = false,
-      allowBodyHtml = false,
-      onDismiss = null,
-      useSettingsSecondaryModal = false,
-      contentSize = "default",
-    } = options;
-    const renderedTitle = allowTitleHtml
-      ? sanitizeAdvancedModalHtml(title)
-      : String(title ?? "");
-    const renderedBody = allowBodyHtml
-      ? sanitizeAdvancedModalHtml(bodyHtml)
-      : String(bodyHtml ?? "");
-
-    // [修改] 新弹窗创建前优雅关闭旧弹窗，避免覆盖导致的流程悬挂。
-    dismissExistingConfirmModal({ reason: "replaced", immediate: true });
-    const surfaceContext = resolveS1pModalSurfaceContext(
-      useSettingsSecondaryModal
-    );
-    const modal = document.createElement("div");
-    modal.className = buildS1pModalSurfaceClassName(
-      surfaceContext,
-      "s1p-confirm-modal"
-    );
-
-    // [新增] 如果传入了自定义类名，则添加到 modal 元素上
-    if (modalClassName) {
-      modal.classList.add(modalClassName);
-    }
-
-    const content = document.createElement("div");
-    content.className = buildS1pDialogContentClassName(
-      surfaceContext,
-      contentSize
-    );
-
-    const body = document.createElement("div");
-    body.className = "s1p-confirm-body";
-
-    const titleEl = document.createElement("div");
-    titleEl.className = "s1p-confirm-title";
-    if (allowTitleHtml) {
-      titleEl.innerHTML = renderedTitle;
-    } else {
-      titleEl.textContent = renderedTitle;
-    }
-
-    const subtitleEl = document.createElement("div");
-    subtitleEl.className = "s1p-confirm-subtitle";
-    if (allowBodyHtml) {
-      subtitleEl.innerHTML = renderedBody;
-    } else {
-      subtitleEl.textContent = renderedBody;
-    }
-
-    body.appendChild(titleEl);
-    body.appendChild(subtitleEl);
-
-    const footer = document.createElement("div");
-    footer.className = "s1p-confirm-footer s1p-centered";
-
-    const buttonEls = [];
-    buttons.forEach((btn) => {
-      const buttonEl = document.createElement("button");
-      buttonEl.className = "s1p-confirm-btn";
-      if (btn.className) {
-        buttonEl.classList.add(
-          ...String(btn.className)
-            .split(/\s+/)
-            .filter(Boolean)
-        );
-      }
-      buttonEl.textContent = String(btn.text || "");
-      footer.appendChild(buttonEl);
-      buttonEls.push(buttonEl);
-    });
-
-    content.appendChild(body);
-    content.appendChild(footer);
-    modal.appendChild(content);
-
-    let settled = false;
-    let closing = false;
-    const settleDismiss = (reason = "dismissed") => {
-      if (settled) {
-        return;
-      }
-      settled = true;
-      if (typeof onDismiss === "function") {
-        try {
-          onDismiss(reason);
-        } catch (error) {
-          console.error("S1 Plus: 弹窗 onDismiss 执行失败。", error);
-        }
-      }
-    };
-
-    const closeModal = ({
-      reason = "dismissed",
-      invokeDismiss = true,
-      immediate = false,
-    } = {}) => {
-      if (closing) {
-        return;
-      }
-      if (invokeDismiss) {
-        settleDismiss(reason);
-      }
-      closing = true;
-      closeS1pModalSurface(modal, {
-        content,
-        surfaceContext,
-        immediate,
-        contentAnimationMs: 250,
-      });
-    };
-
-    modal.s1p_api = {
-      dismiss: ({ reason = "dismissed", immediate = false } = {}) =>
-        closeModal({ reason, immediate, invokeDismiss: true }),
-    };
-
-    const shouldCloseOnBackdropClick = createS1pModalBackdropClickGuard(modal);
-    modal.addEventListener("click", (e) => {
-      if (shouldCloseOnBackdropClick(e)) {
-        const cancelButton = modal.querySelector(".s1p-confirm-btn.s1p-cancel");
-        if (cancelButton) {
-          cancelButton.click();
-        } else {
-          closeModal({ reason: "overlay_click" });
-        }
-      }
-    });
-
-    buttons.forEach((btn, index) => {
-      const buttonEl = buttonEls[index];
-      if (!buttonEl) return;
-      buttonEl.addEventListener("click", () => {
-        settled = true;
-        try {
-          if (btn.action) {
-            btn.action();
-          }
-        } catch (error) {
-          console.error("S1 Plus: 弹窗按钮 action 执行失败。", error);
-        } finally {
-          closeModal({ invokeDismiss: false });
-        }
-      });
-    });
-
-    mountS1pModalSurface(modal, {
-      content,
-      surfaceContext,
-      contentAnimationMs: 250,
-    });
-    return modal;
-  };
-
-  const addBlockButtonsToThreadRows = (rows = []) => {
-    const THREAD_BLOCK_AUTHOR_TOOLTIP_TEXT = {
-      disabled: "开启后，确认时会同时屏蔽发帖人",
-      enabled: "已启用：确认时会同时屏蔽发帖人",
-    };
-    const setThreadBlockAuthorButtonSelectedState = (button, isSelected) => {
-      button.classList.toggle("s1p-selected", isSelected);
-      button.setAttribute("aria-pressed", isSelected ? "true" : "false");
-      button.dataset.fullTag = isSelected
-        ? THREAD_BLOCK_AUTHOR_TOOLTIP_TEXT.enabled
-        : THREAD_BLOCK_AUTHOR_TOOLTIP_TEXT.disabled;
-    };
-    const createThreadBlockAuthorButton = () => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className =
-        "s1p-confirm-action-btn s1p-thread-block-author-btn s1p-has-tooltip";
-      setThreadBlockAuthorButtonSelectedState(button, false);
-      setSanitizedIconHtml(button, TOOLBAR_ICONS.blockUser);
-      return button;
-    };
-    const blockThreadAuthor = async (authorId, authorName) => {
-      const currentSettings = getSettings();
-      if (currentSettings.enableUserBlocking !== true) {
-        showMessage("帖子已屏蔽。自动拉黑未执行：请先开启“用户屏蔽功能”。", false);
-        return;
-      }
-      if (!authorId || !authorName) {
-        showMessage("帖子已屏蔽。自动拉黑未执行：未能识别发帖人。", false);
-        return;
-      }
-
-      const blockedUsers = getBlockedUsers();
-      if (blockedUsers[authorId]) {
-        return;
-      }
-
-      const nativeSyncSucceeded = await blockUser(authorId, authorName);
-      const latestSettings = getSettings();
-      if (nativeSyncSucceeded) {
-        const message = latestSettings.syncWithNativeBlacklist
-          ? `已屏蔽帖子并拉黑作者 ${authorName}（已同步至论坛黑名单）。`
-          : `已屏蔽帖子并拉黑作者 ${authorName}。`;
-        showMessage(message, true);
-        return;
-      }
-      showMessage(
-        `已屏蔽帖子并拉黑作者 ${authorName}，但同步论坛黑名单失败。`,
-        false
-      );
-    };
-
-    if (!Array.isArray(rows) || rows.length === 0) return;
-
-    // 核心修复：注入一个空的表头单元格，以匹配内容行的列数。
-    // S1Plus 原脚本会给每个内容行动态添加一个“操作列”单元格，但没有给表头行添加，导致列数不匹配。
-    // 此代码通过给表头也添加一个对应的占位单元格，使得结构恢复一致，从而让浏览器能够正确对齐所有列。
-    const headerTr = document.querySelector("#threadlisttableid .th tr");
-    if (headerTr && !headerTr.querySelector(".s1p-header-placeholder")) {
-      const placeholderCell = document.createElement("td");
-      placeholderCell.className = "s1p-header-placeholder";
-      headerTr.appendChild(placeholderCell);
-    }
-
-    rows.forEach((row) => {
-      if (!(row instanceof Element) || !row.isConnected) return;
-
-      const tr = row.querySelector("tr");
-      if (
-        !tr ||
-        row.querySelector(".s1p-options-cell") ||
-        tr.classList.contains("ts") ||
-        tr.classList.contains("th")
-      )
-        return;
-
-      const titleElement = row.querySelector("th a.s.xst");
-      if (!titleElement) return;
-
-      const threadId = row.id.replace(/^(normalthread_|stickthread_)/, "");
-      const threadTitle = titleElement.textContent.trim();
-      const authorLink = row.querySelector('td.by cite a[href*="space-uid-"]');
-      const authorId = authorLink
-        ? extractUidFromProfileHref(authorLink.href)
-        : "";
-      const authorName = authorLink ? authorLink.textContent.trim() : "";
-
-      const optionsCell = document.createElement("td");
-      optionsCell.className = "s1p-options-cell";
-
-      const optionsBtn = document.createElement("div");
-      optionsBtn.className = "s1p-options-btn";
-      setCustomTooltip(optionsBtn, "屏蔽此贴");
-      setSanitizedIconHtml(
-        optionsBtn,
-        SVG_ICON_KEBAB
-      );
-
-      const optionsMenu = document.createElement("div");
-      optionsMenu.className = "s1p-options-menu s1p-confirm-wrapper";
-
-      const content = buildConfirmationMarkup("屏蔽该帖子吗？");
-      const confirmBar = content.querySelector(".s1p-confirm-bar");
-      const confirmSeparator = content.querySelector(".s1p-confirm-separator");
-      const blockAuthorBtn = createThreadBlockAuthorButton();
-      if (confirmBar && confirmSeparator) {
-        confirmBar.insertBefore(blockAuthorBtn, confirmSeparator);
-      }
-      optionsMenu.appendChild(content);
-
-      const cancelBtn = optionsMenu.querySelector(".s1p-cancel");
-      const confirmBtn = optionsMenu.querySelector(".s1p-confirm");
-      blockAuthorBtn.addEventListener("click", (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        const nextSelected = !blockAuthorBtn.classList.contains("s1p-selected");
-        setThreadBlockAuthorButtonSelectedState(blockAuthorBtn, nextSelected);
-      });
-
-      cancelBtn.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-
-        const parentCell = e.currentTarget.closest(".s1p-options-cell");
-        if (parentCell) {
-          optionsMenu.style.visibility = "hidden";
-          optionsMenu.style.opacity = "0";
-          parentCell.style.pointerEvents = "none";
-          setTimeout(() => {
-            optionsMenu.style.removeProperty("visibility");
-            optionsMenu.style.removeProperty("opacity");
-            parentCell.style.removeProperty("pointer-events");
-          }, 200);
-        }
-      });
-
-      confirmBtn.addEventListener("click", async (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        blockThread(threadId, threadTitle);
-
-        const shouldBlockAuthor = blockAuthorBtn.classList.contains("s1p-selected");
-        if (!shouldBlockAuthor) {
-          return;
-        }
-        await blockThreadAuthor(authorId, authorName);
-      });
-
-      const updateOptionsMenuDirection = () => {
-        // 根据当前可视空间动态决定左右方向，避免窄屏时菜单超出视口
-        const rect = optionsCell.getBoundingClientRect();
-        const menuWidth = optionsMenu.offsetWidth || 120;
-        const viewportPadding = 8;
-        const spaceOnLeft = rect.left;
-        const spaceOnRight = getS1pLayoutViewportWidth() - rect.right;
-        const shouldOpenRight =
-          spaceOnLeft < menuWidth + viewportPadding && spaceOnRight > spaceOnLeft;
-
-        optionsCell.classList.toggle("s1p-open-right", shouldOpenRight);
-      };
-
-      optionsBtn.addEventListener("mouseenter", updateOptionsMenuDirection);
-      optionsMenu.addEventListener("mouseenter", updateOptionsMenuDirection);
-      optionsCell.addEventListener("mouseleave", () =>
-        optionsCell.classList.remove("s1p-open-right")
-      );
-      updateOptionsMenuDirection();
-
-      optionsCell.appendChild(optionsBtn);
-      optionsCell.appendChild(optionsMenu);
-      tr.appendChild(optionsCell);
-
-      const separatorRow = document.querySelector("#separatorline > tr.ts");
-      if (separatorRow && separatorRow.childElementCount < 6) {
-        const emptyTd = document.createElement("td");
-        emptyTd.className = "s1p-separator-placeholder";
-        separatorRow.appendChild(emptyTd);
-      }
-    });
-  };
-
-  const addBlockButtonsToThreads = () => {
-    addBlockButtonsToThreadRows(
-      Array.from(
-        document.querySelectorAll(
-          'tbody[id^="normalthread_"], tbody[id^="stickthread_"]'
-        )
-      )
-    );
-  };
-
-  return {
-    getCurrentThreadId,
-    normalizeManualSyncPreferredDirection,
-    handleManualSync,
-    createAdvancedConfirmationModal,
-    addBlockButtonsToThreadRows,
-    addBlockButtonsToThreads,
-  };
-};
-
-const createUiAutoSignModule = ({
-  REMOTE_SYNC_REQUEST_TIMEOUT_MS,
+  collectChangedSettingPaths,
   createAdvancedConfirmationModal,
-  getCurrentLoggedInUid,
-  getIsAutoSignInFlight,
-  getIsS1NuxEnabled,
-  getS1pAutoSignRetryTimer,
-  getSettings,
-  getSettingsForWrite,
-  saveSettings,
-  setIsAutoSignInFlight,
-  setS1pAutoSignRetryTimer,
-  showMessage,
-}) => {
-  const handleNuxRecommendation = () => {
-    // 1. 如果已启用 NUX，则不执行任何操作
-    if (getIsS1NuxEnabled()) return false;
-
-    // 2. 检查用户是否在设置中关闭了推荐
-    const settings = getSettings();
-    if (!settings.recommendS1Nux) return false;
-
-    // 3. 频率控制：每7天最多推荐一次
-    const LAST_REC_KEY = "s1p_last_nux_recommendation_timestamp";
-    const lastRecommendationTimestamp = GM_getValue(LAST_REC_KEY, 0);
-    const now = Date.now();
-    const threeDaysInMillis = 7 * 24 * 60 * 60 * 1000;
-
-    if (now - lastRecommendationTimestamp < threeDaysInMillis) {
-      console.log(
-        "S1 Plus: S1 NUX recommendation throttled (less than 7 days ago)."
-      );
-      return false;
-    }
-
-    // 4. 创建并显示推荐弹窗
-    const bodyHtml = `
-        <p>检测到您尚未安装 <strong>S1 NUX</strong> 论坛美化扩展。</p>
-        <p>S1 Plus 与 S1 NUX 搭配使用可获得最佳论坛浏览体验，强烈推荐安装！</p>
-        <div class="s1p-notice s1p-notice-top16 s1p-notice-gap8">
-             <div class="s1p-notice-icon"></div>
-             <div class="s1p-notice-content">
-                <a href="https://stage1st.com/2b/thread-1826103-1-2.html" target="_blank" rel="noopener noreferrer">点击此处，了解 S1 NUX 详情</a>
-                <p>一个由 S1 用户创作的、旨在优化论坛视觉和交互的 CSS 样式扩展。</p>
-             </div>
-        </div>
-    `;
-
-    const installButton = {
-      text: "前往安装",
-      className: "s1p-confirm",
-      action: () => {
-        GM_openInTab("https://userstyles.world/style/539", true);
-        const currentSettings = getSettingsForWrite();
-        if (currentSettings.recommendS1Nux) {
-          currentSettings.recommendS1Nux = false;
-          saveSettings(currentSettings);
-        }
-      },
-    };
-
-    const disableButton = {
-      text: "不再提示",
-      className: "s1p-cancel",
-      action: () => {
-        const currentSettings = getSettingsForWrite();
-        currentSettings.recommendS1Nux = false;
-        saveSettings(currentSettings);
-        showMessage("好的，将不再为您推荐 S1 NUX。", true);
-      },
-    };
-
-    // [核心修改] 调用时传入 modalClassName
-    createAdvancedConfirmationModal(
-      "S1 Plus 体验升级推荐",
-      bodyHtml,
-      [disableButton, installButton],
-      { modalClassName: "s1p-nux-recommend-modal", allowBodyHtml: true }
-    );
-
-    // 5. 更新推荐时间戳
-    GM_setValue(LAST_REC_KEY, now);
-    return true;
-  };
-
-  const S1P_FORUM_TIMEZONE_OFFSET_MINUTES = 8 * 60;
-  const getS1pForumDateKey = (timestamp = Date.now()) => {
-    const forumNow = new Date(
-      timestamp + S1P_FORUM_TIMEZONE_OFFSET_MINUTES * 60 * 1000
-    );
-    return forumNow.getUTCFullYear() + "-" + (forumNow.getUTCMonth() + 1) + "-" + forumNow.getUTCDate();
-  };
-
-  const normalizeS1pSignAttemptState = (rawAttemptState) =>
-    rawAttemptState && typeof rawAttemptState === "object"
-      ? rawAttemptState
-      : typeof rawAttemptState === "string"
-        ? { date: rawAttemptState, nextRetryAt: 0, failCount: 1 }
-        : null;
-
-  const getS1pAutoSignResponseText = (response) => {
-    if (!response) return "";
-    if (typeof response.responseText === "string") {
-      return response.responseText;
-    }
-    if (typeof response.response === "string") {
-      return response.response;
-    }
-    return "";
-  };
-
-  const isS1pAutoSignSuccessResponse = (response) => {
-    const status = Number(response && response.status);
-    if (!(status >= 200 && status < 300)) {
-      return false;
-    }
-    const responseText = getS1pAutoSignResponseText(response).replace(
-      /\s+/g,
-      ""
-    );
-    if (!responseText) {
-      return false;
-    }
-    if (
-      /请先登录|請先登錄|需要登录|需要登錄|未登录|未登錄|抱歉|失败|失敗|错误|錯誤|非法|禁止/.test(
-        responseText
-      )
-    ) {
-      return false;
-    }
-    return /签到成功|簽到成功|已签到|已簽到|已經簽到|已经签到|今日已签|今天已签|今日簽到|今天簽到/.test(
-      responseText
-    );
-  };
-
-  const getS1pFormhash = () => {
-    const formhashInput = document.querySelector('input[name="formhash"]');
-    if (
-      formhashInput instanceof HTMLInputElement &&
-      formhashInput.value
-    ) {
-      return formhashInput.value;
-    }
-    const formhashLink = document.querySelector('a[href*="formhash="]');
-    if (formhashLink instanceof HTMLAnchorElement) {
-      try {
-        const formhash = new URL(formhashLink.href).searchParams.get(
-          "formhash"
-        );
-        if (formhash) {
-          return formhash;
-        }
-      } catch (error) {
-        // Ignore malformed links and fall through to the current URL.
-      }
-    }
-    try {
-      const formhash = new URL(window.location.href).searchParams.get(
-        "formhash"
-      );
-      if (formhash) {
-        return formhash;
-      }
-    } catch (error) {
-      // Ignore malformed current URLs.
-    }
-    return "";
-  };
-
-  const getS1pAutoSignUrl = (checkinLink) => {
-    let url = null;
-    try {
-      url = new URL(
-        checkinLink
-          ? checkinLink.href
-          : "study_daily_attendance-daily_attendance.html",
-        window.location.href
-      );
-    } catch (error) {
-      return checkinLink ? checkinLink.href : "";
-    }
-    if (!url.searchParams.get("formhash")) {
-      const formhash = getS1pFormhash();
-      if (formhash) {
-        url.searchParams.set("formhash", formhash);
-      }
-    }
-    if (!checkinLink && !url.searchParams.get("formhash")) {
-      return "";
-    }
-    if (url.searchParams.get("formhash") && !url.searchParams.get("inajax")) {
-      url.searchParams.set("inajax", "1");
-    }
-    return url.href;
-  };
-
-  const clearS1pAutoSignRetryTimer = () => {
-    if (getS1pAutoSignRetryTimer() !== null) {
-      window.clearTimeout(getS1pAutoSignRetryTimer());
-      setS1pAutoSignRetryTimer(null);
-    }
-  };
-
-  const scheduleS1pAutoSignRetry = (delayMs = 0) => {
-    clearS1pAutoSignRetryTimer();
-    const safeDelayMs = Math.max(0, Number(delayMs) || 0);
-    if (safeDelayMs <= 0) {
-      return;
-    }
-    setS1pAutoSignRetryTimer(
-      window.setTimeout(() => {
-        setS1pAutoSignRetryTimer(null);
-        autoSign();
-      }, safeDelayMs + 250)
-    );
-  };
-
-  /**
-   * [修改] 自动签到 (V2 - 支持多账号)
-   * 修正了多账号切换时，签到记录互相干扰的问题。
-   */
-  function autoSign() {
-    if (getIsAutoSignInFlight()) {
-      return;
-    }
-
-    const checkinLink = document.querySelector(
-      'a[href*="study_daily_attendance-daily_attendance.html"]'
-    );
-    const hasLoginLink = Boolean(
-      document.querySelector('#um strong.vwmy a[href*="space-uid-"]')
-    );
-    if (!checkinLink && !hasLoginLink) {
-      return;
-    }
-
-    // --- [新增] 获取当前用户UID ---
-    const uid = getCurrentLoggedInUid(true);
-    if (!uid) {
-      // 如果没有UID（未登录），则不执行签到
-      return;
-    }
-    const signedDateKey = `signedDate_${uid}`; // <-- [修改] Key 变为 per-user
-    const signAttemptDateKey = `signedAttemptDate_${uid}`;
-    // ----------------------------
-
-    const nowTs = Date.now();
-    const date = getS1pForumDateKey(nowTs);
-    const signedDate = GM_getValue(signedDateKey); // <-- [修改]
-    const rawAttemptState = GM_getValue(signAttemptDateKey, null);
-    const attemptState = normalizeS1pSignAttemptState(rawAttemptState);
-
-    if (signedDate === date) {
-      if (checkinLink) {
-        checkinLink.style.display = "none";
-      }
-      return;
-    }
-
-    if (attemptState && attemptState.date === date) {
-      const nextRetryAt = Number(attemptState.nextRetryAt) || 0;
-      if (nextRetryAt > nowTs) {
-        return;
-      }
-    }
-
-    const signUrl = getS1pAutoSignUrl(checkinLink);
-    if (!signUrl) {
-      return;
-    }
-
-    const hideCheckinLink = () => {
-      if (checkinLink) {
-        checkinLink.style.display = "none";
-      }
-    };
-
-    const setAttemptState = (failCount = 0, delayMs = 0) => {
-      const safeFailCount = Math.max(0, Number(failCount) || 0);
-      const nowForRetry = Date.now();
-      GM_setValue(signAttemptDateKey, {
-        date,
-        failCount: safeFailCount,
-        nextRetryAt: Math.max(0, nowForRetry + Math.max(0, delayMs)),
-      });
-    };
-
-    const scheduleRetryAfterFailure = () => {
-      const latestState = normalizeS1pSignAttemptState(
-        GM_getValue(signAttemptDateKey, null)
-      );
-      const previousFailCount =
-        latestState && latestState.date === date
-          ? Number(latestState.failCount) || 0
-          : 0;
-      const nextFailCount = previousFailCount + 1;
-      const baseDelay = 3 * 60 * 1000;
-      const cappedDelay = 60 * 60 * 1000;
-      const delayMs = Math.min(
-        cappedDelay,
-        baseDelay * Math.pow(2, Math.max(0, nextFailCount - 1))
-      );
-      setAttemptState(nextFailCount, delayMs);
-      scheduleS1pAutoSignRetry(delayMs);
-    };
-
-    const requestAutoSign = (done) => {
-      let settled = false;
-      const finish = () => {
-        if (settled) {
-          return;
-        }
-        settled = true;
-        if (typeof done === "function") {
-          done();
-        }
-      };
-
-      const latestSignedDate = GM_getValue(signedDateKey);
-      if (latestSignedDate === date) {
-        hideCheckinLink();
-        finish();
-        return;
-      }
-
-      const latestAttemptState = normalizeS1pSignAttemptState(
-        GM_getValue(signAttemptDateKey, null)
-      );
-      if (latestAttemptState && latestAttemptState.date === date) {
-        const latestNextRetryAt =
-          Number(latestAttemptState.nextRetryAt) || 0;
-        if (latestNextRetryAt > Date.now()) {
-          finish();
-          return;
-        }
-      }
-
-      clearS1pAutoSignRetryTimer();
-      const previousFailCount =
-        latestAttemptState && latestAttemptState.date === date
-          ? Number(latestAttemptState.failCount) || 0
-          : 0;
-      setAttemptState(previousFailCount, 2 * 60 * 1000);
-
-      try {
-        GM_xmlhttpRequest({
-          method: "GET",
-          url: signUrl,
-          timeout: REMOTE_SYNC_REQUEST_TIMEOUT_MS,
-          onload: function (response) {
-            if (isS1pAutoSignSuccessResponse(response)) {
-              GM_setValue(signedDateKey, date);
-              GM_deleteValue(signAttemptDateKey);
-              hideCheckinLink();
-              clearS1pAutoSignRetryTimer();
-              console.log(
-                `S1 Plus: Auto check-in for UID ${uid} confirmed. Status:`,
-                response.status
-              );
-              finish();
-              return;
-            }
-            const responseText = getS1pAutoSignResponseText(response);
-            console.warn(
-              `S1 Plus: Auto check-in for UID ${uid} returned unconfirmed response. Status:`,
-              response.status,
-              responseText ? responseText.slice(0, 160) : ""
-            );
-            scheduleRetryAfterFailure();
-            finish();
-          },
-          onerror: function (response) {
-            console.error(
-              `S1 Plus: Auto check-in for UID ${uid} failed.`,
-              response
-            );
-            scheduleRetryAfterFailure();
-            finish();
-          },
-          ontimeout: function () {
-            console.error(
-              `S1 Plus: Auto check-in for UID ${uid} timed out.`
-            );
-            scheduleRetryAfterFailure();
-            finish();
-          },
-        });
-      } catch (error) {
-        console.error(
-          `S1 Plus: Auto check-in for UID ${uid} could not be started.`,
-          error
-        );
-        scheduleRetryAfterFailure();
-        finish();
-      }
-    };
-
-    setIsAutoSignInFlight(true);
-    const releaseAutoSignFlight = () => {
-      setIsAutoSignInFlight(false);
-    };
-
-    if (
-      typeof navigator !== "undefined" &&
-      navigator.locks &&
-      typeof navigator.locks.request === "function"
-    ) {
-      try {
-        navigator.locks
-          .request(
-            `s1p_auto_sign_${uid}`,
-            { ifAvailable: true },
-            (lock) => {
-              if (!lock) {
-                releaseAutoSignFlight();
-                return undefined;
-              }
-              return new Promise((resolve) => {
-                requestAutoSign(() => {
-                  releaseAutoSignFlight();
-                  resolve();
-                });
-              });
-            }
-          )
-          .catch((error) => {
-            console.error(
-              `S1 Plus: Auto check-in for UID ${uid} lock failed, falling back to direct request.`,
-              error
-            );
-            requestAutoSign(releaseAutoSignFlight);
-          });
-      } catch (error) {
-        console.error(
-          `S1 Plus: Auto check-in for UID ${uid} lock failed, falling back to direct request.`,
-          error
-        );
-        requestAutoSign(releaseAutoSignFlight);
-      }
-      return;
-    }
-
-    requestAutoSign(releaseAutoSignFlight);
-  }
-
-  /*__S1P_TEST_HOOK_12__*/
-
-  return {
-    handleNuxRecommendation,
-    autoSign,
-  };
-};
-
-const createUiFloatingControlsModule = ({
-  S1P_STATIC_ICONS,
-  isS1pReducedMotionPreferred,
-  setCustomTooltip,
-  setSanitizedIconHtml,
-}) => {
-  // [修改] 将设置项重命名为 enhanceFloatingControls
-  const FLOATING_CONTROLS_OPEN_CLASS = "s1p-floating-controls-open";
-  const floatingControlsInteractionCleanupMap = new WeakMap();
-  const FLOATING_CONTROLS_CLOSE_DELAY_MS = 180;
-  const bindFloatingControlsHoverInteraction = (wrapper, handle, panel) => {
-    if (
-      !(wrapper instanceof HTMLElement) ||
-      !(handle instanceof HTMLElement) ||
-      !(panel instanceof HTMLElement)
-    ) {
-      return;
-    }
-    const previousCleanup = floatingControlsInteractionCleanupMap.get(wrapper);
-    if (typeof previousCleanup === "function") {
-      previousCleanup();
-    }
-    let closeTimer = 0;
-    let isPinnedOpen = false;
-    const pointerInsideSources = new Set();
-    const disposers = [];
-    const addListener = (target, type, listener, options) => {
-      target.addEventListener(type, listener, options);
-      disposers.push(() => target.removeEventListener(type, listener, options));
-    };
-    const isNodeInsideFloatingControls = (node) =>
-      node instanceof Node && wrapper.contains(node);
-    const isPointerInsideFloatingControls = () =>
-      pointerInsideSources.size > 0;
-    const clearCloseTimer = () => {
-      if (!closeTimer) {
-        return;
-      }
-      window.clearTimeout(closeTimer);
-      closeTimer = 0;
-    };
-    const setOpenState = (isOpen) => {
-      wrapper.classList.toggle(FLOATING_CONTROLS_OPEN_CLASS, isOpen);
-      handle.setAttribute("aria-expanded", isOpen ? "true" : "false");
-    };
-    const scheduleOpen = () => {
-      clearCloseTimer();
-      if (wrapper.classList.contains(FLOATING_CONTROLS_OPEN_CLASS)) {
-        return;
-      }
-      setOpenState(true);
-    };
-    const closeImmediately = () => {
-      clearCloseTimer();
-      setOpenState(false);
-    };
-    const scheduleClose = ({ immediate = false } = {}) => {
-      if (isPinnedOpen || isPointerInsideFloatingControls()) {
-        return;
-      }
-      if (!wrapper.classList.contains(FLOATING_CONTROLS_OPEN_CLASS)) {
-        return;
-      }
-      if (immediate) {
-        closeImmediately();
-        return;
-      }
-      if (closeTimer) {
-        return;
-      }
-      closeTimer = window.setTimeout(() => {
-        closeTimer = 0;
-        if (!wrapper.isConnected) {
-          return;
-        }
-        if (isPinnedOpen) {
-          return;
-        }
-        if (isPointerInsideFloatingControls()) {
-          return;
-        }
-        setOpenState(false);
-      }, FLOATING_CONTROLS_CLOSE_DELAY_MS);
-    };
-    const markPointerEnter = (source) => {
-      pointerInsideSources.add(source);
-      scheduleOpen();
-    };
-    const markPointerLeave = (source, event) => {
-      pointerInsideSources.delete(source);
-      const nextTarget = event.relatedTarget;
-      if (isNodeInsideFloatingControls(nextTarget)) {
-        return;
-      }
-      scheduleClose();
-    };
-    const supportsPointerEvents =
-      typeof window !== "undefined" && typeof window.PointerEvent === "function";
-    const openEventName = supportsPointerEvents ? "pointerenter" : "mouseenter";
-    const leaveEventName = supportsPointerEvents ? "pointerleave" : "mouseleave";
-    addListener(handle, openEventName, () => markPointerEnter("handle"));
-    addListener(handle, leaveEventName, (event) =>
-      markPointerLeave("handle", event)
-    );
-    addListener(panel, openEventName, () => markPointerEnter("panel"));
-    addListener(panel, leaveEventName, (event) =>
-      markPointerLeave("panel", event)
-    );
-    addListener(wrapper, "focusin", scheduleOpen);
-    addListener(wrapper, "focusout", (event) => {
-      const nextTarget = event.relatedTarget;
-      if (isNodeInsideFloatingControls(nextTarget)) {
-        return;
-      }
-      scheduleClose();
-    });
-    const togglePinnedOpen = (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      if (wrapper.classList.contains(FLOATING_CONTROLS_OPEN_CLASS) && isPinnedOpen) {
-        isPinnedOpen = false;
-        closeImmediately();
-        return;
-      }
-      isPinnedOpen = true;
-      clearCloseTimer();
-      scheduleOpen();
-    };
-    addListener(handle, "click", togglePinnedOpen);
-    addListener(handle, "keydown", (event) => {
-      if (event.key !== "Enter" && event.key !== " " && event.key !== "Spacebar") {
-        return;
-      }
-      togglePinnedOpen(event);
-    });
-    const closePinnedOpenOnOuterPointer = (event) => {
-      if (!isPinnedOpen) {
-        return;
-      }
-      const eventTarget = event.target;
-      if (isNodeInsideFloatingControls(eventTarget)) {
-        return;
-      }
-      isPinnedOpen = false;
-      scheduleClose({ immediate: true });
-    };
-    if (supportsPointerEvents) {
-      addListener(document, "pointerdown", closePinnedOpenOnOuterPointer, {
-        passive: true,
-      });
-    } else {
-      addListener(document, "mousedown", closePinnedOpenOnOuterPointer, {
-        passive: true,
-      });
-      addListener(document, "touchstart", closePinnedOpenOnOuterPointer, {
-        passive: true,
-      });
-    }
-    addListener(panel, "click", () => {
-      if (!isPinnedOpen) {
-        return;
-      }
-      isPinnedOpen = false;
-      closeImmediately();
-    });
-    const cleanup = () => {
-      clearCloseTimer();
-      pointerInsideSources.clear();
-      disposers.forEach((dispose) => dispose());
-      floatingControlsInteractionCleanupMap.delete(wrapper);
-    };
-    floatingControlsInteractionCleanupMap.set(wrapper, cleanup);
-    return cleanup;
-  };
-  const createCustomFloatingControls = () => {
-    // 1. 如果自定义控件已存在，则直接退出
-    if (document.getElementById("s1p-floating-controls-wrapper")) {
-      return;
-    }
-
-    // 2. 从原生 #scrolltop 控件中搜集信息
-    const originalContainer = document.getElementById("scrolltop");
-    let replyAction = null;
-    let returnAction = null;
-    if (originalContainer) {
-      const replyLink = originalContainer.querySelector("a.replyfast");
-      if (replyLink) {
-        replyAction = {
-          href: replyLink.href,
-          onclick: replyLink.onclick,
-          title: replyLink.title,
-        };
-      }
-      const returnLink = originalContainer.querySelector(
-        "a.returnboard, a.returnlist"
-      );
-      if (returnLink) {
-        returnAction = { href: returnLink.href, title: returnLink.title };
-      }
-    }
-
-    // 3. 定义SVG图标
-    const svgs =
-      S1P_STATIC_ICONS.floatingControls &&
-      typeof S1P_STATIC_ICONS.floatingControls === "object"
-        ? S1P_STATIC_ICONS.floatingControls
-        : {};
-
-    // 4. 创建DOM结构
-    const wrapper = document.createElement("div");
-    wrapper.id = "s1p-floating-controls-wrapper";
-
-    const handle = document.createElement("div");
-    handle.id = "s1p-controls-handle";
-    handle.tabIndex = 0;
-    handle.setAttribute("role", "button");
-    handle.setAttribute("aria-label", "展开或收起悬浮控件");
-    handle.setAttribute("aria-expanded", "false");
-
-    const panel = document.createElement("div");
-    panel.id = "s1p-floating-controls";
-
-    // 5. 创建按钮并添加到 panel 中
-    const createButton = ({
-      title,
-      className = "",
-      svg,
-      href = null,
-      onclick = null,
-      useButton = false,
-    }) => {
-      const element = document.createElement(useButton ? "button" : "a");
-      element.className = className;
-      if (useButton) {
-        element.type = "button";
-      } else if (href) {
-        element.href = href;
-      }
-      setCustomTooltip(element, title);
-      setSanitizedIconHtml(element, svg);
-      if (onclick) element.onclick = onclick;
-      return element;
-    };
-
-    if (replyAction) {
-      panel.appendChild(
-        createButton({
-          title: replyAction.title,
-          svg: svgs.reply,
-          href: replyAction.href,
-          onclick: replyAction.onclick,
-        })
-      );
-    }
-    const scrollTopBtn = createButton({
-      title: "返回顶部",
-      className: "s1p-scroll-btn",
-      svg: svgs.scrollTop,
-      onclick: (e) => {
-        e.preventDefault();
-        window.scrollTo({
-          top: 0,
-          behavior: isS1pReducedMotionPreferred() ? "auto" : "smooth",
-        });
-      },
-      useButton: true,
-    });
-    const scrollBottomBtn = createButton({
-      title: "返回底部",
-      className: "s1p-scroll-btn",
-      svg: svgs.scrollBottom,
-      onclick: (e) => {
-        e.preventDefault();
-        window.scrollTo({
-          top: document.body.scrollHeight,
-          behavior: isS1pReducedMotionPreferred() ? "auto" : "smooth",
-        });
-      },
-      useButton: true,
-    });
-    panel.appendChild(scrollTopBtn);
-    panel.appendChild(scrollBottomBtn);
-    if (returnAction) {
-      panel.appendChild(
-        createButton({
-          title: returnAction.title,
-          svg: svgs.board,
-          href: returnAction.href,
-        })
-      );
-    }
-
-    // 6. 组装并添加到页面
-    wrapper.appendChild(panel);
-    wrapper.appendChild(handle);
-    document.body.appendChild(wrapper);
-    bindFloatingControlsHoverInteraction(wrapper, handle, panel);
-  };
-
-  return {
-    floatingControlsInteractionCleanupMap,
-    createCustomFloatingControls,
-  };
-};
-
-const createUiPopoversModule = ({
-  DEFAULT_GENERIC_TOOLTIP_BEHAVIOR,
-  DEFAULT_TOOLBAR_TOOLTIP_DELAY_MS,
-  GENERIC_TOOLTIP_ANCHOR_HEALTHCHECK_MS,
-  GENERIC_TOOLTIP_GAP_PX,
-  GENERIC_TOOLTIP_KIND_COMPACT,
-  GENERIC_TOOLTIP_KIND_DOC,
-  GENERIC_TOOLTIP_KIND_OVERFLOW,
-  GENERIC_TOOLTIP_POSITION_SIDE,
-  GENERIC_TOOLTIP_TARGET_SELECTOR,
-  GENERIC_TOOLTIP_TEMPLATE_WIDTH_CACHE_LIMIT,
-  GENERIC_TOOLTIP_VIEWPORT_PADDING_PX,
-  LINK_OPEN_MODE_TOOLTIP_TEMPLATE,
-  LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
-  SVG_ICON_CHECK,
-  SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE,
-  SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID,
-  applyPostToolbarPopupScope,
-  getS1pLayoutViewportHeight,
-  getS1pLayoutViewportWidth,
-  getUserTags,
-  markAsPostToolbarPopup,
-  refreshUserPostsOnPage,
-  saveUserTags,
-  setSanitizedIconHtml,
-  showMessage,
-}) => {
-  const initializeTaggingPopover = () => {
-    let popover = document.getElementById("s1p-tag-popover-main");
-    if (!popover) {
-      popover = document.createElement("div");
-      popover.id = "s1p-tag-popover-main";
-      popover.className = "s1p-tag-popover";
-      document.body.appendChild(popover);
-    }
-    markAsPostToolbarPopup(popover);
-
-    // 确保主点击监听只绑定一次，避免 applyChanges 反复调用导致监听器累积。
-    if (popover.dataset.s1pInitialized === "true") {
-      return;
-    }
-    popover.dataset.s1pInitialized = "true";
-
-    // --- [S1P-FIX START] 优化交互逻辑为“点击外部关闭” ---
-    let currentAnchor = null; // 保存触发弹窗的锚点元素
-
-    const closePopover = () => {
-      popover.classList.remove("visible");
-      // 移除全局点击监听器，避免内存泄漏
-      document.removeEventListener("click", handleOutsideClick);
-      currentAnchor = null;
-    };
-
-    const handleOutsideClick = (e) => {
-      // 如果点击事件发生在弹窗内部，或者发生在触发弹窗的原始锚点上，则不关闭
-      if (
-        popover.contains(e.target) ||
-        (currentAnchor && currentAnchor.contains(e.target))
-      ) {
-        return;
-      }
-      closePopover();
-    };
-    // --- [S1P-FIX END] ---
-
-    const repositionPopover = (anchorElement) => {
-      if (!anchorElement) return;
-      const rect = anchorElement.getBoundingClientRect();
-      const popoverRect = popover.getBoundingClientRect();
-
-      let top = rect.bottom + window.scrollY + 5;
-      let left = rect.left + window.scrollX;
-
-      const layoutViewportWidth = getS1pLayoutViewportWidth();
-      if (left + popoverRect.width > layoutViewportWidth - 10) {
-        left = layoutViewportWidth - popoverRect.width - 10;
-      }
-      if (left < 10) {
-        left = 10;
-      }
-
-      popover.style.top = `${top}px`;
-      popover.style.left = `${left}px`;
-    };
-
-    const renderEditMode = (userName, userId, currentTag = "", currentColor = "") => {
-      const colors = ["", "red", "orange", "yellow", "green", "blue", "purple"];
-      const checkSvg = SVG_ICON_CHECK;
-
-      // 生成历史标记列表（显示所有不同用户的标记，不去重）
-      const allTags = getUserTags();
-      const historyTags = Object.entries(allTags)
-        .filter(([id]) => id !== userId) // 排除当前用户
-        .map(([, data]) => data)
-        .slice(0, 50); // 限制显示数量
-
-      popover.textContent = "";
-
-      const content = document.createElement("div");
-      content.className = "s1p-popover-content";
-
-      const header = document.createElement("div");
-      header.className = "s1p-edit-mode-header";
-      header.appendChild(document.createTextNode("为 "));
-
-      const userNameHighlight = document.createElement("span");
-      userNameHighlight.className = "s1p-username-highlight";
-      userNameHighlight.textContent = String(userName ?? "");
-      header.appendChild(userNameHighlight);
-      header.appendChild(
-        document.createTextNode(currentTag ? " 编辑标记" : " 添加标记")
-      );
-      content.appendChild(header);
-
-      const textarea = document.createElement("textarea");
-      textarea.className = "s1p-input s1p-textarea s1p-edit-mode-textarea";
-      textarea.placeholder = "输入标记内容...";
-      textarea.autocomplete = "off";
-      textarea.value = String(currentTag ?? "");
-      content.appendChild(textarea);
-
-      const colorPicker = document.createElement("div");
-      colorPicker.className = "s1p-color-picker";
-
-      const colorPickerLabel = document.createElement("span");
-      colorPickerLabel.className = "s1p-color-picker-label";
-      colorPickerLabel.textContent = "标记颜色：";
-      colorPicker.appendChild(colorPickerLabel);
-
-      const colorOptions = document.createElement("div");
-      colorOptions.className = "s1p-color-options";
-      colors.forEach((color) => {
-        const option = document.createElement("span");
-        option.className = "s1p-color-option";
-        option.dataset.color = color;
-        if (color === currentColor) {
-          option.classList.add("selected");
-        }
-        setSanitizedIconHtml(option, checkSvg);
-        colorOptions.appendChild(option);
-      });
-      colorPicker.appendChild(colorOptions);
-      content.appendChild(colorPicker);
-
-      if (historyTags.length > 0) {
-        const historyContainer = document.createElement("div");
-        historyContainer.className = "s1p-history-tags-container";
-
-        const historyLabel = document.createElement("div");
-        historyLabel.className = "s1p-history-tags-label";
-        historyLabel.textContent = `历史标记（${historyTags.length}）：`;
-        historyContainer.appendChild(historyLabel);
-
-        const historyList = document.createElement("div");
-        historyList.className = "s1p-history-tags-list";
-        historyTags.forEach((item) => {
-          const tagValue = String(item?.tag ?? "");
-          const colorValue = String(item?.color ?? "");
-          const historyItem = document.createElement("span");
-          historyItem.className = "s1p-history-tag-item";
-          historyItem.dataset.tag = tagValue;
-          historyItem.dataset.color = colorValue;
-          historyItem.dataset.fullTag = tagValue;
-          historyItem.textContent = tagValue;
-          historyList.appendChild(historyItem);
-        });
-        historyContainer.appendChild(historyList);
-        content.appendChild(historyContainer);
-      }
-
-      const actions = document.createElement("div");
-      actions.className = "s1p-edit-mode-actions";
-
-      const cancelBtn = document.createElement("button");
-      cancelBtn.className = "s1p-btn";
-      cancelBtn.dataset.action = "cancel-edit";
-      cancelBtn.textContent = "取消";
-      actions.appendChild(cancelBtn);
-
-      const saveBtn = document.createElement("button");
-      saveBtn.className = "s1p-btn";
-      saveBtn.dataset.action = "save";
-      saveBtn.textContent = "保存";
-      actions.appendChild(saveBtn);
-
-      content.appendChild(actions);
-      popover.appendChild(content);
-
-      // 颜色选择器点击事件
-      popover.querySelectorAll(".s1p-color-option").forEach((opt) => {
-        opt.addEventListener("click", () => {
-          popover
-            .querySelectorAll(".s1p-color-option")
-            .forEach((o) => o.classList.remove("selected"));
-          opt.classList.add("selected");
-        });
-      });
-
-      // 历史标记点击事件
-      popover.querySelectorAll(".s1p-history-tag-item").forEach((item) => {
-        item.addEventListener("click", () => {
-          textarea.value = item.dataset.tag || "";
-
-          // 同时更新颜色选择
-          const color = item.dataset.color || "";
-          popover.querySelectorAll(".s1p-color-option").forEach((opt) => {
-            opt.classList.toggle("selected", opt.dataset.color === color);
-          });
-
-          textarea.focus();
-        });
-      });
-
-      textarea.focus();
-    };
-
-    const show = (anchorElement, userId, userName) => {
-      // --- [S1P-FIX START] 更新显示逻辑 ---
-      // 如果弹窗已显示且由同一个锚点触发，则不执行任何操作（防止重复打开）
-      if (
-        popover.classList.contains("visible") &&
-        currentAnchor === anchorElement
-      ) {
-        return;
-      }
-
-      currentAnchor = anchorElement; // 保存当前触发的锚点
-
-      popover.dataset.userId = userId;
-      popover.dataset.userName = userName;
-
-      const userTags = getUserTags();
-      const userTag = userTags[userId];
-      renderEditMode(userName, userId, userTag?.tag || "", userTag?.color || "");
-
-      popover.classList.add("visible");
-      repositionPopover(anchorElement);
-
-      // 延迟添加全局监听器，以防止触发弹窗的同一次点击事件立即将其关闭
-      setTimeout(() => {
-        document.addEventListener("click", handleOutsideClick);
-      }, 0);
-      // --- [S1P-FIX END] ---
-    };
-
-    popover.show = show;
-    popover.hide = closePopover;
-    popover.s1p_api = { show, hide: closePopover };
-
-    popover.addEventListener("click", (e) => {
-      const target = e.target.closest("button[data-action]");
-      if (!target) return;
-
-      const { userId, userName } = popover.dataset;
-      const userTags = getUserTags();
-
-      switch (target.dataset.action) {
-        case "save":
-          const newTag = popover.querySelector("textarea").value.trim();
-          const selectedColorOpt = popover.querySelector(".s1p-color-option.selected");
-          const newColor = selectedColorOpt ? selectedColorOpt.dataset.color : "";
-          if (newTag) {
-            userTags[userId] = {
-              name: userName,
-              tag: newTag,
-              color: newColor,
-              timestamp: Date.now(),
-            };
-          } else {
-            delete userTags[userId];
-          }
-          saveUserTags(userTags);
-          refreshUserPostsOnPage(userId);
-          closePopover(); // [S1P-FIX] 改为调用新的关闭函数
-          break;
-        case "cancel-edit":
-          closePopover(); // [S1P-FIX] 改为调用新的关闭函数
-          break;
-      }
-    });
-  };
-
-  const initializeGenericDisplayPopover = () => {
-    let popover = document.getElementById("s1p-generic-display-popover");
-    if (!popover) {
-      popover = document.createElement("div");
-      popover.id = "s1p-generic-display-popover";
-      popover.className = "s1p-generic-display-popover";
-      document.body.appendChild(popover);
-    }
-    if (popover.dataset.s1pInitialized === "true") {
-      return;
-    }
-    popover.dataset.s1pInitialized = "true";
-
-    let showTimeout;
-    let pendingShowToken = 0;
-    let activeTooltipAnchor = null;
-    let activeTooltipBehavior = null;
-    let repositionRafId = 0;
-    let anchorHealthCheckTimer = 0;
-    let anchorMutationObserver = null;
-    const tooltipTemplateDocCache = new Map();
-    const templateMeasuredWidthCache = new Map();
-    const pruneTemplateMeasuredWidthCache = () => {
-      while (
-        templateMeasuredWidthCache.size > GENERIC_TOOLTIP_TEMPLATE_WIDTH_CACHE_LIMIT
-      ) {
-        const oldestKey = templateMeasuredWidthCache.keys().next().value;
-        if (!oldestKey) {
-          break;
-        }
-        templateMeasuredWidthCache.delete(oldestKey);
-      }
-    };
-    const clearTemplateMeasuredWidthCache = () => {
-      templateMeasuredWidthCache.clear();
-    };
-    const tooltipVariantClassByKind = {
-      [GENERIC_TOOLTIP_KIND_COMPACT]: "s1p-generic-display-popover-compact",
-      [GENERIC_TOOLTIP_KIND_OVERFLOW]: "s1p-generic-display-popover-overflow",
-      [GENERIC_TOOLTIP_KIND_DOC]: "s1p-generic-display-popover-doc",
-    };
-    const getTooltipTemplateId = (anchor) =>
-      String(anchor?.dataset?.s1pTooltipTemplate || "").trim();
-    const getTooltipMaxWidth = (anchor) =>
-      String(anchor?.dataset?.s1pTooltipMaxWidth || "").trim();
-    const getTooltipDefaultKind = (anchor) =>
-      anchor?.classList?.contains("s1p-has-tooltip")
-        ? GENERIC_TOOLTIP_KIND_COMPACT
-        : GENERIC_TOOLTIP_KIND_OVERFLOW;
-    const clearActiveTooltipContext = () => {
-      activeTooltipAnchor = null;
-      activeTooltipBehavior = null;
-    };
-    const setActiveTooltipContext = (anchor, behavior) => {
-      activeTooltipAnchor = anchor instanceof Element ? anchor : null;
-      activeTooltipBehavior = behavior || null;
-    };
-    const isTooltipPopoverVisible = () => popover.classList.contains("visible");
-    const getActiveTooltipBehavior = () =>
-      activeTooltipBehavior || resolveTooltipBehavior(activeTooltipAnchor);
-    const cancelTooltipReposition = () => {
-      if (!repositionRafId) {
-        return;
-      }
-      cancelAnimationFrame(repositionRafId);
-      repositionRafId = 0;
-    };
-    const stopTooltipAnchorMonitor = () => {
-      if (anchorHealthCheckTimer) {
-        clearTimeout(anchorHealthCheckTimer);
-        anchorHealthCheckTimer = 0;
-      }
-      if (anchorMutationObserver) {
-        anchorMutationObserver.disconnect();
-        anchorMutationObserver = null;
-      }
-    };
-    const isTooltipAnchorAvailable = (
-      anchor,
-      behavior = activeTooltipBehavior
-    ) => {
-      if (!(anchor instanceof Element) || !anchor.isConnected) {
-        return false;
-      }
-      const computedStyle = window.getComputedStyle(anchor);
-      if (
-        computedStyle.display === "none" ||
-        computedStyle.visibility === "hidden"
-      ) {
-        return false;
-      }
-      if (
-        behavior?.hideOnPointerEventsNone &&
-        computedStyle.pointerEvents === "none"
-      ) {
-        return false;
-      }
-      return anchor.getClientRects().length > 0;
-    };
-    const runTooltipAnchorHealthCheck = () => {
-      if (!isTooltipPopoverVisible()) {
-        return;
-      }
-      const behavior = getActiveTooltipBehavior();
-      if (!isTooltipAnchorAvailable(activeTooltipAnchor, behavior)) {
-        hide();
-        return;
-      }
-      repositionActiveTooltip();
-    };
-    const scheduleTooltipAnchorHealthCheck = ({
-      repeat = false,
-      delayMs = GENERIC_TOOLTIP_ANCHOR_HEALTHCHECK_MS,
-    } = {}) => {
-      const normalizedDelayMs = Math.max(0, Number(delayMs) || 0);
-      if (anchorHealthCheckTimer) {
-        if (normalizedDelayMs > 0) {
-          return;
-        }
-        clearTimeout(anchorHealthCheckTimer);
-        anchorHealthCheckTimer = 0;
-      }
-      if (!isTooltipPopoverVisible() && normalizedDelayMs > 0) {
-        return;
-      }
-      anchorHealthCheckTimer = setTimeout(() => {
-        anchorHealthCheckTimer = 0;
-        runTooltipAnchorHealthCheck();
-        if (repeat && isTooltipPopoverVisible()) {
-          scheduleTooltipAnchorHealthCheck({ repeat: true });
-        }
-      }, normalizedDelayMs);
-    };
-    const startTooltipAnchorMonitor = () => {
-      stopTooltipAnchorMonitor();
-      if (typeof MutationObserver === "function" && document.body) {
-        anchorMutationObserver = new MutationObserver(() => {
-          scheduleTooltipAnchorHealthCheck({ delayMs: 0 });
-        });
-        anchorMutationObserver.observe(document.body, {
-          childList: true,
-          subtree: true,
-          attributes: true,
-          attributeFilter: ["class", "style", "hidden", "aria-hidden"],
-        });
-      }
-      scheduleTooltipAnchorHealthCheck({ repeat: true });
-    };
-    const buildTooltipDocFromTemplate = (templateSections = []) => {
-      const doc = document.createElement("div");
-      doc.className = "s1p-tooltip-doc";
-
-      templateSections.forEach((sectionDescriptor) => {
-        const section = document.createElement("section");
-        section.className = "s1p-tooltip-doc-section";
-
-        const title = document.createElement("div");
-        title.className = "s1p-tooltip-doc-title";
-        title.textContent = sectionDescriptor.title;
-        section.appendChild(title);
-
-        const list = document.createElement("div");
-        list.className = "s1p-tooltip-doc-list";
-
-        sectionDescriptor.items.forEach((itemDescriptor) => {
-          const item = document.createElement("div");
-          item.className = "s1p-tooltip-doc-item";
-
-          const head = document.createElement("div");
-          head.className = "s1p-tooltip-doc-item-head";
-
-          if (itemDescriptor.index) {
-            const index = document.createElement("span");
-            index.className = "s1p-tooltip-doc-item-index";
-            index.textContent = itemDescriptor.index;
-            head.appendChild(index);
-          }
-
-          const label = document.createElement("span");
-          label.className = "s1p-tooltip-doc-item-label";
-          label.textContent = itemDescriptor.label;
-          head.appendChild(label);
-          item.appendChild(head);
-
-          if (itemDescriptor.body) {
-            const body = document.createElement("div");
-            body.className = "s1p-tooltip-doc-item-body";
-            body.textContent = itemDescriptor.body;
-            item.appendChild(body);
-          }
-
-          list.appendChild(item);
-        });
-
-        section.appendChild(list);
-        doc.appendChild(section);
-      });
-      return doc;
-    };
-    const getTooltipDocFromTemplate = (templateId, templateSections = []) => {
-      if (!tooltipTemplateDocCache.has(templateId)) {
-        tooltipTemplateDocCache.set(
-          templateId,
-          buildTooltipDocFromTemplate(templateSections)
-        );
-      }
-      return tooltipTemplateDocCache.get(templateId);
-    };
-    const buildDocTooltipTemplateConfig = (templateId, templateSections) => ({
-      kind: GENERIC_TOOLTIP_KIND_DOC,
-      position: GENERIC_TOOLTIP_POSITION_SIDE,
-      waitForFonts: true,
-      preserveOnPopoverHover: true,
-      constrainHeight: true,
-      measureWidth: true,
-      renderContent: () =>
-        getTooltipDocFromTemplate(templateId, templateSections).cloneNode(true),
-    });
-    const tooltipTemplateConfigs = {
-      [LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID]: buildDocTooltipTemplateConfig(
-        LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
-        LINK_OPEN_MODE_TOOLTIP_TEMPLATE
-      ),
-      [SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID]: buildDocTooltipTemplateConfig(
-        SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID,
-        SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE
-      ),
-    };
-    const resolveTooltipBehavior = (anchor) => {
-      const templateId = getTooltipTemplateId(anchor);
-      const templateConfig = tooltipTemplateConfigs[templateId];
-      const baseBehavior = {
-        ...DEFAULT_GENERIC_TOOLTIP_BEHAVIOR,
-        templateId,
-        kind: getTooltipDefaultKind(anchor),
-        maxWidth: getTooltipMaxWidth(anchor),
-      };
-      if (templateConfig) {
-        return {
-          ...baseBehavior,
-          ...templateConfig,
-        };
-      }
-      return baseBehavior;
-    };
-    const applyTooltipVariantClass = (kind) => {
-      Object.values(tooltipVariantClassByKind).forEach((className) =>
-        popover.classList.remove(className)
-      );
-      const variantClassName = tooltipVariantClassByKind[kind];
-      if (variantClassName) {
-        popover.classList.add(variantClassName);
-      }
-    };
-    const resetTooltipPopoverPresentation = () => {
-      stopTooltipAnchorMonitor();
-      popover.classList.remove("visible");
-      Object.values(tooltipVariantClassByKind).forEach((className) =>
-        popover.classList.remove(className)
-      );
-      popover.style.display = "";
-      popover.style.width = "";
-      popover.style.maxWidth = "";
-      popover.style.maxHeight = "";
-      popover.scrollTop = 0;
-      clearActiveTooltipContext();
-      popover.replaceChildren();
-    };
-    const renderTooltipContent = (behavior, text) => {
-      applyTooltipVariantClass(behavior.kind);
-      if (typeof behavior.renderContent === "function") {
-        popover.replaceChildren(behavior.renderContent());
-        return;
-      }
-      popover.textContent = text;
-    };
-    const resolveTooltipWidthCacheKey = (behavior) => {
-      if (!behavior?.measureWidth || !behavior.templateId) {
-        return "";
-      }
-      return `${behavior.templateId}::${behavior.maxWidth}::${getS1pLayoutViewportWidth()}`;
-    };
-    const applyTooltipMeasuredWidth = (
-      behavior,
-      widthCacheKey,
-      { forceRemeasure = false } = {}
-    ) => {
-      if (!behavior?.measureWidth) {
-        popover.style.width = "";
-        return;
-      }
-      if (!forceRemeasure) {
-        const cachedWidth = widthCacheKey
-          ? templateMeasuredWidthCache.get(widthCacheKey)
-          : 0;
-        if (cachedWidth) {
-          popover.style.width = `${cachedWidth}px`;
-          return;
-        }
-      }
-
-      popover.style.width = "max-content";
-      const measuredWidth = Math.ceil(popover.getBoundingClientRect().width);
-      if (measuredWidth > 0) {
-        popover.style.width = `${measuredWidth}px`;
-        if (widthCacheKey) {
-          templateMeasuredWidthCache.set(widthCacheKey, measuredWidth);
-          pruneTemplateMeasuredWidthCache();
-        }
-      }
-    };
-    const applyTooltipHeightConstraint = (behavior) => {
-      if (behavior?.constrainHeight) {
-        popover.style.maxHeight = `${Math.max(
-          120,
-          window.innerHeight - GENERIC_TOOLTIP_VIEWPORT_PADDING_PX * 2
-        )}px`;
-        return;
-      }
-      popover.style.maxHeight = "";
-    };
-    const positionTooltipPopover = (anchor, behavior) => {
-      const rect = anchor.getBoundingClientRect();
-      const tooltipWidth = popover.offsetWidth;
-      const tooltipHeight = popover.offsetHeight;
-      const viewportPadding = GENERIC_TOOLTIP_VIEWPORT_PADDING_PX;
-      const tooltipGap = GENERIC_TOOLTIP_GAP_PX;
-      const shouldOpenAtSide =
-        behavior?.position === GENERIC_TOOLTIP_POSITION_SIDE;
-      const viewportTop = window.scrollY;
-      const viewportLeft = window.scrollX;
-      const layoutViewportWidth = getS1pLayoutViewportWidth();
-      const layoutViewportHeight = getS1pLayoutViewportHeight();
-      const viewportRight = viewportLeft + layoutViewportWidth;
-      const viewportBottom = viewportTop + layoutViewportHeight;
-      let top;
-      let left;
-
-      if (shouldOpenAtSide) {
-        top =
-          rect.top + window.scrollY + rect.height / 2 - tooltipHeight / 2;
-        left = rect.right + window.scrollX + tooltipGap;
-
-        if (left + tooltipWidth > viewportRight - viewportPadding) {
-          left = rect.left + window.scrollX - tooltipWidth - tooltipGap;
-        }
-      } else {
-        top = rect.top + window.scrollY - tooltipHeight - 6;
-        left = rect.left + window.scrollX + rect.width / 2 - tooltipWidth / 2;
-
-        if (top < window.scrollY + 6) {
-          top = rect.bottom + window.scrollY + 6;
-        }
-      }
-
-      const minTop = viewportTop + viewportPadding;
-      const maxTop = viewportBottom - tooltipHeight - viewportPadding;
-      const minLeft = viewportLeft + viewportPadding;
-      const maxLeft = viewportRight - tooltipWidth - viewportPadding;
-
-      top = Math.min(Math.max(top, minTop), Math.max(minTop, maxTop));
-      left = Math.min(Math.max(left, minLeft), Math.max(minLeft, maxLeft));
-      popover.style.top = `${top}px`;
-      popover.style.left = `${left}px`;
-    };
-    const applyTooltipLayout = (
-      anchor,
-      behavior,
-      { forceRemeasure = false } = {}
-    ) => {
-      popover.style.maxWidth = behavior?.maxWidth || "";
-      applyTooltipHeightConstraint(behavior);
-      applyTooltipMeasuredWidth(
-        behavior,
-        resolveTooltipWidthCacheKey(behavior),
-        { forceRemeasure }
-      );
-      positionTooltipPopover(anchor, behavior);
-    };
-    const showTooltipPopover = (anchor, text, showToken, behavior) => {
-      if (
-        showToken !== pendingShowToken ||
-        !isTooltipAnchorAvailable(anchor, behavior)
-      ) {
-        return;
-      }
-
-      applyPostToolbarPopupScope(popover, anchor);
-      const resolvedBehavior = behavior || resolveTooltipBehavior(anchor);
-      renderTooltipContent(resolvedBehavior, text);
-
-      popover.classList.remove("visible");
-      popover.style.display = "block";
-      popover.style.left = "0px";
-      popover.style.top = "0px";
-      popover.scrollTop = 0;
-      setActiveTooltipContext(anchor, resolvedBehavior);
-      applyTooltipLayout(anchor, resolvedBehavior, { forceRemeasure: true });
-
-      requestAnimationFrame(() => {
-        if (showToken !== pendingShowToken) {
-          return;
-        }
-        popover.classList.add("visible");
-        startTooltipAnchorMonitor();
-      });
-    };
-    const maybeWaitForTooltipFonts = (behavior, callback) => {
-      if (
-        behavior?.waitForFonts &&
-        document.fonts &&
-        typeof document.fonts.ready?.then === "function" &&
-        document.fonts.status !== "loaded"
-      ) {
-        document.fonts.ready.then(callback, callback);
-        return;
-      }
-      callback();
-    };
-    const resolveTooltipTarget = (node) =>
-      node instanceof Element ? node.closest(GENERIC_TOOLTIP_TARGET_SELECTOR) : null;
-    const repositionActiveTooltip = ({ forceRemeasure = false } = {}) => {
-      cancelTooltipReposition();
-      repositionRafId = requestAnimationFrame(() => {
-        repositionRafId = 0;
-        if (!isTooltipPopoverVisible()) {
-          return;
-        }
-        const behavior = getActiveTooltipBehavior();
-        if (!isTooltipAnchorAvailable(activeTooltipAnchor, behavior)) {
-          hide();
-          return;
-        }
-        setActiveTooltipContext(activeTooltipAnchor, behavior);
-        applyTooltipLayout(activeTooltipAnchor, behavior, { forceRemeasure });
-      });
-    };
-
-    const show = (anchor, text, delay = 50) => {
-      clearTimeout(showTimeout);
-      const showToken = ++pendingShowToken;
-      const behavior = resolveTooltipBehavior(anchor);
-      showTimeout = setTimeout(() => {
-        if (!isTooltipAnchorAvailable(anchor, behavior)) {
-          return;
-        }
-        maybeWaitForTooltipFonts(behavior, () => {
-          showTooltipPopover(anchor, text, showToken, behavior);
-        });
-      }, delay);
-    };
-
-    const hide = () => {
-      pendingShowToken += 1;
-      clearTimeout(showTimeout);
-      cancelTooltipReposition();
-      resetTooltipPopoverPresentation();
-    };
-
-    // [MODIFIED] Attach API to the element for external use
-    if (!popover.s1p_api) {
-      popover.s1p_api = { show, hide };
-    }
-    window.addEventListener("resize", () => {
-      clearTemplateMeasuredWidthCache();
-      repositionActiveTooltip({ forceRemeasure: true });
-    });
-    document.addEventListener("scroll", () => repositionActiveTooltip(), true);
-    const resolveTooltipDelay = (target, isTooltip) => {
-      if (!isTooltip) {
-        return 50;
-      }
-      const configuredTooltipDelay = parseInt(
-        String(target?.dataset?.s1pTooltipDelay || ""),
-        10
-      );
-      if (!Number.isFinite(configuredTooltipDelay)) {
-        return DEFAULT_TOOLBAR_TOOLTIP_DELAY_MS;
-      }
-      return Math.max(0, configuredTooltipDelay);
-    };
-
-    // Keep existing listeners for user tags and add support for user remarks and history tags
-    document.body.addEventListener("mouseover", (e) => {
-      const target = resolveTooltipTarget(e.target);
-      const tooltipText = target?.dataset?.fullTag;
-      if (!target || !tooltipText) {
-        return;
-      }
-      // 如果是文本展示类，则需要检测是否溢出；如果是强制工具提示类，则直接显示
-      const isTooltip = target.classList.contains("s1p-has-tooltip");
-      if (isTooltip || target.scrollWidth > target.clientWidth) {
-        const delay = resolveTooltipDelay(target, isTooltip);
-        show(target, tooltipText, delay);
-      }
-    });
-
-    document.body.addEventListener("mouseout", (e) => {
-      const target = resolveTooltipTarget(e.target);
-      if (!target) {
-        return;
-      }
-      const relatedTarget = e.relatedTarget;
-      if (
-        resolveTooltipBehavior(target).preserveOnPopoverHover &&
-        relatedTarget instanceof Element &&
-        (relatedTarget === popover || popover.contains(relatedTarget))
-      ) {
-        return;
-      }
-      if (
-        relatedTarget instanceof Element &&
-        (target === relatedTarget || target.contains(relatedTarget))
-      ) {
-        return;
-      }
-      const nextHoverTarget = resolveTooltipTarget(relatedTarget);
-      if (nextHoverTarget === target) {
-        return;
-      }
-      hide();
-    });
-    popover.addEventListener("mouseleave", (e) => {
-      if (!activeTooltipBehavior?.preserveOnPopoverHover) {
-        return;
-      }
-      const relatedTarget = e.relatedTarget;
-      if (
-        relatedTarget instanceof Element &&
-        activeTooltipAnchor &&
-        (relatedTarget === activeTooltipAnchor ||
-          activeTooltipAnchor.contains(relatedTarget))
-      ) {
-        return;
-      }
-      hide();
-    });
-  };
-
-
-  return {
-    initializeTaggingPopover,
-    initializeGenericDisplayPopover,
-  };
-};
-
-const createUiReadingProgressModule = ({
-  READ_INDICATOR_CONTENT_GAP_PX,
-  READ_INDICATOR_RIGHT_SAFE_GAP_PX,
-  READ_PROGRESS_CONFIRM_VISIBLE_MS,
-  READ_PROGRESS_DELETE_REVEAL_DELAY_MS,
-  READ_PROGRESS_INTERACTION_CONFIRM_KEYS,
-  READ_PROGRESS_LIST_REFRESH_DEBOUNCE_MS,
-  READ_PROGRESS_PARSE_DEBUG,
-  READ_PROGRESS_PERSIST_DEBOUNCE_LAN_MS,
-  READ_PROGRESS_PERSIST_DEBOUNCE_MS,
-  SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID,
-  buildReadProgressProvenance,
-  collectNodesByScope,
-  consumeBackgroundOpenThreadHint,
-  deleteThreadReadProgress,
-  getPendingReadProgressDataForRefresh,
-  getReadProgress,
-  getReadProgressListRefreshTimer,
-  getReadProgressSyncDebounceDueAt,
-  getReadProgressSyncDebounceReason,
-  getS1pVerboseUntil,
-  getSettings,
-  isLanSyncTransportActive,
-  isObjectRecord,
-  normalizeNumericId,
-  normalizeReadProgressSaveReason,
-  normalizeScopeRoots,
-  normalizeSyncDiagnosticText,
-  recordReadProgressDebugEvent,
-  registerSyncLifecycleLocalMutationFinalizer,
-  s1pReadProgressObserverStats,
-  s1pRecordDiagnosticEvent,
-  sanitizeRecordObject,
-  saveReadProgress,
-  setCustomTooltip,
-  setPendingReadProgressDataForRefresh,
-  setReadProgressListRefreshTimer,
-  shouldAdvanceThreadProgress,
-  showMessage,
-}) => {
-  const getTimeBasedColor = (hours) => {
-    if (hours <= 1) return "var(--s1p-progress-hot)";
-    if (hours <= 24)
-      return `rgb(${Math.round(192 - hours * 4)}, ${Math.round(
-        51 + hours * 2
-      )}, ${Math.round(34 + hours * 2)})`;
-    if (hours <= 168)
-      return `rgb(${Math.round(100 - (hours - 24) / 3)}, ${Math.round(
-        100 + (hours - 24) / 4
-      )}, ${Math.round(80 + (hours - 24) / 4)})`;
-    return "var(--s1p-progress-cold)";
-  };
-
-  // 帖子列表行选择器：阅读进度按钮仅在列表场景下渲染/刷新。
-  const THREAD_LIST_ROW_SELECTOR =
-    'tbody[id^="normalthread_"], tbody[id^="stickthread_"]';
-  const isThreadListPage = () => Boolean(document.querySelector(THREAD_LIST_ROW_SELECTOR));
-
-  const normalizeReadProgressPayload = (payload) =>
-    payload && typeof payload === "object" && !Array.isArray(payload)
-      ? payload
-      : {};
-
-  const getThreadIdFromListRow = (row) => {
-    const threadIdMatch = row.id.match(/(?:normalthread_|stickthread_)(\d+)/);
-    return threadIdMatch ? threadIdMatch[1] : null;
-  };
-
-  const upsertProgressJumpButtonForRow = (row, progressData, now) => {
-    const container = row.querySelector("th");
-    if (!container) return;
-
-    const threadId = getThreadIdFromListRow(row);
-    if (!threadId) return;
-
-    const progress = progressData[threadId];
-    let progressContainer = container.querySelector(".s1p-progress-container");
-    if (!progress || !progress.page || !progress.postId) {
-      if (progressContainer) {
-        if (progressContainer.__s1pDeleteRevealTimer) {
-          clearTimeout(progressContainer.__s1pDeleteRevealTimer);
-          progressContainer.__s1pDeleteRevealTimer = null;
-        }
-        progressContainer.remove();
-      }
-      return;
-    }
-
-    const postId = String(progress.postId);
-    const page = String(progress.page);
-    const timestamp = Number(progress.timestamp) || 0;
-    const savedFloorText =
-      progress.lastReadFloor !== undefined &&
-        progress.lastReadFloor !== null &&
-        String(progress.lastReadFloor).trim() !== ""
-        ? String(progress.lastReadFloor)
-        : "";
-    const savedFloorNumber = parseInt(savedFloorText, 10);
-    const hasSavedFloor = Number.isFinite(savedFloorNumber) && savedFloorNumber > 0;
-    const hoursDiff = (now - timestamp) / 3600000;
-    const fcolor = getTimeBasedColor(hoursDiff);
-
-    const replyEl = row.querySelector("td.num a.xi2");
-    const currentReplies = replyEl
-      ? parseInt(replyEl.textContent.replace(/,/g, ""), 10) || 0
-      : 0;
-    const latestFloor = currentReplies + 1;
-    const newReplies =
-      hasSavedFloor && latestFloor > savedFloorNumber
-        ? latestFloor - savedFloorNumber
-        : 0;
-    const dataSignature = [postId, page, savedFloorText, newReplies].join("|");
-    const previousDataSignature = progressContainer
-      ? progressContainer.dataset.dataSignature || ""
-      : "";
-
-    const renderSignature = [
-      postId,
-      page,
-      savedFloorText,
-      newReplies,
-      fcolor,
-    ].join("|");
-
-    if (progressContainer && progressContainer.dataset.renderSignature === renderSignature) {
-      return;
-    }
-
-    if (!progressContainer) {
-      progressContainer = document.createElement("span");
-      progressContainer.className = "s1p-progress-container";
-      progressContainer.addEventListener("mouseleave", () => {
-        if (progressContainer.__s1pDeleteRevealTimer) {
-          clearTimeout(progressContainer.__s1pDeleteRevealTimer);
-          progressContainer.__s1pDeleteRevealTimer = null;
-        }
-        progressContainer.classList.remove("s1p-show-delete-btn");
-      });
-      container.appendChild(progressContainer);
-    }
-    if (progressContainer.__s1pDeleteRevealTimer) {
-      clearTimeout(progressContainer.__s1pDeleteRevealTimer);
-      progressContainer.__s1pDeleteRevealTimer = null;
-    }
-    progressContainer.classList.remove("s1p-show-delete-btn");
-    progressContainer.dataset.renderSignature = renderSignature;
-    progressContainer.dataset.dataSignature = dataSignature;
-    progressContainer.replaceChildren();
-
-    const jumpBtn = document.createElement("a");
-    jumpBtn.className = "s1p-progress-jump-btn";
-    if (hasSavedFloor) {
-      jumpBtn.textContent = `P${page}-#${savedFloorText}`;
-      setCustomTooltip(jumpBtn, `跳转至上次离开的第 ${page} 页，第 ${savedFloorText} 楼`);
-    } else {
-      jumpBtn.textContent = `P${page}`;
-      setCustomTooltip(jumpBtn, `跳转至上次离开的第 ${page} 页`);
-    }
-
-    jumpBtn.href = `forum.php?mod=redirect&goto=findpost&ptid=${threadId}&pid=${postId}`;
-    // 保持按钮自有字色，避免被 NUX 的全局链接 !important 规则覆盖。
-    jumpBtn.style.setProperty("color", fcolor, "important");
-    jumpBtn.style.borderColor = fcolor;
-
-    jumpBtn.addEventListener("mouseover", () => {
-      jumpBtn.style.backgroundColor = fcolor;
-      jumpBtn.style.setProperty("color", "var(--s1p-white)", "important");
-    });
-    jumpBtn.addEventListener("mouseout", () => {
-      jumpBtn.style.backgroundColor = "transparent";
-      jumpBtn.style.setProperty("color", fcolor, "important");
-    });
-    jumpBtn.addEventListener("mouseenter", () => {
-      if (progressContainer.__s1pDeleteRevealTimer) {
-        clearTimeout(progressContainer.__s1pDeleteRevealTimer);
-      }
-      progressContainer.__s1pDeleteRevealTimer = setTimeout(() => {
-        progressContainer.classList.add("s1p-show-delete-btn");
-        progressContainer.__s1pDeleteRevealTimer = null;
-      }, READ_PROGRESS_DELETE_REVEAL_DELAY_MS);
-    });
-    jumpBtn.addEventListener("mouseleave", () => {
-      if (progressContainer.__s1pDeleteRevealTimer) {
-        clearTimeout(progressContainer.__s1pDeleteRevealTimer);
-        progressContainer.__s1pDeleteRevealTimer = null;
-      }
-    });
-
-    progressContainer.appendChild(jumpBtn);
-
-    if (newReplies > 0) {
-      const newRepliesBadge = document.createElement("span");
-      newRepliesBadge.className = "s1p-new-replies-badge";
-      newRepliesBadge.textContent = `+${newReplies}`;
-      setCustomTooltip(newRepliesBadge, `有 ${newReplies} 条新回复`);
-      newRepliesBadge.style.backgroundColor = fcolor;
-      newRepliesBadge.style.borderColor = fcolor;
-      progressContainer.appendChild(newRepliesBadge);
-      jumpBtn.style.borderTopRightRadius = "0";
-      jumpBtn.style.borderBottomRightRadius = "0";
-    } else {
-      jumpBtn.style.borderTopRightRadius = "";
-      jumpBtn.style.borderBottomRightRadius = "";
-    }
-
-    const deleteBtn = document.createElement("button");
-    deleteBtn.type = "button";
-    deleteBtn.className = "s1p-progress-delete-btn";
-    deleteBtn.textContent = "删除";
-    setCustomTooltip(deleteBtn, "删除该帖阅读记录");
-    deleteBtn.addEventListener("click", async (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      if (await deleteThreadReadProgress(threadId)) {
-        showMessage("已删除该帖阅读记录", true);
-      } else {
-        showMessage("该帖暂无可删除的阅读记录", true);
-      }
-    });
-    progressContainer.appendChild(deleteBtn);
-
-    if (previousDataSignature && previousDataSignature !== dataSignature) {
-      progressContainer.classList.remove("s1p-progress-refresh-flash");
-      if (progressContainer.__s1pRefreshAnimCleanupTimer) {
-        clearTimeout(progressContainer.__s1pRefreshAnimCleanupTimer);
-      }
-      // 先禁用子元素 transition 让发光瞬间出现
-      const flashTargets = progressContainer.querySelectorAll(
-        ".s1p-progress-jump-btn, .s1p-new-replies-badge"
-      );
-      flashTargets.forEach((el) => (el.style.transition = "none"));
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          progressContainer.classList.add("s1p-progress-refresh-flash");
-          // 发光保持短暂停留后，恢复 transition 并移除 class 触发柔和消退
-          progressContainer.__s1pRefreshAnimCleanupTimer = setTimeout(() => {
-            flashTargets.forEach((el) => (el.style.transition = ""));
-            progressContainer.classList.remove("s1p-progress-refresh-flash");
-            progressContainer.__s1pRefreshAnimCleanupTimer = null;
-          }, 350);
-        });
-      });
-    }
-  };
-
-  const scheduleProgressJumpButtonsRefresh = (progressDataOverride = null) => {
-    if (
-      progressDataOverride &&
-      typeof progressDataOverride === "object" &&
-      !Array.isArray(progressDataOverride)
-    ) {
-      setPendingReadProgressDataForRefresh(progressDataOverride);
-    }
-
-    if (getReadProgressListRefreshTimer()) {
-      clearTimeout(getReadProgressListRefreshTimer());
-    }
-    setReadProgressListRefreshTimer(
-      setTimeout(() => {
-        setReadProgressListRefreshTimer(null);
-        const settings = getSettings();
-        if (
-          settings.enableGeneralSettings !== true ||
-          settings.enableReadProgress !== true
-        ) {
-          return;
-        }
-        if (!isThreadListPage()) {
-          return;
-        }
-
-        const progressDataToUse = getPendingReadProgressDataForRefresh();
-        setPendingReadProgressDataForRefresh(null);
-        addProgressJumpButtons(progressDataToUse);
-      }, READ_PROGRESS_LIST_REFRESH_DEBOUNCE_MS)
-    );
-  };
-
-  const initializeReadProgressCrossTabRefresh = () => {
-    if (window.__s1pReadProgressCrossTabRefreshBound) {
-      return;
-    }
-    window.__s1pReadProgressCrossTabRefreshBound = true;
-
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && isThreadListPage()) {
-        scheduleProgressJumpButtonsRefresh();
-      }
-    });
-  };
-
-  const addProgressJumpButtons = (progressDataOverride = null) => {
-    const settings = getSettings();
-    if (
-      settings.enableGeneralSettings !== true ||
-      settings.enableReadProgress !== true
-    ) {
-      return;
-    }
-    const progressData =
-      progressDataOverride === null
-        ? getReadProgress()
-        : normalizeReadProgressPayload(progressDataOverride);
-
-    const now = Date.now();
-
-    document
-      .querySelectorAll(THREAD_LIST_ROW_SELECTOR)
-      .forEach((row) => {
-        upsertProgressJumpButtonForRow(row, progressData, now);
-      });
-  };
-
-  const addProgressJumpButtonsForRows = (rows, progressDataOverride = null) => {
-    if (!Array.isArray(rows) || rows.length === 0) return;
-    const settings = getSettings();
-    if (
-      settings.enableGeneralSettings !== true ||
-      settings.enableReadProgress !== true
-    ) {
-      return;
-    }
-    const progressData =
-      progressDataOverride === null
-        ? getReadProgress()
-        : normalizeReadProgressPayload(progressDataOverride);
-    const now = Date.now();
-    rows.forEach((row) => {
-      if (!(row instanceof Element) || !row.isConnected) return;
-      upsertProgressJumpButtonForRow(row, progressData, now);
-    });
-  };
-
-  const updateReadIndicatorUI = (targetPostId) => {
-    // [核心修复] 在函数入口处直接检查设置状态
-    // 如果开关关闭，则强制将目标ID设为null，这将触发后续的隐藏逻辑
-    const settings = getSettings();
-    if (
-      settings.enableGeneralSettings !== true ||
-      settings.showReadIndicator !== true
-    ) {
-      targetPostId = null;
-    }
-
-    if (!readIndicatorElement) {
-      readIndicatorElement = document.createElement("div");
-      readIndicatorElement.className = "s1p-read-indicator";
-      const indicatorIcon = document.createElement("span");
-      indicatorIcon.className = "s1p-read-indicator-icon";
-      const indicatorText = document.createElement("span");
-      indicatorText.textContent = "当前阅读位置";
-      readIndicatorElement.appendChild(indicatorIcon);
-      readIndicatorElement.appendChild(indicatorText);
-    }
-    const indicator = readIndicatorElement;
-    const currentPostId = currentIndicatorParent
-      ?.closest('table[id^="pid"]')
-      ?.id.replace("pid", "");
-
-    if (targetPostId === currentPostId) {
-      return;
-    }
-
-    const oldParentPi = currentIndicatorParent;
-    const isVisible = !!currentIndicatorParent;
-
-    if (isVisible) {
-      indicator.classList.remove("s1p-anim-appear");
-      indicator.classList.add("s1p-anim-disappear");
-    }
-
-    setTimeout(
-      () => {
-        let indicatorWidth = 0;
-        if (oldParentPi) {
-          const oldPti = oldParentPi.querySelector(".pti");
-          if (oldPti) {
-            oldPti.style.paddingRight = "";
-          }
-        }
-        if (indicator.parentElement) {
-          indicatorWidth = indicator.offsetWidth;
-          indicator.parentElement.removeChild(indicator);
-        }
-        currentIndicatorParent = null;
-
-        if (targetPostId) {
-          const postTable = document.getElementById(`pid${targetPostId}`);
-          const newParentPi = postTable?.querySelector("td.plc .pi");
-          if (newParentPi) {
-            if (indicatorWidth === 0) {
-              newParentPi.appendChild(indicator);
-              indicatorWidth = indicator.offsetWidth;
-            }
-            const newPti = newParentPi.querySelector(".pti");
-            if (newPti && indicatorWidth > 0) {
-              newPti.style.paddingRight =
-                `${indicatorWidth + READ_INDICATOR_CONTENT_GAP_PX}px`;
-            }
-            if (!indicator.parentElement) {
-              newParentPi.appendChild(indicator);
-            }
-            const floorEl = newParentPi.querySelector("strong");
-            const actionsEl = newParentPi.querySelector("#fj");
-            const rightOffset =
-              (floorEl ? floorEl.offsetWidth : 0) +
-              (actionsEl ? actionsEl.offsetWidth : 0) +
-              READ_INDICATOR_RIGHT_SAFE_GAP_PX;
-            indicator.style.right = `${rightOffset}px`;
-            currentIndicatorParent = newParentPi;
-
-            indicator.classList.remove("s1p-anim-disappear");
-            requestAnimationFrame(() => {
-              indicator.classList.add("s1p-anim-appear");
-            });
-          }
-        }
-      },
-      isVisible ? 300 : 0
-    );
-  };
-
-  let readIndicatorElement = null;
-  let currentIndicatorParent = null;
-
-  let currentLoggedInUid = null; // [新增] 缓存当前登录用户的UID
-  /**
-   * [新增 & 修正] 获取当前登录用户的UID
-   * (根据用户提供的HTML片段修正了选择器和正则表达式)
-   * @returns {string|null} 当前登录用户的UID，如果未找到则返回null
-   */
-  const getCurrentLoggedInUid = (forceRefresh = false) => {
-    if (!forceRefresh && currentLoggedInUid) {
-      return currentLoggedInUid;
-    }
-    if (forceRefresh) {
-      currentLoggedInUid = null;
-    }
-
-    // 方案 1: 查找 #um strong.vwmy a (来自用户截图)
-    // <strong class="vwmy"><a href="space-uid-425635.html" ...>moekyo</a></strong>
-    let userSpaceLink = document.querySelector(
-      '#um strong.vwmy a[href*="space-uid-"]'
-    );
-    if (userSpaceLink) {
-      const match = userSpaceLink.href.match(/space-uid-(\d+)/);
-      if (match && match[1]) {
-        currentLoggedInUid = match[1];
-        // console.log("S1 Plus: 当前登录用户 UID (vwmy) ->", currentLoggedInUid);
-        return currentLoggedInUid;
-      }
-    }
-
-    console.warn(
-      "S1 Plus: 无法确定当前登录用户的 UID。屏蔽/标记按钮可能也会显示在自己的帖子上。"
-    );
-    return null;
-  };
-
-  const logReadProgressParseDebug = (message, details = null) => {
-    if (!READ_PROGRESS_PARSE_DEBUG && Date.now() >= getS1pVerboseUntil()) return;
-    s1pRecordDiagnosticEvent("reading.parse", { module: "reading", level: "debug",
-      message, details: details || {}, verbose: !READ_PROGRESS_PARSE_DEBUG });
-    if (details) {
-      console.debug(`S1 Plus (ReadProgress): ${message}`, details);
-      return;
-    }
-    console.debug(`S1 Plus (ReadProgress): ${message}`);
-  };
-  const getPostIdFromPostTable = (postTable) => {
-    if (!(postTable instanceof Element) || !postTable.id) {
-      return null;
-    }
-    const postIdMatch = postTable.id.match(/^pid(\d+)$/);
-    return postIdMatch && postIdMatch[1] ? postIdMatch[1] : null;
-  };
-  const parsePostFloorFromTable = (
-    postTable,
-    { fallbackToFirstPostFloor = false, firstPostIdHint = null } = {}
-  ) => {
-    if (!(postTable instanceof Element)) {
-      return 0;
-    }
-
-    const postId = getPostIdFromPostTable(postTable);
-    // 楼层号就在 #postnum<pid> 上：普通楼层是 <em>2</em><sup>#</sup>，主楼是“楼主”文本。
-    // 不能回退到 .pi em——那里最先命中的是发帖时间（“发表于 2026-11-27 …”），
-    // 会被解析成 2026 楼，把该帖进度永久顶到无法再前进的位置。
-    const floorAnchor = postId
-      ? postTable.querySelector(`#postnum${postId}`)
-      : postTable.querySelector("#postnum");
-    const floorElement = floorAnchor
-      ? floorAnchor.querySelector("em") || floorAnchor
-      : null;
-    const floorText = floorElement ? String(floorElement.textContent || "").trim() : "";
-    const parsedFloor = parseInt(floorText, 10);
-    if (Number.isFinite(parsedFloor) && parsedFloor > 0) {
-      return parsedFloor;
-    }
-
-    const matchedFloorNumber = floorText.match(/(\d+)/);
-    if (matchedFloorNumber && matchedFloorNumber[1]) {
-      const normalizedFloor = parseInt(matchedFloorNumber[1], 10);
-      if (Number.isFinite(normalizedFloor) && normalizedFloor > 0) {
-        return normalizedFloor;
-      }
-    }
-
-    if (!fallbackToFirstPostFloor) {
-      logReadProgressParseDebug("楼层解析失败，未启用主楼兜底。", {
-        postId,
-        floorText,
-      });
-      return 0;
-    }
-
-    const fallbackFirstPostId =
-      String(firstPostIdHint || "").trim() ||
-      getPostIdFromPostTable(
-        document.querySelector('#postlist table[id^="pid"]')
-      );
-    if (fallbackFirstPostId && postId && fallbackFirstPostId === postId) {
-      logReadProgressParseDebug("主楼楼层解析失败，已兜底为 1 楼。", {
-        postId,
-        floorText,
-      });
-      return 1;
-    }
-
-    logReadProgressParseDebug("楼层解析失败，且未命中主楼兜底。", {
-      postId,
-      floorText,
-      firstPostId: fallbackFirstPostId || null,
-    });
-    return 0;
-  };
-  const getReadProgressRecordFromPostTable = (
-    postTable,
-    { fallbackToFirstPostFloor = false, firstPostIdHint = null } = {}
-  ) => {
-    const postId = getPostIdFromPostTable(postTable);
-    if (!postId) {
-      return null;
-    }
-    const floor = parsePostFloorFromTable(postTable, {
-      fallbackToFirstPostFloor,
-      firstPostIdHint,
-    });
-    if (!Number.isFinite(floor) || floor <= 0) {
-      return null;
-    }
-    return { postId, floor };
-  };
-  const isValidReadProgressRecord = (record) =>
-    Boolean(
-      record &&
-        record.postId &&
-        Number.isFinite(record.floor) &&
-        record.floor > 0
-    );
-  const formatReadProgressDebugCandidateRecord = (record) =>
-    isValidReadProgressRecord(record)
-      ? `${record.postId}@${record.floor}`
-      : "none";
-
-  const s1pReadingProgressSession = (() => {
-    let pageObserver = null;
-    let readProgressVisiblePosts = new Map();
-    let readProgressLastVisibleRecord = null;
-    let readProgressFirstPostId = null;
-    let readProgressSaveTimeout = null;
-    let readProgressPersistTimeout = null;
-    let pendingThreadProgressWrites = {};
-    let readProgressContext = null;
-    let readProgressSaveDueAt = 0;
-    const READ_PROGRESS_STAGE_OBSERVER_READY = "observer_initialized";
-    const READ_PROGRESS_STAGE_CANDIDATE_PENDING = "candidate_pending";
-    const READ_PROGRESS_STAGE_READING_CONFIRMED = "reading_confirmed";
-    const READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE = "visible_stable";
-    const READ_PROGRESS_SAVE_REASON_USER_INTERACTION = "user_interaction";
-    const READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH =
-      "visibility_hidden_flush";
-    const READ_PROGRESS_SAVE_REASON_PAGEHIDE_FLUSH = "pagehide_flush";
-    const READ_PROGRESS_SAVE_REASON_BEFOREUNLOAD_FLUSH =
-      "beforeunload_flush";
-    const createReadProgressTrackingState = () => {
-      const now = Date.now();
-      return {
-        stage: READ_PROGRESS_STAGE_OBSERVER_READY,
-        startedAt: now,
-        startupSummarySessionKey: "",
-        visibleSince: document.visibilityState === "visible" ? now : 0,
-        initiatedWhileHidden: document.visibilityState !== "visible",
-        passiveBackgroundOpened: false,
-        backgroundOpenSessionId: "",
-        firstCandidateAt: 0,
-        hasConfirmedVisiblePost: false,
-        hasConfirmedReading: false,
-        confirmationReason: "",
-        confirmedAt: 0,
-        lastInteractionAt: 0,
-        lastInteractionType: "",
-        pendingSaveReason: "",
-        pendingSaveScheduledAt: 0,
-        pendingPersistDueAt: 0,
-        lastPersistedAt: 0,
-        lastPersistedProvenance: null,
-        lastPersistedWasInitializationNoise: false,
-      };
-    };
-    let readProgressTrackingState = createReadProgressTrackingState();
-    const resetReadProgressTrackingState = () => {
-      readProgressTrackingState = createReadProgressTrackingState();
-      readProgressSaveDueAt = 0;
-    };
-    const clearReadProgressSaveTimer = () => {
-      if (readProgressSaveTimeout) {
-        clearTimeout(readProgressSaveTimeout);
-        readProgressSaveTimeout = null;
-      }
-      readProgressSaveDueAt = 0;
-      if (readProgressTrackingState) {
-        readProgressTrackingState.pendingSaveReason = "";
-        readProgressTrackingState.pendingSaveScheduledAt = 0;
-      }
-    };
-    const clearReadProgressPersistTimer = () => {
-      if (readProgressPersistTimeout) {
-        clearTimeout(readProgressPersistTimeout);
-        readProgressPersistTimeout = null;
-      }
-      if (readProgressTrackingState) {
-        readProgressTrackingState.pendingPersistDueAt = 0;
-      }
-    };
-    const getReadProgressProbeGuardState = () => {
-      const now = Date.now();
-      const pendingWriteCount = Object.keys(pendingThreadProgressWrites).length;
-      return {
-        stage:
-          readProgressTrackingState?.stage || READ_PROGRESS_STAGE_OBSERVER_READY,
-        hasPendingWrite: Boolean(
-          readProgressSaveTimeout ||
-            readProgressPersistTimeout ||
-            pendingWriteCount > 0
-        ),
-        hasPendingSaveTimer: Boolean(readProgressSaveTimeout),
-        pendingSaveDueAt: readProgressSaveDueAt,
-        pendingSaveReason: readProgressTrackingState?.pendingSaveReason || "",
-        pendingSaveScheduledAt:
-          Number(readProgressTrackingState?.pendingSaveScheduledAt) || 0,
-        hasPendingPersist: Boolean(readProgressPersistTimeout || pendingWriteCount > 0),
-        pendingPersistDueAt: Number(readProgressTrackingState?.pendingPersistDueAt) || 0,
-        isInSyncDebounceWindow: getReadProgressSyncDebounceDueAt() > now,
-        syncDebounceDueAt: getReadProgressSyncDebounceDueAt(),
-        syncDebounceReason: getReadProgressSyncDebounceReason() || "",
-        hasConfirmedVisiblePost:
-          readProgressTrackingState?.hasConfirmedVisiblePost === true,
-        hasConfirmedReading: readProgressTrackingState?.hasConfirmedReading === true,
-        initiatedWhileHidden: readProgressTrackingState?.initiatedWhileHidden === true,
-        passiveBackgroundOpened:
-          readProgressTrackingState?.passiveBackgroundOpened === true,
-        lastPersistedAt: Number(readProgressTrackingState?.lastPersistedAt) || 0,
-        lastPersistWasInitializationNoise:
-          readProgressTrackingState?.lastPersistedWasInitializationNoise === true,
-        lastPersistedProvenance: isObjectRecord(
-          readProgressTrackingState?.lastPersistedProvenance
-        )
-          ? { ...readProgressTrackingState.lastPersistedProvenance }
-          : null,
-      };
-    };
-    const buildReadProgressStartupSummarySessionKey = ({
-      threadId = "",
-      page = "",
-    } = {}) => {
-      const normalizedTabId =
-        normalizeSyncDiagnosticText(SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID, 80) ||
-        "tab";
-      const normalizedThreadId =
-        normalizeNumericId(threadId || readProgressContext?.threadId) || "no_thread";
-      const normalizedPage =
-        normalizeSyncDiagnosticText(page || readProgressContext?.currentPage, 24) ||
-        "no_page";
-      const startedAt = Math.max(
-        0,
-        Math.floor(Number(readProgressTrackingState?.startedAt) || 0)
-      );
-      return startedAt
-        ? `${normalizedTabId}:${normalizedThreadId}:${normalizedPage}:${startedAt}`
-        : "";
-    };
-    const buildReadProgressStartupSummaryPatch = (
-      patch = {},
-      { eventType = "" } = {}
-    ) => {
-      const source = sanitizeRecordObject(patch);
-      const sessionKey =
-        normalizeSyncDiagnosticText(source.sessionKey, 180) ||
-        normalizeSyncDiagnosticText(
-          readProgressTrackingState?.startupSummarySessionKey,
-          180
-        ) ||
-        buildReadProgressStartupSummarySessionKey({
-          threadId: source.threadId,
-          page: source.page,
-        });
-      if (!sessionKey) {
-        return null;
-      }
-      return {
-        ...source,
-        sessionKey,
-        tabId:
-          normalizeSyncDiagnosticText(source.tabId, 80) ||
-          normalizeSyncDiagnosticText(SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID, 80),
-        threadId:
-          normalizeNumericId(source.threadId) ||
-          normalizeNumericId(readProgressContext?.threadId) ||
-          "",
-        page:
-          normalizeSyncDiagnosticText(source.page, 24) ||
-          normalizeSyncDiagnosticText(readProgressContext?.currentPage, 24) ||
-          "",
-        startedAt: Math.max(
-          0,
-          Math.floor(
-            Number(source.startedAt) ||
-              Number(readProgressTrackingState?.startedAt) ||
-              0
-          )
-        ),
-        updatedAt: Math.max(
-          0,
-          Math.floor(Number(source.updatedAt) || Date.now())
-        ),
-        initiatedWhileHidden:
-          source.initiatedWhileHidden === true ||
-          readProgressTrackingState?.initiatedWhileHidden === true,
-        passiveBackgroundOpened:
-          source.passiveBackgroundOpened === true ||
-          readProgressTrackingState?.passiveBackgroundOpened === true,
-        lastEventType:
-          normalizeSyncDiagnosticText(source.lastEventType, 80) ||
-          normalizeSyncDiagnosticText(eventType, 80),
-      };
-    };
-    const recordReadProgressTrackingDebugEvent = (
-      eventType,
-      detail = "",
-      options = {}
-    ) => {
-      const stage = readProgressTrackingState?.stage || READ_PROGRESS_STAGE_OBSERVER_READY;
-      const initHidden = readProgressTrackingState?.initiatedWhileHidden === true
-        ? "yes"
-        : "no";
-      const passiveBackground =
-        readProgressTrackingState?.passiveBackgroundOpened === true ? "yes" : "no";
-      const normalizedDetail = String(detail || "").trim();
-      const detailParts = normalizedDetail ? [normalizedDetail] : [];
-      detailParts.push(`stage=${stage}`);
-      detailParts.push(`initHidden=${initHidden}`);
-      detailParts.push(`passiveBg=${passiveBackground}`);
-      const startupSummaryPatch = Object.prototype.hasOwnProperty.call(
-        options,
-        "startupSummaryPatch"
-      )
-        ? buildReadProgressStartupSummaryPatch(options.startupSummaryPatch, {
-            eventType,
-          })
-        : null;
-      recordReadProgressDebugEvent(eventType, {
-        ...options,
-        threadId: options.threadId || readProgressContext?.threadId || "",
-        startupSummaryPatch,
-        hadConfirmedVisiblePost:
-          Object.prototype.hasOwnProperty.call(
-            options,
-            "hadConfirmedVisiblePost"
-          )
-            ? options.hadConfirmedVisiblePost
-            : readProgressTrackingState?.hasConfirmedVisiblePost === true,
-        detail: detailParts.join(", "),
-      });
-    };
-    const refreshReadProgressFirstPostId = () => {
-      const firstPostTable = document.querySelector('#postlist table[id^="pid"]');
-      readProgressFirstPostId = getPostIdFromPostTable(firstPostTable);
-      return readProgressFirstPostId;
-    };
-    const markReadProgressVisibleRecord = (record) => {
-      if (!isValidReadProgressRecord(record)) {
-        return;
-      }
-      const isFirstCandidate = !readProgressTrackingState.firstCandidateAt;
-      if (isFirstCandidate) {
-        readProgressTrackingState.firstCandidateAt = Date.now();
-      }
-      readProgressTrackingState.hasConfirmedVisiblePost = true;
-      if (!readProgressTrackingState.hasConfirmedReading) {
-        readProgressTrackingState.stage = READ_PROGRESS_STAGE_CANDIDATE_PENDING;
-      }
-      if (isFirstCandidate) {
-        recordReadProgressTrackingDebugEvent(
-          "rp_candidate_visible",
-          `candidate=${formatReadProgressDebugCandidateRecord(record)}`,
-          {
-            startupSummaryPatch: {
-              firstVisibleCandidate: formatReadProgressDebugCandidateRecord(record),
-              firstVisibleCandidateAt:
-                Number(readProgressTrackingState.firstCandidateAt) || Date.now(),
-            },
-          }
-        );
-      }
-    };
-    const resolveReadProgressCandidateRecord = () => {
-      let maxFloor = 0;
-      let finalPostId = null;
-      readProgressVisiblePosts.forEach((floor, postId) => {
-        if (floor > maxFloor) {
-          maxFloor = floor;
-          finalPostId = postId;
-        }
-      });
-
-      if (finalPostId && maxFloor > 0) {
-        return { postId: finalPostId, floor: maxFloor };
-      }
-
-      if (isValidReadProgressRecord(readProgressLastVisibleRecord)) {
-        return {
-          postId: readProgressLastVisibleRecord.postId,
-          floor: readProgressLastVisibleRecord.floor,
-        };
-      }
-      return null;
-    };
-    const updateThreadProgress = (
-      threadId,
-      postId,
-      page,
-      lastReadFloor,
-      provenanceOptions = {}
-    ) => {
-      if (!postId || !page || !lastReadFloor) return;
-
-      const nextPageNumber = parseInt(page, 10);
-      const nextFloorNumber = parseInt(lastReadFloor, 10);
-      if (
-        !Number.isFinite(nextPageNumber) ||
-        nextPageNumber <= 0 ||
-        !Number.isFinite(nextFloorNumber) ||
-        nextFloorNumber <= 0
-      ) {
-        return;
-      }
-
-      const pendingProgress = pendingThreadProgressWrites[threadId] || null;
-      const currentProgress = pendingProgress || getReadProgress()[threadId];
-      if (
-        !shouldAdvanceThreadProgress(currentProgress, nextPageNumber, nextFloorNumber)
-      ) {
-        recordReadProgressTrackingDebugEvent(
-          "rp_queue_skipped_not_newer",
-          `page=${nextPageNumber}, floor=${nextFloorNumber}`
-        );
-        return;
-      }
-
-      const createdAt = Date.now();
-      pendingThreadProgressWrites[threadId] = {
-        postId: String(postId),
-        page: String(nextPageNumber),
-        timestamp: createdAt,
-        lastReadFloor: String(nextFloorNumber),
-        provenance: buildReadProgressProvenance(String(threadId), String(nextPageNumber), {
-          ...provenanceOptions,
-          createdAt,
-        }),
-      };
-      recordReadProgressTrackingDebugEvent(
-        "rp_queue_write",
-        `page=${nextPageNumber}, floor=${nextFloorNumber}, reason=${pendingThreadProgressWrites[threadId].provenance?.saveReason || "unknown"}`,
-        {
-          startupSummaryPatch: {
-            queuedWrite: true,
-            queuedWriteAt: createdAt,
-          },
-        }
-      );
-      schedulePendingThreadProgressPersist();
-    };
-    const flushPendingThreadProgressWrites = ({ suppressSyncTrigger = false } = {}) => {
-      clearReadProgressPersistTimer();
-
-      const pendingThreadIds = Object.keys(pendingThreadProgressWrites);
-      if (pendingThreadIds.length === 0) {
-        return false;
-      }
-
-      const progress = { ...getReadProgress() };
-      let hasChanges = false;
-      let appliedWriteCount = 0;
-      let lastPersistedProvenance = null;
-
-      pendingThreadIds.forEach((threadId) => {
-        const pendingRecord = pendingThreadProgressWrites[threadId];
-        if (!pendingRecord) return;
-
-        const pendingPageNumber = parseInt(pendingRecord.page, 10);
-        const pendingFloorNumber = parseInt(pendingRecord.lastReadFloor, 10);
-        if (
-          !Number.isFinite(pendingPageNumber) ||
-          pendingPageNumber <= 0 ||
-          !Number.isFinite(pendingFloorNumber) ||
-          pendingFloorNumber <= 0
-        ) {
-          return;
-        }
-
-        const currentProgress = progress[threadId];
-        if (
-          !shouldAdvanceThreadProgress(
-            currentProgress,
-            pendingPageNumber,
-            pendingFloorNumber
-          )
-        ) {
-          return;
-        }
-
-        progress[threadId] = pendingRecord;
-        hasChanges = true;
-        appliedWriteCount += 1;
-        lastPersistedProvenance = isObjectRecord(pendingRecord.provenance)
-          ? { ...pendingRecord.provenance }
-          : null;
-      });
-
-      pendingThreadProgressWrites = {};
-
-      if (hasChanges) {
-        recordReadProgressTrackingDebugEvent(
-          "rp_persist_flush",
-          `writes=${appliedWriteCount}, suppressSync=${suppressSyncTrigger ? "yes" : "no"}, provenance=${lastPersistedProvenance?.saveReason || "unknown"}`
-        );
-        saveReadProgress(progress, suppressSyncTrigger);
-        if (readProgressTrackingState) {
-          readProgressTrackingState.lastPersistedAt = Date.now();
-          readProgressTrackingState.lastPersistedProvenance = lastPersistedProvenance;
-          readProgressTrackingState.lastPersistedWasInitializationNoise =
-            lastPersistedProvenance?.saveKind === "initialization_noise";
-        }
-        return true;
-      }
-      return false;
-    };
-    const schedulePendingThreadProgressPersist = () => {
-      if (readProgressPersistTimeout) return;
-      // LAN 传输下没有 GitHub 频率压力，落盘去抖降到 1s，让进度更快进入推送链路；
-      // 关闭 LAN 时保持原有 5s，行为不变。
-      const persistDebounceMs = isLanSyncTransportActive()
-        ? READ_PROGRESS_PERSIST_DEBOUNCE_LAN_MS
-        : READ_PROGRESS_PERSIST_DEBOUNCE_MS;
-      if (readProgressTrackingState) {
-        readProgressTrackingState.pendingPersistDueAt =
-          Date.now() + persistDebounceMs;
-      }
-      recordReadProgressTrackingDebugEvent(
-        "rp_persist_scheduled",
-        `dueIn=${persistDebounceMs}ms`
-      );
-      readProgressPersistTimeout = setTimeout(() => {
-        readProgressPersistTimeout = null;
-        if (readProgressTrackingState) {
-          readProgressTrackingState.pendingPersistDueAt = 0;
-        }
-        flushPendingThreadProgressWrites();
-      }, persistDebounceMs);
-    };
-    const isReadProgressInteractionTarget = (target) =>
-      target instanceof Element &&
-      Boolean(
-        target.closest(
-          "input, textarea, select, [contenteditable=''], [contenteditable='true']"
-        )
-      );
-    const markReadProgressReadingConfirmed = (reason) => {
-      if (!readProgressTrackingState) {
-        resetReadProgressTrackingState();
-      }
-      if (!readProgressTrackingState.hasConfirmedReading) {
-        readProgressTrackingState.hasConfirmedReading = true;
-        readProgressTrackingState.confirmedAt = Date.now();
-      }
-      readProgressTrackingState.confirmationReason =
-        normalizeReadProgressSaveReason(reason) ||
-        READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE;
-      readProgressTrackingState.stage = READ_PROGRESS_STAGE_READING_CONFIRMED;
-      recordReadProgressTrackingDebugEvent(
-        "rp_reading_confirmed",
-        `reason=${readProgressTrackingState.confirmationReason}`,
-        {
-          confirmationReason: readProgressTrackingState.confirmationReason,
-          confirmationTimestamp: readProgressTrackingState.confirmedAt,
-          startupSummaryPatch: {
-            firstConfirmationReason: readProgressTrackingState.confirmationReason,
-            firstConfirmationAt: readProgressTrackingState.confirmedAt,
-          },
-        }
-      );
-    };
-    const requiresExplicitInteractionForReadProgressConfirmation = () =>
-      Boolean(
-        readProgressTrackingState?.initiatedWhileHidden === true ||
-          readProgressTrackingState?.passiveBackgroundOpened === true
-      );
-    const hasFocusedReadProgressSession = () =>
-      typeof document.hasFocus === "function" ? document.hasFocus() === true : false;
-    const resolveReadProgressConfirmationReason = (preferredReason = "") => {
-      if (!readProgressTrackingState?.hasConfirmedVisiblePost) {
-        return "";
-      }
-      const normalizedPreferredReason =
-        normalizeReadProgressSaveReason(preferredReason);
-      const requiresExplicitInteraction =
-        requiresExplicitInteractionForReadProgressConfirmation();
-      const visibleSince = Number(readProgressTrackingState.visibleSince) || 0;
-      const hasStableVisibleWindow =
-        document.visibilityState === "visible" &&
-        visibleSince > 0 &&
-        Date.now() - visibleSince >= READ_PROGRESS_CONFIRM_VISIBLE_MS;
-      if (requiresExplicitInteraction) {
-        if (
-          (
-            readProgressTrackingState.lastInteractionAt > 0 ||
-            hasFocusedReadProgressSession()
-          ) &&
-          hasStableVisibleWindow
-        ) {
-          return readProgressTrackingState.lastInteractionAt > 0
-            ? READ_PROGRESS_SAVE_REASON_USER_INTERACTION
-            : READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE;
-        }
-        return "";
-      }
-      if (
-        normalizedPreferredReason === READ_PROGRESS_SAVE_REASON_USER_INTERACTION &&
-        readProgressTrackingState.lastInteractionAt > 0
-      ) {
-        return normalizedPreferredReason;
-      }
-      if (readProgressTrackingState.lastInteractionAt > 0) {
-        return READ_PROGRESS_SAVE_REASON_USER_INTERACTION;
-      }
-      if (hasStableVisibleWindow) {
-        return READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE;
-      }
-      return "";
-    };
-    const saveCurrentReadProgress = ({ reason = "" } = {}) => {
-      if (!readProgressContext) return;
-
-      const candidateRecord = resolveReadProgressCandidateRecord();
-      if (!candidateRecord) return;
-
-      const { postId: finalPostId, floor: maxFloor } = candidateRecord;
-      readProgressLastVisibleRecord = { postId: finalPostId, floor: maxFloor };
-
-      const normalizedReason = normalizeReadProgressSaveReason(reason);
-      const isFlushReason = normalizedReason.endsWith("_flush");
-      if (!readProgressTrackingState?.hasConfirmedReading) {
-        const confirmationReason =
-          resolveReadProgressConfirmationReason(normalizedReason);
-        if (!confirmationReason) {
-          const visibleSince = Number(readProgressTrackingState?.visibleSince) || 0;
-          const visibleForMs =
-            visibleSince > 0 ? Math.max(0, Date.now() - visibleSince) : 0;
-          recordReadProgressTrackingDebugEvent(
-            "rp_save_blocked",
-            `requested=${normalizedReason || "none"}, candidate=${formatReadProgressDebugCandidateRecord(candidateRecord)}, visibleFor=${visibleForMs}ms, lastInteraction=${readProgressTrackingState?.lastInteractionType || "none"}, requiresInteraction=${requiresExplicitInteractionForReadProgressConfirmation() ? "yes" : "no"}`
-          );
-          return;
-        }
-        markReadProgressReadingConfirmed(confirmationReason);
-      } else if (
-        document.visibilityState !== "visible" &&
-        !isFlushReason
-      ) {
-        recordReadProgressTrackingDebugEvent(
-          "rp_save_blocked_hidden",
-          `requested=${normalizedReason || "none"}, candidate=${formatReadProgressDebugCandidateRecord(candidateRecord)}`
-        );
-        return;
-      }
-
-      const effectiveSaveReason = isFlushReason
-        ? normalizedReason
-        : readProgressTrackingState.confirmationReason ||
-          READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE;
-
-      if (
-        document.visibilityState === "visible" &&
-        getSettings().showReadIndicator
-      ) {
-        updateReadIndicatorUI(finalPostId);
-      }
-      updateThreadProgress(
-        readProgressContext.threadId,
-        finalPostId,
-        readProgressContext.currentPage,
-        maxFloor,
-        {
-          saveReason: effectiveSaveReason,
-          documentVisibilityState: document.visibilityState,
-          hadConfirmedVisiblePost:
-            readProgressTrackingState.hasConfirmedVisiblePost === true,
-          initiatedWhileHidden:
-            readProgressTrackingState.initiatedWhileHidden === true,
-        }
-      );
-    };
-    const flushReadProgressSave = ({
-      reason = READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH,
-      allowSessionFinalize = false,
-    } = {}) => {
-      clearReadProgressSaveTimer();
-      if (allowSessionFinalize) {
-        saveCurrentReadProgress({ reason });
-      }
-      flushPendingThreadProgressWrites();
-    };
-    const handleLifecycle = ({ phase = "", event = null } = {}) => {
-      const hasTrackingContext = Boolean(readProgressContext || pageObserver);
-      if (phase === "hidden") {
-        if (hasTrackingContext) {
-          handleReadProgressVisibilityChange();
-        } else {
-          flushReadProgressSave({
-            reason: READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH,
-            allowSessionFinalize: true,
-          });
-        }
-        return {
-          status: "completed",
-          reason: READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH,
-        };
-      }
-      if (phase === "visible") {
-        if (!hasTrackingContext) {
-          return { status: "skipped", reason: "no_tracking_context" };
-        }
-        handleReadProgressVisibilityChange();
-        return { status: "completed", reason: "visibility_visible" };
-      }
-      if (phase === "pageshow") {
-        if (!hasTrackingContext) {
-          return { status: "skipped", reason: "no_tracking_context" };
-        }
-        handleReadProgressPageShowForDebug(event);
-        return { status: "completed", reason: "pageshow" };
-      }
-      if (!["pagehide", "beforeunload"].includes(phase)) {
-        return { status: "skipped", reason: "unsupported_phase" };
-      }
-      const reason =
-        phase === "pagehide"
-          ? READ_PROGRESS_SAVE_REASON_PAGEHIDE_FLUSH
-          : phase === "beforeunload"
-            ? READ_PROGRESS_SAVE_REASON_BEFOREUNLOAD_FLUSH
-            : READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH;
-      flushReadProgressSave({
-        reason,
-        allowSessionFinalize: true,
-      });
-      return { status: "completed", reason };
-    };
-    const scheduleReadProgressSave = (reason = READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE) => {
-      if (!readProgressContext) {
-        return;
-      }
-      const candidateRecord = resolveReadProgressCandidateRecord();
-      if (document.visibilityState !== "visible") {
-        if (candidateRecord) {
-          recordReadProgressTrackingDebugEvent(
-            "rp_save_schedule_skipped_hidden",
-            `requested=${normalizeReadProgressSaveReason(reason) || READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE}, candidate=${formatReadProgressDebugCandidateRecord(candidateRecord)}`
-          );
-        }
-        return;
-      }
-      if (!candidateRecord) {
-        return;
-      }
-      clearReadProgressSaveTimer();
-      const normalizedReason =
-        normalizeReadProgressSaveReason(reason) ||
-        READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE;
-      const dueAt = Date.now() + READ_PROGRESS_CONFIRM_VISIBLE_MS;
-      readProgressSaveDueAt = dueAt;
-      if (readProgressTrackingState) {
-        readProgressTrackingState.pendingSaveReason = normalizedReason;
-        readProgressTrackingState.pendingSaveScheduledAt = Date.now();
-      }
-      recordReadProgressTrackingDebugEvent(
-        "rp_save_scheduled",
-        `reason=${normalizedReason}, candidate=${formatReadProgressDebugCandidateRecord(candidateRecord)}, dueIn=${READ_PROGRESS_CONFIRM_VISIBLE_MS}ms`
-      );
-      readProgressSaveTimeout = setTimeout(() => {
-        readProgressSaveTimeout = null;
-        readProgressSaveDueAt = 0;
-        if (readProgressTrackingState) {
-          readProgressTrackingState.pendingSaveScheduledAt = 0;
-        }
-        saveCurrentReadProgress({ reason: normalizedReason });
-      }, READ_PROGRESS_CONFIRM_VISIBLE_MS);
-    };
-    const handleReadProgressUserInteraction = (interactionType) => {
-      if (!readProgressContext || document.visibilityState !== "visible") {
-        return;
-      }
-      if (!readProgressTrackingState) {
-        resetReadProgressTrackingState();
-      }
-      readProgressTrackingState.lastInteractionAt = Date.now();
-      readProgressTrackingState.lastInteractionType = String(interactionType || "").trim();
-      recordReadProgressTrackingDebugEvent(
-        "rp_interaction",
-        `type=${readProgressTrackingState.lastInteractionType || "unknown"}`
-      );
-      if (resolveReadProgressCandidateRecord()) {
-        scheduleReadProgressSave(READ_PROGRESS_SAVE_REASON_USER_INTERACTION);
-      }
-    };
-    const handleReadProgressWheel = () => {
-      handleReadProgressUserInteraction("wheel");
-    };
-    const handleReadProgressTouchStart = () => {
-      handleReadProgressUserInteraction("touchstart");
-    };
-    const handleReadProgressKeydown = (event) => {
-      if (
-        !event ||
-        event.defaultPrevented ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        isReadProgressInteractionTarget(event.target) ||
-        !READ_PROGRESS_INTERACTION_CONFIRM_KEYS.has(event.key)
-      ) {
-        return;
-      }
-      handleReadProgressUserInteraction("keydown");
-    };
-    const handleReadProgressVisibilityChange = () => {
-      recordReadProgressTrackingDebugEvent(
-        "rp_visibilitychange",
-        `next=${document.visibilityState}`,
-        {
-          startupSummaryPatch: {
-            firstVisibilityChange: document.visibilityState,
-            firstVisibilityChangeAt: Date.now(),
-          },
-        }
-      );
-      if (document.visibilityState === "hidden") {
-        if (readProgressTrackingState) {
-          readProgressTrackingState.visibleSince = 0;
-        }
-        flushReadProgressSave({
-          reason: READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH,
-          allowSessionFinalize: true,
-        });
-        return;
-      }
-      if (!readProgressTrackingState) {
-        resetReadProgressTrackingState();
-      }
-      readProgressTrackingState.visibleSince = Date.now();
-      const candidateRecord = resolveReadProgressCandidateRecord();
-      if (candidateRecord) {
-        markReadProgressVisibleRecord(candidateRecord);
-        scheduleReadProgressSave(READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE);
-      }
-    };
-    const handleReadProgressPageShowForDebug = (event) => {
-      recordReadProgressTrackingDebugEvent(
-        "rp_pageshow",
-        `persisted=${event?.persisted === true ? "yes" : "no"}`,
-        {
-          startupSummaryPatch: {
-            firstPageshowKind: event?.persisted === true ? "persisted" : "normal",
-            firstPageshowAt: Date.now(),
-          },
-        }
-      );
-    };
-    const handleReadProgressWindowFocus = () => {
-      recordReadProgressTrackingDebugEvent("rp_focus", "", {
-        startupSummaryPatch: {
-          firstFocusAt: Date.now(),
-        },
-      });
-    };
-    const handleReadProgressWindowBlur = () => {
-      recordReadProgressTrackingDebugEvent("rp_blur");
-    };
-    const resetReadProgressObserver = ({
-      clearObservedMarkers = false,
-      flushPendingProgress = false,
-    } = {}) => {
-      if (flushPendingProgress) {
-        flushReadProgressSave({
-          reason: READ_PROGRESS_SAVE_REASON_PAGEHIDE_FLUSH,
-          allowSessionFinalize: true,
-        });
-      } else {
-        clearReadProgressSaveTimer();
-        clearReadProgressPersistTimer();
-        pendingThreadProgressWrites = {};
-      }
-      if (pageObserver) {
-        pageObserver.disconnect();
-        pageObserver = null;
-      }
-      readProgressVisiblePosts.clear();
-      readProgressLastVisibleRecord = null;
-      readProgressFirstPostId = null;
-      readProgressContext = null;
-      resetReadProgressTrackingState();
-      window.removeEventListener("focus", handleReadProgressWindowFocus);
-      window.removeEventListener("blur", handleReadProgressWindowBlur);
-      document.removeEventListener("wheel", handleReadProgressWheel);
-      document.removeEventListener("touchstart", handleReadProgressTouchStart);
-      document.removeEventListener("keydown", handleReadProgressKeydown);
-      if (clearObservedMarkers) {
-        s1pReadProgressObserverStats.observeCalls = 0;
-        s1pReadProgressObserverStats.callbacks = 0;
-        s1pReadProgressObserverStats.parseFailures = 0;
-        document
-          .querySelectorAll('table[id^="pid"][data-s1p-observed]')
-          .forEach((el) => {
-            el.removeAttribute("data-s1p-observed");
-          });
-      }
-    };
-    const trackReadProgressInThread = (postTables = null) => {
-      const settings = getSettings();
-      const postListElement = document.getElementById("postlist");
-      if (
-        settings.enableGeneralSettings !== true ||
-        settings.enableReadProgress !== true ||
-        !postListElement
-      ) {
-        if (
-          pageObserver ||
-          readProgressSaveTimeout ||
-          readProgressPersistTimeout ||
-          readProgressContext ||
-          Object.keys(pendingThreadProgressWrites).length > 0
-        ) {
-          resetReadProgressObserver({
-            clearObservedMarkers: true,
-            flushPendingProgress: true,
-          });
-        }
-        return;
-      }
-
-      let threadId = null;
-      const threadIdMatch = window.location.href.match(/thread-(\d+)-/);
-      if (threadIdMatch) {
-        threadId = threadIdMatch[1];
-      } else {
-        const params = new URLSearchParams(window.location.search);
-        threadId = params.get("tid") || params.get("ptid");
-      }
-      if (!threadId) {
-        const tidInput = document.querySelector('input[name="tid"]#tid');
-        if (tidInput) {
-          threadId = tidInput.value;
-        }
-      }
-      if (!threadId) return;
-
-      let currentPage = "1";
-      const threadPageMatch = window.location.href.match(/thread-\d+-(\d+)-/);
-      const params = new URLSearchParams(window.location.search);
-      if (threadPageMatch) {
-        currentPage = threadPageMatch[1];
-      } else if (params.has("page")) {
-        currentPage = params.get("page");
-      } else {
-        const currentPageElement = document.querySelector("div.pg strong");
-        if (currentPageElement && !isNaN(currentPageElement.textContent.trim())) {
-          currentPage = currentPageElement.textContent.trim();
-        }
-      }
-
-      const hasContextChanged =
-        !readProgressContext ||
-        readProgressContext.threadId !== threadId ||
-        readProgressContext.currentPage !== currentPage;
-      if (hasContextChanged) {
-        readProgressVisiblePosts.clear();
-        readProgressLastVisibleRecord = null;
-        readProgressFirstPostId = null;
-        clearReadProgressSaveTimer();
-        resetReadProgressTrackingState();
-      }
-      readProgressContext = { threadId, currentPage };
-      if (readProgressTrackingState) {
-        readProgressTrackingState.startupSummarySessionKey =
-          buildReadProgressStartupSummarySessionKey({
-            threadId,
-            page: currentPage,
-          });
-      }
-      let backgroundOpenHint = null;
-      if (hasContextChanged) {
-        backgroundOpenHint = consumeBackgroundOpenThreadHint({
-          threadId,
-          page: currentPage,
-        });
-        if (backgroundOpenHint && readProgressTrackingState) {
-          readProgressTrackingState.passiveBackgroundOpened = true;
-          readProgressTrackingState.backgroundOpenSessionId =
-            backgroundOpenHint.sessionId || "";
-        }
-      }
-      refreshReadProgressFirstPostId();
-      const initialVisibility = document.visibilityState;
-      const initialHasFocus =
-        typeof document.hasFocus === "function" ? document.hasFocus() : null;
-      const readProgressContextDebugOptions = hasContextChanged
-        ? {
-            startupSnapshot: `page=${currentPage}, vis=${initialVisibility}, focus=${initialHasFocus === true ? "yes" : initialHasFocus === false ? "no" : "unknown"}`,
-            startupSummaryPatch: {
-              initialVisibility,
-              initialFocus: initialHasFocus,
-              page: currentPage,
-              startedAt: Number(readProgressTrackingState?.startedAt) || Date.now(),
-              passiveBackgroundOpened:
-                readProgressTrackingState?.passiveBackgroundOpened === true,
-            },
-          }
-        : {};
-      recordReadProgressTrackingDebugEvent(
-        hasContextChanged ? "rp_context_init" : "rp_context_refresh",
-        `page=${currentPage}, initVisibility=${initialVisibility}, hasFocus=${initialHasFocus === true ? "yes" : initialHasFocus === false ? "no" : "unknown"}`,
-        readProgressContextDebugOptions
-      );
-
-      // --- [核心修改] 确保 pageObserver 只初始化一次，并能监控后续新增的元素 ---
-      if (!pageObserver) {
-        recordReadProgressTrackingDebugEvent("rp_observer_bound");
-        pageObserver = new IntersectionObserver(
-          (entries) => {
-            s1pReadProgressObserverStats.callbacks += 1;
-            entries.forEach((entry) => {
-              const record = getReadProgressRecordFromPostTable(entry.target, {
-                fallbackToFirstPostFloor: true,
-                firstPostIdHint: readProgressFirstPostId,
-              });
-              const postId = record?.postId || getPostIdFromPostTable(entry.target);
-              if (!postId) {
-                return;
-              }
-              if (entry.isIntersecting && !record) {
-                s1pReadProgressObserverStats.parseFailures += 1;
-              }
-              if (entry.isIntersecting) {
-                if (record && record.floor > 0) {
-                  readProgressVisiblePosts.set(postId, record.floor);
-                  // 记录最近一次进入可见范围的楼层，用于可见集合暂时为空时的兜底。
-                  readProgressLastVisibleRecord = {
-                    postId: record.postId,
-                    floor: record.floor,
-                  };
-                  if (document.visibilityState === "visible") {
-                    markReadProgressVisibleRecord(record);
-                  }
-                } else {
-                  readProgressVisiblePosts.delete(postId);
-                }
-              } else {
-                readProgressVisiblePosts.delete(postId);
-              }
-            });
-            scheduleReadProgressSave(READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE);
-          },
-          { threshold: 0.3 }
-        );
-
-        window.removeEventListener("focus", handleReadProgressWindowFocus);
-        window.removeEventListener("blur", handleReadProgressWindowBlur);
-        document.removeEventListener("wheel", handleReadProgressWheel);
-        document.removeEventListener("touchstart", handleReadProgressTouchStart);
-        document.removeEventListener("keydown", handleReadProgressKeydown);
-        window.addEventListener("focus", handleReadProgressWindowFocus);
-        window.addEventListener("blur", handleReadProgressWindowBlur);
-        document.addEventListener("wheel", handleReadProgressWheel, { passive: true });
-        document.addEventListener("touchstart", handleReadProgressTouchStart, {
-          passive: true,
-        });
-        document.addEventListener("keydown", handleReadProgressKeydown);
-      }
-
-      const scopedRoots = normalizeScopeRoots(postTables);
-      const targetPostTables =
-        scopedRoots === null
-          ? Array.from(document.querySelectorAll('table[id^="pid"]'))
-          : collectNodesByScope(scopedRoots, 'table[id^="pid"]');
-
-      // [新增] 每次函数运行时（包括页面动态变化后），都检查并添加未被监控的帖子
-      targetPostTables.forEach((el) => {
-        // 使用一个自定义属性来避免重复添加监控
-        if (!el.dataset.s1pObserved) {
-          s1pReadProgressObserverStats.observeCalls += 1;
-          pageObserver.observe(el);
-          el.dataset.s1pObserved = "true";
-        }
-      });
-    };
-
-    const discard = (threadId) => {
-      const normalizedThreadId = normalizeNumericId(threadId);
-      if (
-        !normalizedThreadId ||
-        !Object.prototype.hasOwnProperty.call(
-          pendingThreadProgressWrites,
-          normalizedThreadId
-        )
-      ) {
-        return false;
-      }
-      delete pendingThreadProgressWrites[normalizedThreadId];
-      return true;
-    };
-    const readState = () => ({
-      active: Boolean(readProgressContext || pageObserver),
-      context: readProgressContext ? { ...readProgressContext } : null,
-      guard: getReadProgressProbeGuardState(),
-    });
-    const recordLocalMutation = ({ phase = "", triggerSync = true } = {}) => {
-      const eventTimestamp = Date.now();
-      recordReadProgressDebugEvent("rp_last_modified", {
-        detail: `phase=${phase}, triggerSync=${triggerSync ? "yes" : "no"}, pendingReason=${triggerSync ? "read_progress" : "timestamp_only"}`,
-        timestamp: eventTimestamp,
-        threadId: readProgressContext?.threadId || "",
-        hadConfirmedVisiblePost:
-          readProgressTrackingState?.hasConfirmedVisiblePost === true,
-        startupSummaryPatch: buildReadProgressStartupSummaryPatch(
-          {
-            lastModifiedTriggered: true,
-            lastModifiedAt: eventTimestamp,
-            updatedAt: eventTimestamp,
-          },
-          { eventType: "rp_last_modified" }
-        ),
-      });
-    };
-
-    return Object.freeze({
-      attach: trackReadProgressInThread,
-      discard,
-      handleLifecycle,
-      readState,
-      recordLocalMutation,
-      reset: resetReadProgressObserver,
-    });
-  })();
-
-  registerSyncLifecycleLocalMutationFinalizer(
-    "read_progress",
-    (input) => s1pReadingProgressSession.handleLifecycle(input)
-  );
-
-
-
-  return {
-    isThreadListPage,
-    scheduleProgressJumpButtonsRefresh,
-    initializeReadProgressCrossTabRefresh,
-    addProgressJumpButtons,
-    addProgressJumpButtonsForRows,
-    updateReadIndicatorUI,
-    getCurrentLoggedInUid,
-    parsePostFloorFromTable,
-    s1pReadingProgressSession,
-  };
-};
-
-const createUiPostActionsModule = ({
-  TOOLBAR_ICONS,
-  blockPost,
-  blockUser,
-  buildBookmarkContentPreview,
-  buildConfirmationMarkup,
-  buildUserBlockConfirmText,
-  createInlineConfirmMenu,
-  dismissToolbarSecondaryPopups,
-  extractUidFromSpaceUrl,
+  createConfirmationModal,
+  createInputModal,
+  createReadingProgressDetailModal,
+  createS1pModalBackdropClickGuard,
+  defaultSettings,
+  dismissExistingConfirmModal,
+  escapeAttr,
+  escapeHTML,
+  exportLocalData,
+  fetchRemoteData,
+  filterSettingsModalBlockedPostThreadGroups,
+  filterSettingsModalBlockedUserIds,
+  filterSettingsModalBookmarkItemsByKeywords,
+  filterSettingsModalManualThreadIds,
+  filterSettingsModalTagItems,
+  formatDate,
+  getActiveAutoSyncConflictPause,
   getBlockedPosts,
+  getBlockedThreads,
   getBlockedUsers,
   getBookmarkedReplies,
-  getCurrentLoggedInUid,
-  getPostTableById,
-  getS1pLayoutViewportWidth,
+  getDynamicallyHiddenThreads,
+  getS1pPageEnhancementProjection,
+  getS1pSyncSystem,
+  getS1pTokenExpiryDaysLeft,
+  getS1pUiTemplate,
   getSettings,
+  getSettingsForWrite,
+  getSettingsModalCrossTabSyncController,
+  getSettingsModalSearchKeywords,
+  getTitleFilterRules,
   getUserTags,
-  markAsPostToolbarPopup,
-  normalizeNumericId,
+  gmRequestWithTimeout,
+  handleForcePull,
+  handleForcePush,
+  hasComparableValueChanged,
+  hasSyncedSettingsChanged,
+  hideBlockedPosts,
+  hideBlockedThreads,
+  hideBlockedUserNotifications,
+  hideBlockedUserQuotes,
+  hideBlockedUserRatings,
+  hideBlockedUsersPosts,
+  hideThreadsByTitleKeyword,
+  highlightSettingsModalSearchMatches,
+  highlightTextInNode,
+  importLocalData,
+  initializeNavbar,
+  isLanSyncTransportActive,
+  isObjectRecord,
+  isS1pReducedMotionPreferred,
+  mountS1pModalSurface,
+  moveTabSlider,
+  normalizeBoundedIntegerValue,
+  normalizeCustomNavLinks,
+  normalizeS1pImageViewerDefaultZoomScalePercent,
+  normalizeS1pImageViewerWheelMode,
+  normalizeS1pSyncTokenExpiryDate,
   normalizeUsernameInput,
-  parsePostFloorFromTable,
+  openTokenExpiryConfigModal,
+  refreshAllAuthiActions,
+  refreshDocumentTitle,
+  refreshSinglePostActions,
   refreshUserPostsOnPage,
+  removeProgressJumpButtons,
+  resetAutoSyncFailureState,
+  resolveBookmarkContentFields,
+  resolveS1pModalSurfaceContext,
+  resolveUidByUsername,
+  restoreManagedVisibilityAfterDataImport,
+  runS1pLayeredModalOpenSequence,
+  s1pFetchGistMirrorStatus,
+  s1pLanStartWaitLoop,
+  s1pLanStopWaitLoop,
+  s1pRunGistMirrorOnHub,
+  s1pSaveGistMirrorConfig,
+  s1pSettingsSemantics,
+  sanitizeRecordObject,
+  saveBlockedThreads,
+  saveBlockedUsers,
   saveBookmarkedReplies,
+  saveReadProgress,
+  saveSettings,
+  saveTitleFilterRules,
   saveUserTags,
+  scheduleTabSliderSync,
+  setAutoSyncIndicatorResolvedPhase,
+  setCustomTooltip,
+  setDynamicallyHiddenThreads,
+  setNestedValue,
   setSanitizedIconHtml,
+  setSettingsModalCrossTabSyncController,
+  setSettingsModalEscKeydownHandler,
+  setTemplateTooltip,
   showMessage,
   showUserBlockResultMessage,
+  syncS1pRangeInputProgress,
+  toggleDebugUnifiedPanel,
+  unblockPost,
+  unblockThread,
+  unblockThreadsByUser,
   unblockUser,
+  updateLastSyncTimeDisplay,
 }) => {
-  const resetAuthiLayoutState = (authiDiv) => {
-    if (!authiDiv) return;
-
-    authiDiv.classList.remove("s1p-authi-layout");
-
-    const piContainer = authiDiv.closest(".pi");
-    if (!piContainer) return;
-
-    piContainer.classList.remove("s1p-authi-layout");
-
-    const spacer = piContainer.querySelector(".s1p-layout-spacer");
-    if (spacer) {
-      spacer.remove();
-    }
-
-    const floorNumberEl = piContainer.querySelector("strong.s1p-layout-ready");
-    if (floorNumberEl) {
-      floorNumberEl.classList.remove("s1p-layout-ready");
-    }
-  };
-
-  const detachAuthiContainer = (container) => {
-    if (!container) return;
-
-    const parent = container.parentElement;
-    const authiDiv = container.querySelector(".authi");
-    if (authiDiv && parent) {
-      const actionsWrapper = container.querySelector(".s1p-authi-actions-wrapper");
-      if (actionsWrapper) {
-        actionsWrapper.querySelectorAll("a:not(.s1p-authi-action)").forEach((link) => {
-          authiDiv.appendChild(link);
-        });
-      }
-      // 将原生 .authi 元素移回其原始位置（即总容器的前面）
-      parent.insertBefore(authiDiv, container);
-      resetAuthiLayoutState(authiDiv);
-    }
-    // 彻底移除脚本创建的总容器，这样里面的脚本按钮（.s1p-authi-actions-wrapper）也会一并被移除
-    container.remove();
-  };
-
-  const refreshAllAuthiActions = () => {
-    // 遍历每个由脚本创建的、用于包裹原生按钮和脚本按钮的总容器
-    document.querySelectorAll(".s1p-authi-container").forEach(detachAuthiContainer);
-
-    // 在完成彻底的清理后，重新调用主函数，根据当前最新的设置来添加按钮
-    addActionsToPostFooter();
-  };
-
-  const refreshSinglePostActions = (postId) => {
-    const postTable = getPostTableById(postId);
-    if (!postTable) return;
-
-    const container = postTable.querySelector(".s1p-authi-container");
-    detachAuthiContainer(container);
-    addActionsToSinglePost(postTable);
-  };
-
-  const createTagDeleteConfirmMenu = (anchorElement, tagOptionsAnchor) => {
-    // 清理任何已存在的确认菜单
-    const existingConfirmMenu = document.querySelector(
-      ".s1p-inline-confirm-menu[data-s1p-confirm-for-tag]"
-    );
-    if (existingConfirmMenu) {
-      if (
-        existingConfirmMenu.s1p_api &&
-        typeof existingConfirmMenu.s1p_api.destroy === "function"
-      ) {
-        existingConfirmMenu.s1p_api.destroy({ immediate: true });
-      } else {
-        existingConfirmMenu.remove();
-      }
-    }
-
-    const { userId, userName } = tagOptionsAnchor.dataset;
-
-    const menu = document.createElement("div");
-    menu.className = "s1p-options-menu s1p-inline-confirm-menu s1p-confirm-wrapper";
-    menu.dataset.s1pConfirmForTag = "true"; // 添加唯一标识
-    markAsPostToolbarPopup(menu);
-    menu.style.width = "max-content";
-
-    const content = buildConfirmationMarkup("确认删除？", {
-      actionLayout: "text-first",
-    });
-    menu.appendChild(content);
-    document.body.appendChild(menu);
-
-    const cancelBtn = menu.querySelector(".s1p-cancel");
-    const confirmBtn = menu.querySelector(".s1p-confirm");
-
-    // --- [修正] 智能定位 (修正垂直对齐逻辑) ---
-    const anchorRect = anchorElement.getBoundingClientRect();
-    const menuRect = menu.getBoundingClientRect();
-
-    // 直接将确认菜单的顶部与触发它的“删除标记”按钮的顶部对齐
-    const top = anchorRect.top + window.scrollY - 2;
-
-    let left;
-    const spaceOnRight = getS1pLayoutViewportWidth() - anchorRect.right;
-    const requiredSpace = menuRect.width + 10;
-
-    if (spaceOnRight >= requiredSpace) {
-      // 右侧定位: 在按钮右侧留出 10px 间距
-      left = anchorRect.right + window.scrollX + 8;
-    } else {
-      // [最终修正 V2] 左侧定位:
-      // 在理论值 17px 的基础上，增加 7px 的安全边距，总偏移量为 24px。
-      // 这足以覆盖浏览器渲染时产生的未知布局偏差。
-      left = anchorRect.left + window.scrollX - menuRect.width - 28;
-    }
-
-    if (left < window.scrollX) {
-      left = window.scrollX + 8;
-    }
-
-    menu.style.top = `${top}px`;
-    menu.style.left = `${left}px`;
-
-    // --- 交互逻辑 ---
-    let isClosing = false;
-    let bindDocumentClickTimer = null;
-    const optionsMenu = anchorElement.closest(".s1p-tag-options-menu");
-    const destroyConfirmMenu = ({ immediate = false } = {}) => {
-      if (isClosing) return;
-      isClosing = true;
-      if (bindDocumentClickTimer) {
-        clearTimeout(bindDocumentClickTimer);
-        bindDocumentClickTimer = null;
-      }
-      document.removeEventListener("click", closeAllMenusOnClick);
-      if (immediate) {
-        menu.remove();
-        return;
-      }
-      menu.classList.remove("visible");
-      setTimeout(() => menu.remove(), 200);
-    };
-
-    const closeAllMenus = () => {
-      destroyConfirmMenu();
-      if (optionsMenu) {
-        if (optionsMenu.s1p_api && typeof optionsMenu.s1p_api.destroy === "function") {
-          optionsMenu.s1p_api.destroy();
-        } else {
-          optionsMenu.remove();
-        }
-      }
-    };
-
-    const closeAllMenusOnClick = (e) => {
-      if (
-        !e.target.closest(
-          ".s1p-tag-options-menu, .s1p-inline-confirm-menu[data-s1p-confirm-for-tag]"
-        )
-      ) {
-        closeAllMenus();
-      }
-    };
-
-    menu.querySelector(".s1p-confirm").addEventListener("click", (e) => {
-      e.stopPropagation();
-      const tags = getUserTags();
-      delete tags[userId];
-      saveUserTags(tags);
-      refreshUserPostsOnPage(userId);
-      closeAllMenus();
-    });
-
-    menu.querySelector(".s1p-cancel").addEventListener("click", (e) => {
-      e.stopPropagation();
-      closeAllMenus();
-    });
-
-    menu.s1p_api = { destroy: destroyConfirmMenu };
-
-    // 让确认菜单也参与到主菜单的悬停逻辑中
-    if (optionsMenu && optionsMenu.s1p_api) {
-      menu.addEventListener("mouseenter", optionsMenu.s1p_api.cancelHideTimer);
-      menu.addEventListener("mouseleave", optionsMenu.s1p_api.startHideTimer);
-    }
-
-    // 添加全局点击监听器，用于在点击空白处时关闭所有菜单
-    bindDocumentClickTimer = setTimeout(() => {
-      bindDocumentClickTimer = null;
-      if (!isClosing) {
-        document.addEventListener("click", closeAllMenusOnClick);
-      }
-    }, 0);
-
-    // 动画入场
-    requestAnimationFrame(() => menu.classList.add("visible"));
-  };
-
-  const NATIVE_POST_EDIT_LINK_SELECTOR =
-    'a.editp, .pob a[href*="action=edit"], .po.hin a[href*="action=edit"], a[onclick*="showWindow"][onclick*="edit"]';
-
-  const createPostEditToolbarLink = (postTable) => {
-    const nativeEditLink = postTable.querySelector(NATIVE_POST_EDIT_LINK_SELECTOR);
-    if (!nativeEditLink) {
-      return null;
-    }
-    const editLink = nativeEditLink.cloneNode(true);
-    editLink.className =
-      "s1p-authi-action s1p-toolbar-icon-btn s1p-edit-post-in-authi s1p-has-tooltip";
-    setSanitizedIconHtml(editLink, TOOLBAR_ICONS.editPost);
-    editLink.dataset.fullTag = "编辑当前回复";
-    editLink.removeAttribute("id");
-    editLink.removeAttribute("title");
-    return editLink;
-  };
-
-  const createOptionsMenu = (anchorElement) => {
-    // 如果菜单已存在，则取消其隐藏计时器，防止因快速移入移出导致闪烁
-    const existingMenu = document.querySelector(".s1p-tag-options-menu");
-    if (existingMenu) {
-      if (existingMenu.__s1pAnchorElement === anchorElement) {
-        if (existingMenu.s1p_api) existingMenu.s1p_api.cancelHideTimer();
-        return;
-      }
-      if (
-        existingMenu.s1p_api &&
-        typeof existingMenu.s1p_api.destroy === "function"
-      ) {
-        existingMenu.s1p_api.destroy();
-      } else {
-        existingMenu.remove();
-      }
-    }
-
-    // 打开用户标记二级菜单前，先清空其他类型的二级弹窗，避免叠窗。
-    dismissToolbarSecondaryPopups();
-
-    // 在创建新菜单前，清理所有可能残留的菜单
-    const existingConfirmMenu = document.querySelector(
-      ".s1p-inline-confirm-menu[data-s1p-confirm-for-tag]"
-    );
-    if (existingConfirmMenu) {
-      if (
-        existingConfirmMenu.s1p_api &&
-        typeof existingConfirmMenu.s1p_api.destroy === "function"
-      ) {
-        existingConfirmMenu.s1p_api.destroy({ immediate: true });
-      } else {
-        existingConfirmMenu.remove();
-      }
-    }
-
-    const { userId, userName } = anchorElement.dataset;
-    const menu = document.createElement("div");
-    menu.className = "s1p-tag-options-menu";
-    markAsPostToolbarPopup(menu);
-
-    const editBtn = document.createElement("button");
-    editBtn.dataset.action = "edit";
-    editBtn.textContent = "编辑标记";
-    menu.appendChild(editBtn);
-
-    const deleteBtn = document.createElement("button");
-    deleteBtn.dataset.action = "delete";
-    deleteBtn.className = "s1p-delete";
-    deleteBtn.textContent = "删除标记";
-    menu.appendChild(deleteBtn);
-
-    document.body.appendChild(menu);
-
-    // --- 悬停与计时器逻辑 ---
-    let hideTimeout;
-    let isMenuClosed = false;
-    const detachHoverListeners = () => {
-      anchorElement.removeEventListener("mouseleave", startHideTimer);
-      menu.removeEventListener("mouseenter", cancelHideTimer);
-      menu.removeEventListener("mouseleave", startHideTimer);
-    };
-    const closeAllMenus = () => {
-      if (isMenuClosed) return;
-      isMenuClosed = true;
-      cancelHideTimer();
-      detachHoverListeners();
-      menu.remove();
-      const confirmMenu = document.querySelector(
-        ".s1p-inline-confirm-menu[data-s1p-confirm-for-tag]"
-      );
-      if (confirmMenu) {
-        if (
-          confirmMenu.s1p_api &&
-          typeof confirmMenu.s1p_api.destroy === "function"
-        ) {
-          confirmMenu.s1p_api.destroy({ immediate: true });
-        } else {
-          confirmMenu.remove();
-        }
-      }
-    };
-
-    const startHideTimer = () => {
-      clearTimeout(hideTimeout);
-      hideTimeout = setTimeout(() => {
-        const confirmMenu = document.querySelector(
-          ".s1p-inline-confirm-menu[data-s1p-confirm-for-tag]"
-        );
-        // 如果鼠标不在触发点、选项菜单或确认菜单上，则关闭所有
-        if (
-          !anchorElement.matches(":hover") &&
-          !menu.matches(":hover") &&
-          (!confirmMenu || !confirmMenu.matches(":hover"))
-        ) {
-          closeAllMenus();
-        }
-      }, 300);
-    };
-
-    const cancelHideTimer = () => clearTimeout(hideTimeout);
-
-    // 将API附加到菜单元素上，以便其他部分（如确认菜单）可以调用
-    menu.__s1pAnchorElement = anchorElement;
-    menu.s1p_api = { startHideTimer, cancelHideTimer, destroy: closeAllMenus };
-
-    anchorElement.addEventListener("mouseleave", startHideTimer);
-    menu.addEventListener("mouseenter", cancelHideTimer);
-    menu.addEventListener("mouseleave", startHideTimer);
-
-    // --- 定位 ---
-    const rect = anchorElement.getBoundingClientRect();
-    menu.style.top = `${rect.bottom + window.scrollY + 2}px`;
-    menu.style.left = `${rect.right + window.scrollX - menu.offsetWidth}px`;
-
-    // --- 按钮事件 ---
-    menu.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const targetButton = e.target.closest("button");
-      if (!targetButton) return;
-      const action = targetButton.dataset.action;
-
-      if (action === "edit") {
-        const popover = document.getElementById("s1p-tag-popover-main");
-        if (popover && popover.show) {
-          popover.show(anchorElement, userId, userName);
-        }
-        closeAllMenus();
-      } else if (action === "delete") {
-        // 点击删除时，取消隐藏计时器并弹出确认菜单
-        cancelHideTimer();
-        createTagDeleteConfirmMenu(targetButton, anchorElement);
-      }
-    });
-
-    // 初始调用，防止鼠标快速划过时意外触发关闭
-    cancelHideTimer();
-  };
-
-  /**
-   * [修改] 帖子楼层内操作按钮注入 (V2 - 增加当前用户判断)
-   * * @param {HTMLElement} postTable - 帖子的 <table> DOM 元素
-   */
-  const addActionsToSinglePost = (postTable) => {
-    const settings = getSettings();
-    const authiDiv = postTable.querySelector(".plc .authi");
-    if (!authiDiv) return;
-
-    // --- [核心修改] 将 pi 容器作为操作目标 ---
-    const piContainer = authiDiv.closest(".pi");
-    if (!piContainer) return;
-
-    // 标记为脚本接管布局，避免样式影响到其他 .pi/.authi 区块
-    piContainer.classList.add("s1p-authi-layout");
-    authiDiv.classList.add("s1p-authi-layout");
-
-    // --- [这里是新增的“伸缩器”逻辑] ---
-    // 检查并添加永久的布局伸缩器，确保布局稳定
-    if (!piContainer.querySelector(".s1p-layout-spacer")) {
-      const spacer = document.createElement("div");
-      spacer.className = "s1p-layout-spacer";
-      piContainer.appendChild(spacer);
-    }
-    // --- [新增逻辑结束] ---
-
-    if (authiDiv.parentElement.classList.contains("s1p-authi-container")) {
-      // --- [新增] 即使容器已存在，也要确保楼层号可见 ---
-      const floorNumberEl = piContainer.querySelector("strong");
-      if (floorNumberEl) {
-        floorNumberEl.classList.add("s1p-layout-ready");
-      }
-      return;
-    }
-
-    const plsCell = postTable.querySelector("td.pls");
-    if (!plsCell) return;
-    const userProfileLink = plsCell.querySelector('a[href*="space-uid-"]');
-    if (!userProfileLink) return;
-    const uidMatch = userProfileLink.href.match(/space-uid-(\d+)\.html/);
-    const userId = uidMatch ? uidMatch[1] : null; // 这是帖子作者的 UID
-    if (!userId) return;
-
-    // --- [新增] 获取当前登录用户的UID，并进行比较 ---
-    const loggedInUid = getCurrentLoggedInUid();
-    const isCurrentUserPost = loggedInUid && loggedInUid === userId;
-    // ------------------------------------------
-
-    const postId = postTable.id.replace("pid", "");
-    const floor = parsePostFloorFromTable(postTable, {
-      fallbackToFirstPostFloor: true,
-    });
-    const userName = userProfileLink.textContent.trim();
-    const userAvatar = plsCell.querySelector(".avatar img")?.src;
-
-    const newContainer = document.createElement("div");
-    newContainer.className = "s1p-authi-container";
-    const scriptActionsWrapper = document.createElement("span");
-    scriptActionsWrapper.className = "s1p-authi-actions-wrapper";
-    scriptActionsWrapper.addEventListener(
-      "click",
-      (event) => {
-        const clickTarget = event.target instanceof Element ? event.target : null;
-        if (!clickTarget || !clickTarget.closest("a, .s1p-user-tag-options")) {
-          return;
-        }
-        dismissToolbarSecondaryPopups();
-      },
-      true
-    );
-
-    // --- [新增] 将原生的“只看该作者”、“显示全部楼层”和“倒序/正序浏览”按钮移动到脚本的操作栏中 ---
-    // 收集需要移动的按钮，以便我们可以控制它们的排列顺序
-    const nativeLinks = {
-      order: null,    // 倒序/正序浏览 (排第一)
-      author: null,   // 只看该作者 (排第二)
-      showAll: null   // 显示全部楼层 (排第三)
-    };
-
-    authiDiv.querySelectorAll('a').forEach(link => {
-      const linkText = link.textContent.trim();
-      const tooltipText = String(link.dataset.fullTag || link.title || "").trim();
-      const isAuthorLink =
-        link.href.includes('authorid=') &&
-        (linkText === "只看该作者" ||
-          linkText === "只看该用户" ||
-          tooltipText === "只看该用户" ||
-          link.querySelector('svg'));
-      const isShowAllLink =
-        linkText === "显示全部楼层" || tooltipText === "显示全部楼层";
-      const isOrderLink =
-        linkText.includes("倒序") ||
-        linkText.includes("正序") ||
-        tooltipText.includes("倒序") ||
-        tooltipText.includes("正序");
-
-      if (isAuthorLink) nativeLinks.author = link;
-      else if (isShowAllLink) nativeLinks.showAll = link;
-      else if (isOrderLink) nativeLinks.order = link;
-
-      if (isAuthorLink || isShowAllLink || isOrderLink) {
-        // 移除原 authiDiv 中紧跟在该链接之前的分隔符 (pipe)
-        const prev = link.previousElementSibling;
-        if (prev && (prev.classList.contains('pipe') || (prev.tagName === 'SPAN' && prev.textContent.trim() === '|'))) {
-          prev.remove();
-        }
-      }
-    });
-
-    // 按指定顺序添加到脚本操作栏
-    if (nativeLinks.order) scriptActionsWrapper.appendChild(nativeLinks.order);
-    if (nativeLinks.author) scriptActionsWrapper.appendChild(nativeLinks.author);
-    if (nativeLinks.showAll) scriptActionsWrapper.appendChild(nativeLinks.showAll);
-
-    // 仅在“当前楼层属于本人”时尝试创建编辑按钮；若论坛未提供原生编辑入口则返回 null
-    const pendingEditLink = isCurrentUserPost
-      ? createPostEditToolbarLink(postTable)
-      : null;
-
-    if (settings.enableBookmarkReplies) {
-      const bookmarkedReplies = getBookmarkedReplies();
-      const isBookmarked = !!bookmarkedReplies[postId];
-
-      const bookmarkLink = document.createElement("a");
-      bookmarkLink.href = "javascript:void(0);";
-      bookmarkLink.className = "s1p-authi-action s1p-toolbar-icon-btn s1p-bookmark-reply s1p-has-tooltip";
-      if (isBookmarked) {
-        bookmarkLink.classList.add("s1p-bookmarked");
-      }
-      setSanitizedIconHtml(
-        bookmarkLink,
-        isBookmarked ? TOOLBAR_ICONS.bookmarked : TOOLBAR_ICONS.bookmark
-      );
-      bookmarkLink.dataset.fullTag = isBookmarked ? "取消收藏" : "收藏该回复";
-      bookmarkLink.addEventListener("click", (e) => {
-        e.preventDefault();
-        const currentBookmarks = getBookmarkedReplies();
-        const wasBookmarked = !!currentBookmarks[postId];
-        if (wasBookmarked) {
-          delete currentBookmarks[postId];
-          saveBookmarkedReplies(currentBookmarks);
-          setSanitizedIconHtml(bookmarkLink, TOOLBAR_ICONS.bookmark);
-          bookmarkLink.dataset.fullTag = "收藏该回复";
-          bookmarkLink.classList.remove("s1p-bookmarked");
-          showMessage("已取消收藏该回复。", true);
-        } else {
-          const threadTitleEl = document.querySelector("#thread_subject");
-          const threadTitle = threadTitleEl
-            ? threadTitleEl.textContent.trim()
-            : "未知标题";
-          const threadIdMatch = window.location.href.match(/thread-(\d+)-/);
-          const params = new URLSearchParams(window.location.search);
-          const threadId = threadIdMatch
-            ? threadIdMatch[1]
-            : params.get("tid") || params.get("ptid");
-          const contentEl = postTable.querySelector("td.t_f");
-
-          let postContent = "无法获取内容";
-          if (contentEl) {
-            const contentClone = contentEl.cloneNode(true);
-            contentClone
-              .querySelectorAll(
-                ".pstatus, .quote, .s1p-image-toggle-all-container, .s1p-quote-placeholder"
-              )
-              .forEach((el) => el.remove());
-            postContent = contentClone.innerText
-              .trim()
-              .replace(/\n{3,}/g, "\n\n");
-          }
-
-          if (!threadId) {
-            showMessage("无法获取帖子ID，收藏失败。", false);
-            return;
-          }
-          currentBookmarks[postId] = {
-            postId,
-            threadId,
-            threadTitle,
-            floor,
-            authorId: userId,
-            authorName: userName,
-            contentPreview: buildBookmarkContentPreview(postContent),
-            postContent: postContent,
-            timestamp: Date.now(),
-          };
-          saveBookmarkedReplies(currentBookmarks);
-          setSanitizedIconHtml(bookmarkLink, TOOLBAR_ICONS.bookmarked);
-          bookmarkLink.dataset.fullTag = "取消收藏";
-          bookmarkLink.classList.add("s1p-bookmarked");
-          showMessage("已收藏该回复。", true);
-        }
-      });
-      scriptActionsWrapper.appendChild(bookmarkLink);
-    }
-
-    if (!isCurrentUserPost) {
-      if (settings.enableUserBlocking) {
-
-        const blockLink = document.createElement("a");
-        blockLink.href = "javascript:void(0);";
-        blockLink.className = "s1p-authi-action s1p-toolbar-icon-btn s1p-block-user-in-authi s1p-has-tooltip";
-        setSanitizedIconHtml(blockLink, TOOLBAR_ICONS.blockUser);
-        blockLink.dataset.fullTag = "屏蔽该用户";
-        blockLink.addEventListener("click", (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-
-          // 将 e.currentTarget (即被点击的 a 标签)作为第一个参数传入
-          createInlineConfirmMenu(
-            e.currentTarget,
-            buildUserBlockConfirmText(getSettings()),
-            async (remark) => {
-              const nativeSyncSucceeded = await blockUser(userId, userName, remark);
-              showUserBlockResultMessage(
-                userName,
-                nativeSyncSucceeded,
-                getSettings()
-              );
-            },
-            { inputPlaceholder: "添加备注 (可选)" }
-          );
-        });
-        scriptActionsWrapper.appendChild(blockLink);
-      }
-
-      // [NEW] Block specific post/floor
-      if (settings.enablePostBlocking) {
-        const blockedPosts = getBlockedPosts();
-        const isPostBlocked = !!blockedPosts[postId];
-
-        if (!isPostBlocked) {
-
-          const blockPostLink = document.createElement("a");
-          blockPostLink.href = "javascript:void(0);";
-          blockPostLink.className = "s1p-authi-action s1p-toolbar-icon-btn s1p-block-post-in-authi s1p-has-tooltip";
-          setSanitizedIconHtml(blockPostLink, TOOLBAR_ICONS.blockPost);
-          blockPostLink.dataset.fullTag = "屏蔽该楼层";
-          blockPostLink.addEventListener("click", (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-
-            // Get thread information
-            const threadTitleEl = document.querySelector("#thread_subject");
-            const threadTitle = threadTitleEl
-              ? threadTitleEl.textContent.trim()
-              : "未知标题";
-            const threadIdMatch = window.location.href.match(/thread-(\d+)-/);
-            const params = new URLSearchParams(window.location.search);
-            const threadId = threadIdMatch
-              ? threadIdMatch[1]
-              : params.get("tid") || params.get("ptid");
-
-            // Get post content
-            const contentEl = postTable.querySelector("td.t_f");
-            let postContent = "无法获取内容";
-            if (contentEl) {
-              const contentClone = contentEl.cloneNode(true);
-              contentClone
-                .querySelectorAll(
-                  ".pstatus, .quote, .s1p-image-toggle-all-container, .s1p-quote-placeholder"
-                )
-                .forEach((el) => el.remove());
-              postContent = contentClone.innerText
-                .trim()
-                .replace(/\n{3,}/g, "\n\n");
-            }
-
-            createInlineConfirmMenu(e.currentTarget, "确认屏蔽该楼层？", () => {
-              blockPost(postId, threadId, threadTitle, floor, userId, userName, postContent);
-              showMessage(`已屏蔽第 ${floor} 楼。`, true);
-            });
-          });
-          scriptActionsWrapper.appendChild(blockPostLink);
-        }
-      }
-
-      if (settings.enableUserTagging) {
-        const userTags = getUserTags();
-        const userTag = userTags[userId];
-
-        if (userTag && userTag.tag) {
-          const tagContainer = document.createElement("span");
-          tagContainer.className = "s1p-authi-action s1p-user-tag-container";
-          // 应用用户选择的颜色
-          if (userTag.color) {
-            tagContainer.classList.add(`s1p-tag-color-${userTag.color}`);
-          }
-          const fullTagText = userTag.tag;
-          const tagDisplay = document.createElement("span");
-          tagDisplay.className = "s1p-user-tag-display";
-          tagDisplay.textContent = `用户标记：${fullTagText}`;
-          tagDisplay.dataset.fullTag = fullTagText;
-          tagDisplay.removeAttribute("title");
-          const optionsIcon = document.createElement("span");
-          optionsIcon.className = "s1p-user-tag-options";
-          optionsIcon.textContent = "\u22EE";
-          optionsIcon.dataset.userId = userId;
-          optionsIcon.dataset.userName = userName;
-          optionsIcon.addEventListener("mouseenter", (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            createOptionsMenu(e.currentTarget);
-          });
-          tagContainer.appendChild(tagDisplay);
-          tagContainer.appendChild(optionsIcon);
-          scriptActionsWrapper.appendChild(tagContainer);
-        } else {
-          const tagLink = document.createElement("a");
-          tagLink.href = "javascript:void(0);";
-          tagLink.className = "s1p-authi-action s1p-toolbar-icon-btn s1p-tag-user-in-authi s1p-has-tooltip";
-          setSanitizedIconHtml(tagLink, TOOLBAR_ICONS.tagUser);
-          tagLink.dataset.fullTag = "标记该用户";
-          tagLink.addEventListener("click", (e) => {
-            e.preventDefault();
-            const popover = document.getElementById("s1p-tag-popover-main");
-            if (popover && popover.show) {
-              popover.show(e.currentTarget, userId, userName, userAvatar);
-            }
-          });
-          scriptActionsWrapper.appendChild(tagLink);
-        }
-      }
-    }
-
-    // 按需求固定放在工具栏最后
-    if (pendingEditLink) {
-      scriptActionsWrapper.appendChild(pendingEditLink);
-    }
-
-
-
-    if (scriptActionsWrapper.hasChildNodes()) {
-      authiDiv.parentElement.insertBefore(newContainer, authiDiv);
-      newContainer.appendChild(authiDiv);
-      newContainer.appendChild(scriptActionsWrapper);
-    }
-
-    const floorNumberEl = piContainer.querySelector("strong");
-    if (floorNumberEl) {
-      floorNumberEl.classList.add("s1p-layout-ready");
-    }
-  };
-
-  const addActionsToPostFooter = () => {
-    const settings = getSettings();
-    if (
-      !settings.enableUserBlocking &&
-      !settings.enableUserTagging &&
-      !settings.enableBookmarkReplies &&
-      !settings.enablePostBlocking
-    )
-      return;
-    document
-      .querySelectorAll('table[id^="pid"]')
-      .forEach(addActionsToSinglePost);
-  };
-
-  const PROFILE_HEADER_SELECTOR = "#uhd .h.cl";
-  const PROFILE_HEADER_FALLBACK_SELECTOR = ".h.cl";
-  const PROFILE_HEADER_USER_LINK_SELECTOR =
-    '.icn.avt a[href*="space-uid-"], .icn.avt a[href*="uid="]';
-
-  const findProfileHeader = () =>
-    document.querySelector(PROFILE_HEADER_SELECTOR) ||
-    Array.from(document.querySelectorAll(PROFILE_HEADER_FALLBACK_SELECTOR)).find(
-      (header) =>
-        header.querySelector(".icn.avt") &&
-        header.querySelector("h2.mt") &&
-        header.querySelector(PROFILE_HEADER_USER_LINK_SELECTOR)
-    );
-
-  const resolveProfileHeaderIdentity = (profileHeader) => {
-    if (!(profileHeader instanceof Element)) {
-      return { userId: "", userName: "" };
-    }
-
-    const searchParams = new URLSearchParams(window.location.search);
-    const profileLink = profileHeader.querySelector(
-      PROFILE_HEADER_USER_LINK_SELECTOR
-    );
-    const shortUidMatch = window.location.search.match(/^\?(\d+)$/);
-    const uidFromSummaryTextMatch =
-      profileHeader.textContent.match(/\(UID[:：]\s*(\d+)\)/i) ||
-      document.body.textContent.match(/\(UID[:：]\s*(\d+)\)/i);
-
-    const userId =
-      extractUidFromSpaceUrl(profileLink?.href || "") ||
-      normalizeNumericId(searchParams.get("uid")) ||
-      normalizeNumericId(shortUidMatch && shortUidMatch[1]) ||
-      extractUidFromSpaceUrl(window.location.href) ||
-      normalizeNumericId(uidFromSummaryTextMatch && uidFromSummaryTextMatch[1]);
-    const userName = normalizeUsernameInput(
-      profileHeader.querySelector("h2.mt")?.textContent?.trim() || ""
-    );
-    return { userId, userName };
-  };
-
-  let profileHeaderBlockButtonRetryTimer = null;
-  const scheduleProfileHeaderBlockButtonRefresh = (delayMs = 700) => {
-    if (profileHeaderBlockButtonRetryTimer) {
-      clearTimeout(profileHeaderBlockButtonRetryTimer);
-    }
-    profileHeaderBlockButtonRetryTimer = setTimeout(() => {
-      profileHeaderBlockButtonRetryTimer = null;
-      addBlockButtonToUserProfileHeader();
-    }, Math.max(0, Number(delayMs) || 0));
-  };
-
-  const addBlockButtonToUserProfileHeader = () => {
-    const profileHeader = findProfileHeader();
-    if (!profileHeader) {
-      return false;
-    }
-    profileHeader
-      .querySelectorAll(".s1p-profile-block-user-wrap")
-      .forEach((node) => node.remove());
-
-    const settings = getSettings();
-    if (!settings.enableUserBlocking) {
-      return true;
-    }
-
-    const { userId, userName } = resolveProfileHeaderIdentity(profileHeader);
-    if (!userId || !userName) {
-      return false;
-    }
-
-    const loggedInUid = getCurrentLoggedInUid();
-    if (loggedInUid && loggedInUid === userId) {
-      return true;
-    }
-
-    const actionWrap = document.createElement("span");
-    actionWrap.className = "s1p-profile-block-user-wrap";
-    actionWrap.style.cssText = "display:inline-block; vertical-align:middle; margin-left:10px;";
-
-    const titleEl = profileHeader.querySelector("h2.mt");
-    if (titleEl) {
-      titleEl.style.display = "inline-block";
-      titleEl.style.verticalAlign = "middle";
-    }
-
-    const blockBtn = document.createElement("button");
-    blockBtn.type = "button";
-    blockBtn.className = "s1p-btn s1p-profile-block-user-btn";
-
-    const blockedUsers = getBlockedUsers();
-    const alreadyBlocked = Boolean(blockedUsers[userId]);
-    blockBtn.textContent = alreadyBlocked ? "已屏蔽该用户" : "屏蔽该用户";
-    if (alreadyBlocked) {
-      blockBtn.classList.add("is-blocked");
-    }
-
-    actionWrap.appendChild(blockBtn);
-    if (titleEl) {
-      titleEl.insertAdjacentElement("afterend", actionWrap);
-    } else {
-      profileHeader.appendChild(actionWrap);
-    }
-
-    blockBtn.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-
-      const isCurrentlyBlocked = blockBtn.classList.contains("is-blocked");
-
-      if (isCurrentlyBlocked) {
-        createInlineConfirmMenu(
-          blockBtn,
-          `确认解除对 ${userName} 的屏蔽？`,
-          async () => {
-            const blockedUsers = getBlockedUsers();
-            const wasSynced =
-              blockedUsers[userId]?.addedToNativeBlacklist === true;
-            const success = await unblockUser(userId);
-            if (success) {
-              addBlockButtonToUserProfileHeader();
-              showMessage(`已解除对 ${userName} 的屏蔽。`, true);
-            } else {
-              showMessage(
-                wasSynced
-                  ? "取消失败：无法从论坛黑名单移除，已保留本地屏蔽状态。"
-                  : "取消失败：请稍后重试。",
-                false
-              );
-            }
-          }
-        );
-      } else {
-        createInlineConfirmMenu(
-          blockBtn,
-          buildUserBlockConfirmText(getSettings()),
-          async (remark) => {
-            const nativeSyncSucceeded = await blockUser(userId, userName, remark);
-            addBlockButtonToUserProfileHeader();
-            showUserBlockResultMessage(
-              userName,
-              nativeSyncSucceeded,
-              getSettings()
-            );
-          },
-          { inputPlaceholder: "添加备注 (可选)" }
-        );
-      }
-    });
-    return true;
-  };
-
-  // [新增] S1 NUX 安装推荐函数
-
-  return {
-    refreshAllAuthiActions,
-    refreshSinglePostActions,
-    addActionsToSinglePost,
-    addActionsToPostFooter,
-    scheduleProfileHeaderBlockButtonRefresh,
-    addBlockButtonToUserProfileHeader,
-  };
-};
-
-  const {
-    imageViewer,
-    settings,
-    coreData,
-    syncLocksAndScheduler,
-    syncIndicatorAndManual,
-    syncTransport,
-    themeAndNux,
-    tooltipsAndModals,
-    iconsAndTemplates,
-    domAndSanitize,
-    pageEffects,
-    runtimeAndDiagnostics,
-  } = deps;
-
-  const {
-    IMAGE_PREVIEW_DEFAULT_HEIGHT,
-    IMAGE_PREVIEW_DEFAULT_WIDTH,
-    IMAGE_PREVIEW_LIMIT_MAX,
-    IMAGE_PREVIEW_LIMIT_MIN,
-    normalizeS1pImageViewerDefaultZoomScalePercent,
-    normalizeS1pImageViewerWheelMode,
-    S1P_IMAGE_VIEWER_DEFAULT_ZOOM_SCALE_DEFAULT_PERCENT,
-    S1P_IMAGE_VIEWER_DEFAULT_ZOOM_SCALE_MAX_PERCENT,
-    S1P_IMAGE_VIEWER_DEFAULT_ZOOM_SCALE_MIN_PERCENT,
-    S1P_IMAGE_VIEWER_WHEEL_MODE_SCROLL,
-    S1P_IMAGE_VIEWER_WHEEL_MODE_ZOOM,
-    S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_DEFAULT_PERCENT,
-    S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_MAX_PERCENT,
-    S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_MIN_PERCENT,
-    S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_DEFAULT_PERCENT,
-    S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_MAX_PERCENT,
-    S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_MIN_PERCENT,
-  } = imageViewer;
-  const {
-    applyNuxSettingsScrollbarThemeFix,
-    applySettingsRuntimeEffectsForPaths,
-    buildSettingsModalSearchHighlightRegex,
-    buildSettingsSecondaryModalClassName,
-    clearSettingsModalEscKeydownHandler,
-    collectChangedSettingPaths,
-    defaultSettings,
-    filterSettingsModalBlockedPostThreadGroups,
-    filterSettingsModalBlockedUserIds,
-    filterSettingsModalBookmarkItemsByKeywords,
-    filterSettingsModalManualThreadIds,
-    filterSettingsModalTagItems,
-    getS1pTokenExpiryDaysLeft,
-    getSettings,
-    getSettingsForWrite,
-    getSettingsModalSearchKeywords,
-    hasSyncedSettingsChanged,
-    highlightSettingsModalSearchMatches,
-    isSettingsSecondaryGlassContext,
-    LINK_OPEN_MODE_HELP_TOOLTIP_CONFIG,
-    LINK_OPEN_MODE_HELP_TOOLTIP_TEXT,
-    LINK_OPEN_MODE_TOOLTIP_TEMPLATE,
-    LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
-    NARROW_SCREEN_MAX_WIDTH_PX,
-    normalizeBoundedIntegerValue,
-    normalizeCustomNavLinks,
-    OPEN_IN_NEW_TAB_CONTROL_CONFIGS,
-    S1P_FIRST_LEVEL_GLASS_SETTINGS_PRESET_CLASS,
-    S1P_SETTINGS_SECONDARY_GLASS_CLASS,
-    S1P_SETTINGS_SECONDARY_MODAL_DETACHED_CLASS,
-    s1pSettingsSemantics,
-    saveSettings,
-    setNestedValue,
-    SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID,
-    SYNC_AUTO_CHECK_MODE_HELP_TOOLTIP_CONFIG,
-    SYNC_AUTO_CHECK_MODE_HELP_TOOLTIP_TEXT,
-    SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE,
-    SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID,
-  } = settings;
-  const {
-    blockPost,
-    blockThread,
-    blockUser,
-    BOOKMARK_PANEL_PREVIEW_MAX_LENGTH,
-    buildBookmarkContentPreview,
-    buildMergedReadProgressPayload,
-    buildReadProgressProvenance,
-    buildUserBlockConfirmText,
-    consumeBackgroundOpenThreadHint,
-    deleteThreadReadProgress,
-    getDynamicallyHiddenThreads,
-    setDynamicallyHiddenThreads,
-    extractUidFromProfileHref,
-    extractUidFromSpaceUrl,
-    getBlockedPosts,
-    getBlockedThreads,
-    getBlockedUsers,
-    getBookmarkedReplies,
-    getReadProgress,
-    getTitleFilterRules,
-    getUserTags,
-    hideBlockedPosts,
-    hideBlockedThreads,
-    hideBlockedUserNotifications,
-    hideBlockedUserQuotes,
-    hideBlockedUserRatings,
-    hideBlockedUsersPosts,
-    hideThreadsByTitleKeyword,
-    isLocalDataEmpty,
-    NATIVE_BLACKLIST_VIEW_URL,
-    normalizeNumericId,
-    normalizeReadProgressSaveReason,
-    normalizeUsernameInput,
-    getPendingReadProgressDataForRefresh,
-    setPendingReadProgressDataForRefresh,
-    READ_INDICATOR_CONTENT_GAP_PX,
-    READ_INDICATOR_RIGHT_SAFE_GAP_PX,
-    READ_PROGRESS_CONFIRM_VISIBLE_MS,
-    READ_PROGRESS_DELETE_REVEAL_DELAY_MS,
-    READ_PROGRESS_INTERACTION_CONFIRM_KEYS,
-    READ_PROGRESS_LIST_REFRESH_DEBOUNCE_MS,
-    READ_PROGRESS_PARSE_DEBUG,
-    READ_PROGRESS_PERSIST_DEBOUNCE_LAN_MS,
-    READ_PROGRESS_PERSIST_DEBOUNCE_MS,
-    recordReadProgressDebugEvent,
-    resolveBookmarkContentFields,
-    resolveUidByUsername,
-    s1pReadProgressObserverStats,
-    saveBlockedThreads,
-    saveBlockedUsers,
-    saveBookmarkedReplies,
-    saveReadProgress,
-    saveTitleFilterRules,
-    saveUserTags,
-    shouldAdvanceThreadProgress,
-    showUserBlockResultMessage,
-    unblockPost,
-    unblockThread,
-    unblockThreadsByUser,
-    unblockUser,
-  } = coreData;
-  const {
-    acquireManualSyncLock,
-    assertSyncLockOwned,
-    BACKGROUND_SYNC_LOCK_KEY,
-    clearAutoSyncConflictPause,
-    clearForegroundFollowUpSoftBlock,
-    clearPendingAutoSyncRequest,
-    clearPendingCleanupInfo,
-    FOREGROUND_FOLLOWUP_SYNC_LOCK_KEY,
-    getActiveAutoSyncConflictPause,
-    getActiveSyncLockSnapshot,
-    getCleanupNoticeDescriptor,
-    getLocalContentGeneration,
-    getPendingCleanupInfo,
-    getPendingForegroundRemoteSyncRequest,
-    GLOBAL_SYNC_LOCK_KEY,
-    hasAnyActiveSyncLock,
-    getIsInitialSyncInProgress,
-    isManualSyncActionBusy,
-    isSyncLockOwned,
-    MANUAL_SYNC_LOCK_KEY,
-    getReadProgressSyncDebounceDueAt,
-    getReadProgressSyncDebounceReason,
-    recoverPendingAutoSyncIfNeeded,
-    refreshAutoSyncIndicatorAfterManualLockRelease,
-    releaseManualSyncLock,
-    s1pObserveSyncLocks,
-    s1pReadSyncLockEvidence,
-    settlePendingForegroundRemoteSyncRequestIfCovered,
-    startManualSyncLockHeartbeat,
-    STARTUP_SYNC_LOCK_KEY,
-    stopManualSyncLockHeartbeat,
-    SYNC_LOCK_LOST_CODE,
-    SYNC_LOCK_MODE_MANUAL,
-    getSyncExecutionSettlementDepth,
-  } = syncLocksAndScheduler;
-  const {
-    applyAutoPullRefreshPolicy,
-    AUTO_SYNC_INDICATOR_OPERATION_PULL,
-    AUTO_SYNC_INDICATOR_OPERATION_PUSH,
-    AUTO_SYNC_INDICATOR_PHASE_CONFLICT,
-    AUTO_SYNC_INDICATOR_PHASE_FAILURE,
-    AUTO_SYNC_INDICATOR_PHASE_IDLE,
-    AUTO_SYNC_INDICATOR_PHASE_SUCCESS,
-    AUTO_SYNC_INDICATOR_SOURCE_MANUAL_SYNC,
-    createAutoPullRefreshMessages,
-    getDefaultManualSyncIntentCoordinatorRef,
-    setDefaultManualSyncIntentCoordinatorRef,
-    exportLocalData,
-    exportLocalDataObject,
-    getAutoSyncIndicatorOperationFromSyncAction,
-    getManualSyncRootCauseDescriptor,
-    handleForcePull,
-    handleForcePush,
-    importLocalData,
-    LOCAL_IMPORT_ORIGIN_USER_JSON,
-    MANUAL_SYNC_INTENT_PHASE_AWAITING_CONFIRMATION,
-    MANUAL_SYNC_INTENT_PHASE_QUEUED,
-    MANUAL_SYNC_INTENT_STALE_MS,
-    normalizeManualSyncIntent,
-    refreshAutoSyncIndicatorRuntimeDisplay,
-    setAutoSyncIndicatorPendingState,
-    setAutoSyncIndicatorResolvedPhase,
-  } = syncIndicatorAndManual;
-  const {
-    applyRemoteSnapshotToLocal,
-    buildImportedSyncBaselineState,
-    buildSyncBaselineStateForDataPair,
-    buildSyncNoticeHtml,
-    clearAutoSyncRuntimeQueue,
-    clearLocalAutoSyncSchedulingForManualOverride,
-    clearRemoteProbeState,
-    commitSyncedBaseline,
-    decideSyncActionByVersion,
-    emitSyncCompletionLog,
-    evaluateCleanupSyncShortcut,
-    fetchRemoteData,
-    getForceSyncInFlight,
-    getCleanupSyncMessageBundle,
-    getLocalSyncDeviceId,
-    getSyncBaselineState,
-    getSyncDiagnostics,
-    gmRequestWithTimeout,
-    isLanSyncTransportActive,
-    getManualSyncInFlightPromise,
-    setManualSyncInFlightPromise,
-    getManualSyncIntentBoundaryDeferred,
-    setManualSyncIntentBoundaryDeferred,
-    setManualSyncIntentBoundaryHandler,
-    setManualSyncPriorityGateEvaluator,
-    mergeSyncDiagnosticsContext,
-    migrateAndValidateRemoteData,
-    normalizeS1pSyncTokenExpiryDate,
-    normalizeSyncDiagnosticText,
-    pushRemoteData,
-    recordSuccessfulRemoteWriteIfNeeded,
-    recordSyncAttempt,
-    recordSyncConflict,
-    recordSyncFailure,
-    recordSyncSuccess,
-    recordSyncTraceEvent,
-    registerSyncLifecycleLocalMutationFinalizer,
-    REMOTE_SYNC_AUTH_REJECTED_CODE,
-    REMOTE_SYNC_REQUEST_TIMEOUT_MS,
-    REMOTE_VERSION_CONFLICT_CODE,
-    resetAutoSyncFailureState,
-    s1pFetchGistMirrorStatus,
-    s1pLanStartWaitLoop,
-    s1pLanStopWaitLoop,
-    s1pRunGistMirrorOnHub,
-    s1pSaveGistMirrorConfig,
-    getS1pSyncSystem,
-    saveSyncDiagnostics,
-    getSettingsModalCrossTabSyncController,
-    setSettingsModalCrossTabSyncController,
-    SYNC_BASELINE_STATE_KEY,
-    SYNC_PREEMPT_SCOPE_ALL,
-    SYNC_PREEMPT_SCOPE_AUTOMATIC_ONLY,
-    SYNC_REMOTE_APPLY_ORIGIN_MERGED_PAYLOAD,
-    SYNC_REMOTE_APPLY_ORIGIN_OVERWRITE,
-    SYNC_RUNTIME_SESSION_ID,
-    SYNC_TRIGGER_SOURCE_MANUAL_SYNC,
-    updateLastSyncTimeDisplay,
-  } = syncTransport;
-  const {
-    applyNuxSegmentedContrastFix,
-    applyNuxTransitionIsolationFix,
-    applyNuxVineTabToneFix,
-    getIsS1NuxEnabled,
-  } = themeAndNux;
-  const {
-    bindEscCloseForStyledModal,
-    buildFirstLevelGlassClassName,
-    buildModalCloseButtonHtml,
-    buildS1pDialogContentClassName,
-    buildS1pFullscreenModalClassName,
-    buildS1pModalSurfaceClassName,
-    closeS1pLayeredModalWithSequence,
-    closeS1pModalSurface,
-    createReadingProgressDetailModal,
-    createS1pModalBackdropClickGuard,
-    DEFAULT_GENERIC_TOOLTIP_BEHAVIOR,
-    DEFAULT_TOOLBAR_TOOLTIP_DELAY_MS,
-    GENERIC_TOOLTIP_ANCHOR_HEALTHCHECK_MS,
-    GENERIC_TOOLTIP_GAP_PX,
-    GENERIC_TOOLTIP_KIND_COMPACT,
-    GENERIC_TOOLTIP_KIND_DOC,
-    GENERIC_TOOLTIP_KIND_OVERFLOW,
-    GENERIC_TOOLTIP_POSITION_SIDE,
-    GENERIC_TOOLTIP_TARGET_SELECTOR,
-    GENERIC_TOOLTIP_TEMPLATE_WIDTH_CACHE_LIMIT,
-    GENERIC_TOOLTIP_VIEWPORT_PADDING_PX,
-    mountS1pModalSurface,
-    resolveS1pModalSurfaceContext,
-    runS1pLayeredModalOpenSequence,
-    S1P_DIALOG_CONTENT_CLASS,
-    sanitizeAdvancedModalHtml,
-    setCustomTooltip,
-    setTemplateTooltip,
-    setSettingsModalEscKeydownHandler,
-    unbindEscCloseForStyledModal,
-  } = tooltipsAndModals;
-  const {
-    getS1pUiTemplate,
-    S1P_STATIC_ICONS,
-    SVG_ICON_CHECK,
-    SVG_ICON_EXTERNAL_LINK,
-    SVG_ICON_EYE,
-    SVG_ICON_EYE_SLASH,
-    SVG_ICON_GRID,
-    SVG_ICON_HELP_CIRCLE,
-    SVG_ICON_KEBAB,
-    SVG_ICON_SEARCH,
-    SVG_ICON_X_CIRCLE,
-    TOOLBAR_ICONS,
-  } = iconsAndTemplates;
-  const {
-    collectNodesByScope,
-    escapeAttr,
-    escapeHTML,
-    getPostTableById,
-    getS1pLayoutViewportHeight,
-    getS1pLayoutViewportWidth,
-    hasComparableValueChanged,
-    highlightTextInNode,
-    isObjectRecord,
-    isS1pReducedMotionPreferred,
-    normalizeScopeRoots,
-    sanitizeRecordObject,
-    sanitizeSubtitleHtml,
-    setSanitizedIconHtml,
-  } = domAndSanitize;
-  const {
-    applyGlobalLinkBehavior,
-    applyImageSizeLimits,
-    applyInterfaceCustomizations,
-    applyUserThreadBlocklist,
-    initializeNavbar,
-    refreshDocumentTitle,
-    restoreManagedVisibilityAfterDataImport,
-    getS1pPageEnhancementProjection,
-  } = pageEffects;
-  const {
-    getIsAutoSignInFlight,
-    setIsAutoSignInFlight,
-    getReadProgressListRefreshTimer,
-    setReadProgressListRefreshTimer,
-    S1P_DEBUG_ENTRY_QUICK_ACCESS,
-    getS1pAutoSignRetryTimer,
-    setS1pAutoSignRetryTimer,
-    s1pNewDiagnosticOperation,
-    s1pRecordDiagnosticEvent,
-    getS1pVerboseUntil,
-    SCRIPT_RELEASE_DATE,
-    SCRIPT_VERSION,
-    shortHashForLog,
-    toggleDebugUnifiedPanel,
-    VERSION_HOVER_REVEAL_MS,
-    IS_S1P_TEST_MODE,
-  } = runtimeAndDiagnostics;
-
-  // --- UI 创建 ---
-  const {
-    formatDate,
-    getGlobalToastRoot,
-    showMessage,
-    dismissExistingConfirmModal,
-    createConfirmationModal,
-    s1pCreateManualSyncIntentCoordinator,
-    getDefaultManualSyncIntentCoordinator,
-    createInputModal,
-    buildConfirmationMarkup,
-    POPUP_SCOPE_POST_TOOLBAR,
-    applyPostToolbarPopupScope,
-    markAsPostToolbarPopup,
-    dismissToolbarSecondaryPopups,
-    createInlineConfirmMenu,
-    removeProgressJumpButtons,
-    removeBlockButtonsFromThreads,
-    refreshUserPostsOnPage,
-    moveTabSlider,
-    scheduleTabSliderSync,
-    syncS1pRangeInputProgress,
-    createDatePicker,
-    openTokenExpiryConfigModal,
-  } = createUiDialogsModule({
-    AUTO_SYNC_INDICATOR_OPERATION_PULL,
-    AUTO_SYNC_INDICATOR_OPERATION_PUSH,
-    AUTO_SYNC_INDICATOR_SOURCE_MANUAL_SYNC,
-    BACKGROUND_SYNC_LOCK_KEY,
-    FOREGROUND_FOLLOWUP_SYNC_LOCK_KEY,
-    GLOBAL_SYNC_LOCK_KEY,
-    MANUAL_SYNC_INTENT_PHASE_AWAITING_CONFIRMATION,
-    MANUAL_SYNC_INTENT_PHASE_QUEUED,
-    MANUAL_SYNC_INTENT_STALE_MS,
-    MANUAL_SYNC_LOCK_KEY,
-    S1P_DIALOG_CONTENT_CLASS,
-    S1P_SETTINGS_SECONDARY_GLASS_CLASS,
-    S1P_SETTINGS_SECONDARY_MODAL_DETACHED_CLASS,
-    STARTUP_SYNC_LOCK_KEY,
-    bindEscCloseForStyledModal,
-    buildModalCloseButtonHtml,
-    buildS1pDialogContentClassName,
-    buildS1pModalSurfaceClassName,
-    buildSettingsSecondaryModalClassName,
-    clearLocalAutoSyncSchedulingForManualOverride,
-    closeS1pModalSurface,
-    createAdvancedConfirmationModal: (...args) => createAdvancedConfirmationModal(...args),
-    createS1pModalBackdropClickGuard,
-    extractUidFromProfileHref,
-    getActiveSyncLockSnapshot,
-    getDefaultManualSyncIntentCoordinatorRef,
-    getManualSyncIntentBoundaryDeferred,
-    getS1pLayoutViewportWidth,
-    getS1pSyncSystem,
-    getSettings,
-    getSyncExecutionSettlementDepth,
-    handleForcePull,
-    handleForcePush,
-    hasAnyActiveSyncLock,
-    isManualSyncActionBusy,
-    isS1pReducedMotionPreferred,
-    isSettingsSecondaryGlassContext,
-    mountS1pModalSurface,
-    normalizeManualSyncIntent,
-    normalizeNumericId,
-    normalizeS1pSyncTokenExpiryDate,
-    recoverPendingAutoSyncIfNeeded,
-    refreshAutoSyncIndicatorRuntimeDisplay,
-    refreshSinglePostActions: (...args) => refreshSinglePostActions(...args),
-    resolveS1pModalSurfaceContext,
-    s1pNewDiagnosticOperation,
-    s1pObserveSyncLocks,
-    s1pReadSyncLockEvidence,
-    s1pRecordDiagnosticEvent,
-    sanitizeSubtitleHtml,
-    setAutoSyncIndicatorPendingState,
-    setCustomTooltip,
-    setDefaultManualSyncIntentCoordinatorRef,
-    setManualSyncIntentBoundaryDeferred,
-    setManualSyncIntentBoundaryHandler,
-    setManualSyncPriorityGateEvaluator,
-    setSanitizedIconHtml,
-    unbindEscCloseForStyledModal,
-  });
-
-
   const createManagementModal = () => {
     const settingsModalTabDefinitions = [
       { key: "general-settings", label: "通用设置" },
@@ -15029,6 +8884,6505 @@ const createUiPostActionsModule = ({
       }
     });
   };
+
+  return {
+    createManagementModal,
+  };
+};
+
+const createUiManualSyncModule = ({
+  AUTO_SYNC_INDICATOR_OPERATION_PULL,
+  AUTO_SYNC_INDICATOR_OPERATION_PUSH,
+  AUTO_SYNC_INDICATOR_PHASE_CONFLICT,
+  AUTO_SYNC_INDICATOR_PHASE_FAILURE,
+  AUTO_SYNC_INDICATOR_PHASE_SUCCESS,
+  AUTO_SYNC_INDICATOR_SOURCE_MANUAL_SYNC,
+  IS_S1P_TEST_MODE,
+  REMOTE_VERSION_CONFLICT_CODE,
+  SVG_ICON_KEBAB,
+  SYNC_LOCK_LOST_CODE,
+  SYNC_LOCK_MODE_MANUAL,
+  SYNC_PREEMPT_SCOPE_ALL,
+  SYNC_PREEMPT_SCOPE_AUTOMATIC_ONLY,
+  SYNC_REMOTE_APPLY_ORIGIN_MERGED_PAYLOAD,
+  SYNC_REMOTE_APPLY_ORIGIN_OVERWRITE,
+  SYNC_RUNTIME_SESSION_ID,
+  SYNC_TRIGGER_SOURCE_MANUAL_SYNC,
+  TOOLBAR_ICONS,
+  acquireManualSyncLock,
+  applyAutoPullRefreshPolicy,
+  applyRemoteSnapshotToLocal,
+  assertSyncLockOwned,
+  blockThread,
+  blockUser,
+  buildConfirmationMarkup,
+  buildImportedSyncBaselineState,
+  buildMergedReadProgressPayload,
+  buildS1pDialogContentClassName,
+  buildS1pModalSurfaceClassName,
+  buildSyncBaselineStateForDataPair,
+  buildSyncNoticeHtml,
+  clearAutoSyncConflictPause,
+  clearAutoSyncRuntimeQueue,
+  clearForegroundFollowUpSoftBlock,
+  clearLocalAutoSyncSchedulingForManualOverride,
+  clearPendingAutoSyncRequest,
+  clearPendingCleanupInfo,
+  closeS1pModalSurface,
+  commitSyncedBaseline,
+  createAutoPullRefreshMessages,
+  createS1pModalBackdropClickGuard,
+  decideSyncActionByVersion,
+  dismissExistingConfirmModal,
+  emitSyncCompletionLog,
+  evaluateCleanupSyncShortcut,
+  exportLocalDataObject,
+  extractUidFromProfileHref,
+  fetchRemoteData,
+  getActiveAutoSyncConflictPause,
+  getAutoSyncIndicatorOperationFromSyncAction,
+  getBlockedUsers,
+  getCleanupNoticeDescriptor,
+  getCleanupSyncMessageBundle,
+  getForceSyncInFlight,
+  getIsInitialSyncInProgress,
+  getLocalContentGeneration,
+  getLocalSyncDeviceId,
+  getManualSyncInFlightPromise,
+  getManualSyncRootCauseDescriptor,
+  getPendingCleanupInfo,
+  getPendingForegroundRemoteSyncRequest,
+  getS1pLayoutViewportWidth,
+  getSettings,
+  getSyncBaselineState,
+  getSyncDiagnostics,
+  isLocalDataEmpty,
+  isSyncLockOwned,
+  mergeSyncDiagnosticsContext,
+  migrateAndValidateRemoteData,
+  mountS1pModalSurface,
+  normalizeNumericId,
+  pushRemoteData,
+  recordSuccessfulRemoteWriteIfNeeded,
+  recordSyncAttempt,
+  recordSyncConflict,
+  recordSyncFailure,
+  recordSyncSuccess,
+  recordSyncTraceEvent,
+  refreshAutoSyncIndicatorAfterManualLockRelease,
+  releaseManualSyncLock,
+  resetAutoSyncFailureState,
+  resolveS1pModalSurfaceContext,
+  sanitizeAdvancedModalHtml,
+  saveSyncDiagnostics,
+  setAutoSyncIndicatorResolvedPhase,
+  setCustomTooltip,
+  setManualSyncInFlightPromise,
+  setSanitizedIconHtml,
+  settlePendingForegroundRemoteSyncRequestIfCovered,
+  shortHashForLog,
+  showMessage,
+  startManualSyncLockHeartbeat,
+  stopManualSyncLockHeartbeat,
+  updateLastSyncTimeDisplay,
+}) => {
+  /**
+   * [MODIFIED V4] 创建手动同步时的对比详情HTML (增加阅读进度智能更新提示)
+   * @param {object} localDataObj - 本地数据对象
+   * @param {object} remoteDataObj - 远程数据对象
+   * @param {boolean} isConflict - 是否为冲突状态
+   * @param {object|null} pendingCleanupInfo - cleanup provenance 信息
+   * @returns {string} - 用于弹窗的HTML字符串
+   */
+  const createSyncComparisonHtml = (
+    localDataObj,
+    remoteDataObj,
+    isConflict,
+    pendingCleanupInfo = null,
+    syncDecision = null,
+    displayContext = {}
+  ) => {
+    const lastSyncInfo = GM_getValue("s1p_last_manual_sync_info", null);
+    let lastActionHtml = "";
+    if (lastSyncInfo && lastSyncInfo.timestamp && lastSyncInfo.action) {
+      const actionText = lastSyncInfo.action === "push" ? "推送" : "拉取";
+      const formattedTime = new Date(lastSyncInfo.timestamp).toLocaleString(
+        "zh-CN",
+        { hour12: false }
+      );
+      lastActionHtml = `<div class="s1p-sync-last-action">这台电脑上次手动操作: 于 ${formattedTime} <strong>${actionText}</strong>了数据</div>`;
+    }
+
+    const conflictPauseState =
+      displayContext && typeof displayContext === "object"
+        ? displayContext.conflictPauseState || null
+        : null;
+    const currentThreadId =
+      displayContext && typeof displayContext === "object"
+        ? displayContext.currentThreadId || ""
+        : "";
+    const rootCauseNoticeHtml = buildSyncNoticeHtml(
+      getManualSyncRootCauseDescriptor({
+        syncDecision,
+        conflictPauseState,
+      })
+    );
+    const cleanupNoticeHtml = buildSyncNoticeHtml(
+      getCleanupNoticeDescriptor(pendingCleanupInfo, {
+        currentThreadId,
+      })
+    );
+
+    const localNewer =
+      syncDecision && typeof syncDecision === "object"
+        ? syncDecision.localNewer === true
+        : false;
+    let title = "";
+    if (isConflict) {
+      title = `<h2 class="s1p-sync-conflict-title">检测到同步冲突！</h2><p>无法安全自动判定新旧，请仔细选择要保留的版本。</p>`;
+    } else if (localNewer) {
+      title = `<h2>本地数据较新</h2><p>建议选择“推送”以更新云端备份。</p>`;
+    } else {
+      title = `<h2>云端备份较新</h2><p>建议选择“拉取”以更新本地数据。</p>`;
+    }
+
+    const formatTime = (ts) =>
+      new Date(ts || 0).toLocaleString("zh-CN", { hour12: false });
+    const localTime = formatTime(localDataObj.lastUpdated);
+    const remoteTime = formatTime(remoteDataObj.lastUpdated);
+    const newerBadge = '<span class="s1p-newer-badge">(较新)</span>';
+
+    const categories = [
+      { label: "屏蔽用户", key: "users" },
+      { label: "屏蔽帖子", key: "threads" },
+      { label: "用户标记", key: "user_tags" },
+      { label: "回复收藏", key: "bookmarked_replies" },
+      { label: "标题规则", key: "title_filter_rules" },
+      { label: "阅读进度", key: "read_progress" },
+    ];
+
+    const sortAndStringify = (obj) => {
+      // 一个简化的确定性序列化，用于对比
+      if (!obj || typeof obj !== "object") return JSON.stringify(obj);
+      return JSON.stringify(
+        Object.keys(obj)
+          .sort()
+          .reduce((result, key) => {
+            result[key] = obj[key];
+            return result;
+          }, Object.create(null))
+      );
+    };
+
+    const tableRows = categories
+      .map((cat) => {
+        const localData = localDataObj.data[cat.key] || {};
+        const remoteData = remoteDataObj.data[cat.key] || {};
+        const localCount = Object.keys(localData).length;
+        const remoteCount = Object.keys(remoteData).length;
+
+        let localBadge = "";
+        let remoteBadge = "";
+
+        // [核心升级] 仅对“阅读进度”进行智能更新检查
+        if (
+          cat.key === "read_progress" &&
+          localCount === remoteCount &&
+          localCount > 0
+        ) {
+          const localContentStr = sortAndStringify(localData);
+          const remoteContentStr = sortAndStringify(remoteData);
+
+          if (localContentStr !== remoteContentStr) {
+            // 内容不一致，根据整体时间戳判断哪边是更新的
+            const updateBadge =
+              '<span class="s1p-progress-update-badge">(内容更新)</span>';
+            if (localNewer) {
+              localBadge = updateBadge;
+            } else {
+              remoteBadge = updateBadge;
+            }
+          }
+        }
+
+        return `
+            <div class="s1p-sync-comparison-row">
+                <div class="s1p-sync-comparison-label">${cat.label}</div>
+                <div class="s1p-sync-comparison-value">${localCount} ${localBadge}</div>
+                <div class="s1p-sync-comparison-value">${remoteCount} ${remoteBadge}</div>
+            </div>
+        `;
+      })
+      .join("");
+
+    return `
+        ${title}
+        ${rootCauseNoticeHtml}
+        ${cleanupNoticeHtml}
+        ${lastActionHtml}
+        <div class="s1p-sync-comparison-table">
+            <div class="s1p-sync-comparison-row s1p-sync-comparison-header">
+                <div>数据项</div>
+                <div>本地数量</div>
+                <div>云端数量</div>
+            </div>
+            ${tableRows}
+            <div class="s1p-sync-comparison-row">
+                <div class="s1p-sync-comparison-label">最后更新</div>
+                <div class="s1p-sync-comparison-value">${localTime} ${localNewer && !isConflict ? newerBadge : ""
+      }</div>
+                <div class="s1p-sync-comparison-value">${remoteTime} ${!localNewer && !isConflict ? newerBadge : ""
+      }</div>
+            </div>
+        </div>
+    `;
+  };
+
+  /*__S1P_TEST_HOOK_10__*/
+
+  /**
+   * [NEW] 获取当前页面的帖子ID
+   * @returns {string|null} 帖子ID或null
+   */
+  const getCurrentThreadId = () => {
+    const threadIdMatch = window.location.href.match(/thread-(\d+)-/);
+    if (threadIdMatch && threadIdMatch[1]) {
+      return threadIdMatch[1];
+    }
+    const params = new URLSearchParams(window.location.search);
+    const tid = params.get("tid") || params.get("ptid");
+    if (tid) {
+      return tid;
+    }
+    const tidInput = document.querySelector('input[name="tid"]#tid');
+    if (tidInput && tidInput.value) {
+      return tidInput.value;
+    }
+    return null;
+  };
+
+  // 导航栏的“拉取 / 推送”只是安全比较流程的方向偏好：方向只决定对比弹窗里
+  // 先推荐哪一侧，不会让任何一侧被静默覆盖。
+  const normalizeManualSyncPreferredDirection = (value) => {
+    const normalized = String(value || "").trim();
+    return normalized === AUTO_SYNC_INDICATOR_OPERATION_PUSH ||
+      normalized === AUTO_SYNC_INDICATOR_OPERATION_PULL
+      ? normalized
+      : "";
+  };
+
+  // [ARCH-INV-1] 手动同步同样存在“导出快照 → 网络推送（数秒）→ 写基线”的窗口，
+  // 期间的内容写入不得被基线误记为已覆盖。导出快照时抓取代数，写基线时绑定。
+  let manualCoveredContentGeneration = 0;
+  const captureManualCoveredContentGeneration = () => {
+    manualCoveredContentGeneration = getLocalContentGeneration();
+    return manualCoveredContentGeneration;
+  };
+
+  const handleManualSync = async (
+    suppressInitialMessage = false,
+    isInitialSetup = false,
+    options = {}
+  ) => {
+    const MANUAL_SYNC_LOCK_BUSY_MESSAGE =
+      "当前有其他同步任务正在执行，本次手动同步已跳过，请稍后再试。";
+    const MANUAL_SYNC_LOCK_LOST_MESSAGE =
+      "手动同步锁已失效，本次任务已中止，请重新发起同步。";
+    // 首次设置后的首次同步检查走当前实际传输（LAN 开启时走 LAN，立即灌入 Hub）；
+    // 用户主动点“手动同步”仍走 Gist，作为备份。
+    const manualSyncTransport = isInitialSetup ? "" : "gist";
+    const useSettingsSecondaryModal =
+      options?.useSettingsSecondaryModal === true;
+    const withManualSyncModalOptions = (modalOptions = {}) => ({
+      ...(modalOptions || {}),
+      ...(useSettingsSecondaryModal ? { useSettingsSecondaryModal: true } : {}),
+    });
+
+    if (getManualSyncInFlightPromise()) {
+      if (!suppressInitialMessage) {
+        showMessage("手动同步正在进行，请稍候...", null);
+      }
+      emitSyncCompletionLog({
+        scope: "manual_sync",
+        scopeLabel: "手动同步",
+        outcome: "skipped",
+        result: { status: "skipped", reason: "manual_sync_busy" },
+      });
+      return getManualSyncInFlightPromise();
+    }
+    if (getForceSyncInFlight()) {
+      if (!suppressInitialMessage) {
+        showMessage("手动同步正在进行，请稍候...", null);
+      }
+      emitSyncCompletionLog({
+        scope: "manual_sync",
+        scopeLabel: "手动同步",
+        outcome: "skipped",
+        result: { status: "skipped", reason: "force_sync_busy" },
+      });
+      return false;
+    }
+
+    if (
+      !(await acquireManualSyncLock({
+        preemptActiveSync: isInitialSetup,
+        preemptScope: isInitialSetup
+          ? SYNC_PREEMPT_SCOPE_AUTOMATIC_ONLY
+          : SYNC_PREEMPT_SCOPE_ALL,
+        operation: "initial_setup_manual_sync",
+      }))
+    ) {
+      showMessage(MANUAL_SYNC_LOCK_BUSY_MESSAGE, false);
+      emitSyncCompletionLog({
+        scope: "manual_sync",
+        scopeLabel: "手动同步",
+        outcome: "skipped",
+        result: { status: "skipped", reason: "manual_sync_busy" },
+      });
+      return false;
+    }
+    const pendingForegroundRemoteSyncAtStart =
+      getPendingForegroundRemoteSyncRequest();
+    clearLocalAutoSyncSchedulingForManualOverride();
+    startManualSyncLockHeartbeat();
+    let manualSyncLockHeldByThisRun = true;
+    recordSyncTraceEvent("manual_sync_lock_acquired", {
+      scope: "manual_sync",
+      status: "running",
+      message: "手动同步已取得同步锁",
+      details: { isInitialSetup },
+    });
+
+    const assertManualSyncLockOwned = (stage) => {
+      assertSyncLockOwned(SYNC_LOCK_MODE_MANUAL, `manual_sync:${stage}`);
+    };
+    const runWithManualSyncLockGuard = async (stage, callback) => {
+      assertManualSyncLockOwned(`${stage}:before`);
+      const result = await callback();
+      assertManualSyncLockOwned(`${stage}:after`);
+      return result;
+    };
+    const releaseManualSyncLockForDecision = () => {
+      if (!manualSyncLockHeldByThisRun) {
+        return;
+      }
+      stopManualSyncLockHeartbeat();
+      releaseManualSyncLock();
+      manualSyncLockHeldByThisRun = false;
+      recordSyncTraceEvent("manual_sync_lock_released_for_choice", {
+        scope: "manual_sync",
+        status: "waiting",
+        message: "手动同步进入用户选择阶段，已临时释放同步锁",
+      });
+    };
+    const ensureManualSyncLockForDecisionAction = async (stage) => {
+      if (manualSyncLockHeldByThisRun && isSyncLockOwned(SYNC_LOCK_MODE_MANUAL)) {
+        return true;
+      }
+      if (manualSyncLockHeldByThisRun) {
+        stopManualSyncLockHeartbeat();
+        releaseManualSyncLock();
+        manualSyncLockHeldByThisRun = false;
+      }
+      if (!(await acquireManualSyncLock())) {
+        showMessage(MANUAL_SYNC_LOCK_BUSY_MESSAGE, false);
+        return false;
+      }
+      startManualSyncLockHeartbeat();
+      manualSyncLockHeldByThisRun = true;
+      assertManualSyncLockOwned(`${stage}:lock_ready`);
+      return true;
+    };
+
+    const currentManualSyncPromise = new Promise((resolve) => {
+      let manualCompletionLogged = false;
+      let manualCompletionResult = null;
+      const setManualCompletionResult = (result) => {
+        if (result && typeof result === "object" && !Array.isArray(result)) {
+          manualCompletionResult = result;
+        }
+        return manualCompletionResult;
+      };
+      const getManualCompletionResultForValue = (value) => {
+        if (manualCompletionResult) {
+          return manualCompletionResult;
+        }
+        if (value === true) {
+          return { status: "success", action: "manual_sync" };
+        }
+        if (value === false) {
+          return { status: "failure", reason: "manual_sync_failed" };
+        }
+        return { status: "skipped", reason: "manual_sync_cancelled" };
+      };
+      const resolveManualSync = (value, result = null) => {
+        if (result) {
+          setManualCompletionResult(result);
+        }
+        if (!manualCompletionLogged) {
+          manualCompletionLogged = true;
+          emitSyncCompletionLog({
+            scope: "manual_sync",
+            scopeLabel: "手动同步",
+            outcome: getManualCompletionResultForValue(value).status,
+            result: getManualCompletionResultForValue(value),
+          });
+        }
+        resolve(value);
+      };
+      (async () => {
+        const settings = getSettings();
+        if (
+          !settings.syncRemoteEnabled ||
+          !settings.syncRemoteGistId ||
+          !settings.syncRemotePat
+        ) {
+          showMessage("远程同步未启用或配置不完整。", false);
+          return resolveManualSync(false, {
+            status: "skipped",
+            reason: "sync_not_ready",
+          });
+        }
+
+        let remoteMetaUpdatedAt;
+        recordSyncAttempt("manual", "manual_sync");
+        recordSyncTraceEvent("manual_sync_start", {
+          scope: "manual_sync",
+          status: "running",
+          message: isInitialSetup ? "初始化手动同步开始" : "手动同步开始",
+          details: {
+            isInitialSetup,
+            suppressInitialMessage,
+            triggerSource: SYNC_TRIGGER_SOURCE_MANUAL_SYNC,
+          },
+        });
+        const buildManualSyncDiagnosticsContext = (overrides = {}) => ({
+          triggerSource: SYNC_TRIGGER_SOURCE_MANUAL_SYNC,
+          localSyncDeviceId: getLocalSyncDeviceId(settings),
+          ...overrides,
+        });
+        // 含导入的动作：拉取/初始恢复/合并回写。它们先推送合并结果、再把同一份
+        // 内容导入本地，因此基线必须使用“导入后的代数”。
+        const isManualPullOnlyAction = (action = "") =>
+          action === "manual_pull" ||
+          action === "initial_pull_recover" ||
+          action === "smart_merge_pull";
+
+        const noteManualSuccess = (
+          action,
+          syncBaseline = null,
+          diagnosticContext = {}
+        ) => {
+          setManualCompletionResult({
+            status: "success",
+            action,
+            remoteUpdatedAt: syncBaseline?.remoteUpdatedAt || null,
+          });
+          clearPendingAutoSyncRequest();
+          clearAutoSyncRuntimeQueue();
+          clearAutoSyncConflictPause();
+          let foregroundPendingSettlement = {
+            status: "skipped",
+            reason: "missing_sync_baseline",
+          };
+          if (syncBaseline) {
+            // 推送类动作绑定导出时代数；拉取类使用导入后的代数。两者都必须显式提供。
+            const manualBaselineGenerationRaw =
+              syncBaseline?.localContentGeneration;
+            const manualBaselineGeneration = isManualPullOnlyAction(action)
+              ? manualBaselineGenerationRaw !== null &&
+                manualBaselineGenerationRaw !== undefined &&
+                Number.isFinite(Number(manualBaselineGenerationRaw))
+                ? Number(manualBaselineGenerationRaw)
+                : getLocalContentGeneration()
+              : manualCoveredContentGeneration;
+            commitSyncedBaseline({
+              syncBaseline,
+              coveredContentGeneration: manualBaselineGeneration,
+              reason: action,
+            });
+            manualCoveredContentGeneration = 0;
+            foregroundPendingSettlement =
+              settlePendingForegroundRemoteSyncRequestIfCovered(
+                pendingForegroundRemoteSyncAtStart,
+                "manual_sync_success"
+              );
+          }
+          // 手动同步成功后，立即覆盖后台指示器的旧失败/冲突态，避免残留样式持续到 TTL 结束。
+          setAutoSyncIndicatorResolvedPhase(AUTO_SYNC_INDICATOR_PHASE_SUCCESS, {
+            source: AUTO_SYNC_INDICATOR_SOURCE_MANUAL_SYNC,
+            reason: action,
+            operation: getAutoSyncIndicatorOperationFromSyncAction(action),
+          });
+          recordSuccessfulRemoteWriteIfNeeded({
+            action,
+            remoteUpdatedAt: syncBaseline?.remoteUpdatedAt || null,
+            contentHash: syncBaseline?.contentHash || "",
+            threadId:
+              normalizeNumericId(diagnosticContext.threadId) ||
+              getCurrentThreadId() ||
+              "",
+            syncMode: "manual",
+            deviceId: getLocalSyncDeviceId(settings),
+            sessionId: SYNC_RUNTIME_SESSION_ID,
+          });
+          resetAutoSyncFailureState();
+          recordSyncSuccess(
+            action,
+            "manual",
+            buildManualSyncDiagnosticsContext(diagnosticContext)
+          );
+          recordSyncTraceEvent("manual_sync_action_success", {
+            scope: "manual_sync",
+            status: "success",
+            message: "手动同步动作成功",
+            details: {
+              action,
+              remoteUpdatedAt: syncBaseline?.remoteUpdatedAt || "",
+              contentHash: shortHashForLog(syncBaseline?.contentHash),
+              foregroundPendingSettlement:
+                foregroundPendingSettlement.status || "",
+            },
+          });
+          updateLastSyncTimeDisplay();
+        };
+        const noteManualFailure = (message, diagnosticContext = {}) => {
+          setManualCompletionResult({
+            status: "failure",
+            error: message || "未知错误",
+          });
+          setAutoSyncIndicatorResolvedPhase(AUTO_SYNC_INDICATOR_PHASE_FAILURE);
+          recordSyncFailure(
+            message,
+            "manual",
+            buildManualSyncDiagnosticsContext(diagnosticContext)
+          );
+          recordSyncTraceEvent("manual_sync_action_failure", {
+            scope: "manual_sync",
+            status: "failure",
+            message: "手动同步动作失败",
+            details: { error: message || "未知错误" },
+            level: "error",
+          });
+          updateLastSyncTimeDisplay();
+        };
+        const noteManualConflict = (reason, diagnosticContext = {}) => {
+          setManualCompletionResult({
+            status: "conflict",
+            reason: reason || "manual_conflict",
+          });
+          clearPendingAutoSyncRequest();
+          clearForegroundFollowUpSoftBlock();
+          setAutoSyncIndicatorResolvedPhase(AUTO_SYNC_INDICATOR_PHASE_CONFLICT);
+          recordSyncConflict(
+            reason,
+            "manual",
+            buildManualSyncDiagnosticsContext(diagnosticContext)
+          );
+          recordSyncTraceEvent("manual_sync_action_conflict", {
+            scope: "manual_sync",
+            status: "conflict",
+            message: "手动同步动作检测到冲突",
+            details: { reason: reason || "manual_conflict" },
+            level: "warn",
+          });
+          updateLastSyncTimeDisplay();
+        };
+        const tryReacquireDecisionLock = async (stage) => {
+          if (await ensureManualSyncLockForDecisionAction(stage)) {
+            recordSyncTraceEvent("manual_sync_lock_reacquired", {
+              scope: "manual_sync",
+              status: "running",
+              message: "手动同步选择动作已重新取得锁",
+              details: { stage },
+            });
+            return true;
+          }
+          resolveManualSync(false, {
+            status: "skipped",
+            reason: "manual_sync_busy",
+            stage,
+          });
+          return false;
+        };
+        const resolveWithLockLostNotice = (stage = "") => {
+          showMessage(MANUAL_SYNC_LOCK_LOST_MESSAGE, false);
+          resolveManualSync(false, {
+            status: "skipped",
+            reason: "lock_lost",
+            stage,
+          });
+        };
+        const handleManualLockLostError = (error) => {
+          if (error?.code !== SYNC_LOCK_LOST_CODE) {
+            return false;
+          }
+          resolveWithLockLostNotice(error?.syncLockStage || "unknown");
+          return true;
+        };
+        const fetchLatestValidatedRemoteForDecision = async (
+          stageSuffix,
+          emptyDataErrorMessage
+        ) => {
+          const { data: latestRawRemoteData, meta: latestMeta } =
+            await runWithManualSyncLockGuard(
+              `fetch_remote_data_${stageSuffix}`,
+              () => fetchRemoteData({ transport: manualSyncTransport })
+            );
+          if (Object.keys(latestRawRemoteData).length === 0) {
+            throw new Error(emptyDataErrorMessage);
+          }
+          const latestRemoteDataObject = await runWithManualSyncLockGuard(
+            `validate_remote_data_${stageSuffix}`,
+            () => migrateAndValidateRemoteData(latestRawRemoteData)
+          );
+          return {
+            remoteDataObject: latestRemoteDataObject,
+            remoteUpdatedAt:
+              typeof latestMeta?.updatedAt === "string"
+                ? latestMeta.updatedAt
+                : null,
+          };
+        };
+
+        if (!suppressInitialMessage) {
+          showMessage("正在检查云端数据...", null);
+        }
+
+        try {
+          const { data: rawRemoteData, meta } = await runWithManualSyncLockGuard(
+            "fetch_remote_data",
+            () => fetchRemoteData({ transport: manualSyncTransport })
+          );
+          remoteMetaUpdatedAt =
+            typeof meta?.updatedAt === "string" ? meta.updatedAt : undefined;
+
+          const remoteExists = Object.keys(rawRemoteData).length > 0;
+          recordSyncTraceEvent("manual_sync_remote_loaded", {
+            scope: "manual_sync",
+            status: "running",
+            message: "手动同步已读取云端数据",
+            details: {
+              remoteExists,
+              remoteUpdatedAt: remoteMetaUpdatedAt || "",
+              isInitialSetup,
+            },
+          });
+
+          // [优化] 如果是首次设置且本地为空环境，且云端有数据，则直接引导拉取
+          if (isInitialSetup && isLocalDataEmpty() && remoteExists) {
+            await runWithManualSyncLockGuard(
+              "validate_remote_data_for_initial_pull",
+              () => migrateAndValidateRemoteData(rawRemoteData)
+            );
+            const pullAction = {
+              text: "立即从云端恢复数据",
+              className: "s1p-confirm",
+              action: async () => {
+                if (!(await tryReacquireDecisionLock("initial_pull_recover"))) {
+                  return;
+                }
+                try {
+                  const {
+                    remoteDataObject: latestRemoteDataObj,
+                    remoteUpdatedAt: latestRemoteUpdatedAt,
+                  } = await fetchLatestValidatedRemoteForDecision(
+                    "initial_pull_confirm",
+                    "云端没有数据，无法恢复。"
+                  );
+
+                  const result = applyRemoteSnapshotToLocal({
+                    remoteDataObject: latestRemoteDataObj,
+                    origin: SYNC_REMOTE_APPLY_ORIGIN_OVERWRITE,
+                  });
+                  if (result.success) {
+                    const syncBaseline = await buildImportedSyncBaselineState({
+                      remoteDataObject: latestRemoteDataObj,
+                      remoteUpdatedAt: latestRemoteUpdatedAt,
+                    });
+                    GM_setValue("s1p_last_sync_timestamp", Date.now());
+                    noteManualSuccess(
+                      "initial_pull_recover",
+                      syncBaseline,
+                      {
+                        remoteWriter: latestRemoteDataObj.lastWriter || null,
+                      }
+                    );
+                    showMessage("恢复成功！页面即将刷新。", true);
+                    setTimeout(() => {
+                      location.reload();
+                    }, 1200);
+                    resolveManualSync(true);
+                  } else {
+                    noteManualFailure(result.message);
+                    showMessage(`恢复失败: ${result.message}`, false);
+                    resolveManualSync(false);
+                  }
+                } catch (error) {
+                  if (handleManualLockLostError(error)) {
+                    return;
+                  }
+                  noteManualFailure(error?.message || "恢复失败");
+                  showMessage(`恢复失败: ${error?.message || "未知错误"}`, false);
+                  resolveManualSync(false);
+                }
+              },
+            };
+            const cancelAction = {
+              text: "暂不恢复",
+              className: "s1p-cancel",
+              action: () => {
+                showMessage("已跳过数据恢复。", null);
+                resolveManualSync(null);
+              },
+            };
+            releaseManualSyncLockForDecision();
+            recordSyncTraceEvent("manual_sync_waiting_user_choice", {
+              scope: "manual_sync",
+              status: "waiting",
+              message: "初始化同步等待用户确认是否从云端恢复",
+              details: { choice: "initial_pull_recover" },
+            });
+            createAdvancedConfirmationModal(
+              "初始化 S1 Plus 同步",
+              "检测到这台电脑尚无本地数据，但云端已有备份，是否立即从云端恢复您的配置？",
+              [pullAction, cancelAction],
+              withManualSyncModalOptions({
+                modalClassName: "s1p-sync-modal",
+                contentSize: "expanded",
+                onDismiss: () => {
+                  resolveManualSync(null);
+                },
+              })
+            );
+            return;
+          }
+
+          if (!remoteExists) {
+            const pushAction = {
+              text: "推送本地数据到云端",
+              className: "s1p-confirm",
+              action: async () => {
+                if (!(await tryReacquireDecisionLock("initial_push_seed"))) {
+                  return;
+                }
+                showMessage("正在向云端推送数据...", null);
+                try {
+                  captureManualCoveredContentGeneration();
+                  const localData = await runWithManualSyncLockGuard(
+                    "export_local_data_initial_push",
+                    () => exportLocalDataObject()
+                  );
+                  const pushResult = await runWithManualSyncLockGuard(
+                    "push_initial_local_data",
+                    () =>
+                      pushRemoteData(localData, {
+                        expectedRemoteUpdatedAt: remoteMetaUpdatedAt,
+                        transport: manualSyncTransport,
+                        writerContext: {
+                          action: "initial_push_seed",
+                          syncMode: "manual",
+                          threadId: getCurrentThreadId() || "",
+                        },
+                        settingsSnapshot: settings,
+                      })
+                  );
+                  GM_setValue("s1p_last_sync_timestamp", Date.now());
+                  GM_setValue("s1p_last_manual_sync_info", {
+                    action: "push",
+                    timestamp: Date.now(),
+                  });
+                  noteManualSuccess("initial_push_seed", buildSyncBaselineStateForDataPair({
+                    localDataObject: localData,
+                    remoteUpdatedAt: pushResult?.updatedAt || null,
+                  }), {
+                    remoteWriter: pushResult?.writerMetadata || null,
+                  });
+                  showMessage("推送成功！已初始化云端备份。", true);
+                  resolveManualSync(true);
+                } catch (e) {
+                  if (e?.code === REMOTE_VERSION_CONFLICT_CODE) {
+                    noteManualConflict("remote_changed_before_initial_push");
+                    showMessage(
+                      "推送失败：云端数据已变化，请重新发起全局手动同步。",
+                      false
+                    );
+                    resolveManualSync(false);
+                    return;
+                  }
+                  noteManualFailure(e.message);
+                  showMessage(`推送失败: ${e.message}`, false);
+                  resolveManualSync(false);
+                }
+              },
+            };
+            const cancelAction = {
+              text: "取消",
+              className: "s1p-cancel",
+              action: () => {
+                showMessage("操作已取消。", null);
+                resolveManualSync(null);
+              },
+            };
+            releaseManualSyncLockForDecision();
+            recordSyncTraceEvent("manual_sync_waiting_user_choice", {
+              scope: "manual_sync",
+              status: "waiting",
+              message: "初始化同步等待用户确认是否推送本地数据",
+              details: { choice: "initial_push_seed" },
+            });
+            createAdvancedConfirmationModal(
+              "初始化云端同步",
+              "<p>检测到云端备份为空，是否将当前本地数据作为初始版本推送到云端？</p>",
+              [pushAction, cancelAction],
+              withManualSyncModalOptions({
+                modalClassName: "s1p-sync-modal",
+                contentSize: "expanded",
+                allowBodyHtml: true,
+                onDismiss: () => {
+                  resolveManualSync(null);
+                },
+              })
+            );
+            return;
+          }
+
+          const remote = await runWithManualSyncLockGuard(
+            "validate_remote_data",
+            () => migrateAndValidateRemoteData(rawRemoteData)
+          );
+          captureManualCoveredContentGeneration();
+          const localDataObject = await runWithManualSyncLockGuard(
+            "export_local_data",
+            () => exportLocalDataObject()
+          );
+          const versionDecision = decideSyncActionByVersion({
+            localDataObject,
+            remoteDataObject: remote,
+            remoteUpdatedAt: remoteMetaUpdatedAt,
+          });
+          const currentThreadId = getCurrentThreadId();
+          const pendingCleanupInfo = getPendingCleanupInfo();
+          const decisionDiagnostics = {
+            localHash: shortHashForLog(localDataObject.contentHash),
+            remoteHash: shortHashForLog(remote.contentHash),
+            baselineHash: shortHashForLog(getSyncBaselineState()?.contentHash),
+            cleanupInfo: pendingCleanupInfo,
+            threadId: currentThreadId || "",
+            remoteWriter: remote.lastWriter || null,
+          };
+          recordSyncTraceEvent("manual_sync_decision", {
+            scope: "manual_sync",
+            status: "running",
+            message: "手动同步决策完成",
+            details: {
+              action: versionDecision.action || "",
+              reason: versionDecision.reason || "",
+              localNewer: versionDecision.localNewer === true,
+              remoteUpdatedAt: remoteMetaUpdatedAt || "",
+              ...decisionDiagnostics,
+            },
+          });
+
+          if (versionDecision.action === "no_change") {
+            clearPendingCleanupInfo();
+            showMessage("数据已是最新，无需同步。", true);
+            GM_setValue("s1p_last_sync_timestamp", Date.now());
+            noteManualSuccess(
+              "no_change",
+              buildSyncBaselineStateForDataPair({
+                localDataObject,
+                remoteDataObject: remote,
+                remoteUpdatedAt: remoteMetaUpdatedAt || null,
+              }),
+              decisionDiagnostics
+            );
+            return resolveManualSync(true);
+          }
+
+          const localNewer = versionDecision.localNewer === true;
+          const activeConflictPause = getActiveAutoSyncConflictPause();
+          const cleanupShortcutDecision = await evaluateCleanupSyncShortcut({
+            pendingCleanupInfo,
+            localDataObject,
+            remoteDataObject: remote,
+            versionDecision,
+            currentThreadId,
+            activeConflictPause,
+          });
+
+          if (pendingCleanupInfo && !cleanupShortcutDecision.allowed) {
+            console.log("S1 Plus (Sync): cleanup shortcut guard blocked.", {
+              reason: cleanupShortcutDecision.reason,
+              source: pendingCleanupInfo.source,
+              currentThreadId: currentThreadId || "",
+              deletedCount: pendingCleanupInfo.deletedCount,
+            });
+            saveSyncDiagnostics(
+              mergeSyncDiagnosticsContext(getSyncDiagnostics(), {
+                ...buildManualSyncDiagnosticsContext(decisionDiagnostics),
+                syncResultKind: "blocked",
+                syncResultCode: "cleanup_shortcut_rejected",
+                syncBlockKind: "cleanup_guard",
+                syncBlockReason: cleanupShortcutDecision.reason,
+              })
+            );
+          }
+
+          if (cleanupShortcutDecision.allowed) {
+            const cleanupMessages = getCleanupSyncMessageBundle(
+              cleanupShortcutDecision.cleanupInfo
+            );
+            console.log(
+              "S1 Plus (Sync): cleanup provenance guard passed, executing cleanup shortcut push.",
+              {
+                source: cleanupShortcutDecision.cleanupInfo?.source || "",
+                currentThreadId: currentThreadId || "",
+                deletedCount: cleanupShortcutDecision.cleanupInfo?.deletedCount || 0,
+              }
+            );
+            showMessage(cleanupMessages.syncingMessage, null);
+            try {
+              const pushResult = await runWithManualSyncLockGuard(
+                "push_cleanup_auto_sync",
+                () =>
+                  pushRemoteData(localDataObject, {
+                    expectedRemoteUpdatedAt: remoteMetaUpdatedAt,
+                    transport: manualSyncTransport,
+                    writerContext: {
+                      action: "cleanup_shortcut_push",
+                      syncMode: "manual",
+                      threadId: getCurrentThreadId() || "",
+                    },
+                    settingsSnapshot: settings,
+                  })
+              );
+              clearPendingCleanupInfo();
+              GM_setValue("s1p_last_sync_timestamp", Date.now());
+              GM_setValue("s1p_last_manual_sync_info", {
+                action: "push",
+                timestamp: Date.now(),
+              });
+              noteManualSuccess(
+                "cleanup_shortcut_push",
+                buildSyncBaselineStateForDataPair({
+                  localDataObject,
+                  remoteUpdatedAt: pushResult?.updatedAt || null,
+                }),
+                {
+                  ...decisionDiagnostics,
+                  remoteWriter: pushResult?.writerMetadata || null,
+                }
+              );
+              showMessage(cleanupMessages.successMessage, true);
+              return resolveManualSync(true);
+            } catch (e) {
+              if (e?.code === REMOTE_VERSION_CONFLICT_CODE) {
+                noteManualConflict(
+                  "remote_changed_before_cleanup_push",
+                  decisionDiagnostics
+                );
+                showMessage(
+                  "自动推送失败：云端数据已变化，请重新发起全局手动同步。",
+                  false
+                );
+                return resolveManualSync(false);
+              }
+              noteManualFailure(e.message, decisionDiagnostics);
+              showMessage(`自动推送失败: ${e.message}`, false);
+              return resolveManualSync(false);
+            }
+          }
+
+          // 当在帖子内且只有当前帖子的阅读进度变化时，自动处理。
+          if (
+            currentThreadId &&
+            !getIsInitialSyncInProgress() &&
+            (versionDecision.action === "push" || versionDecision.action === "pull") &&
+            localDataObject.baseContentHash === remote.baseContentHash
+          ) {
+            if (localNewer) {
+              showMessage(
+                "阅读进度已更新，正在自动推送到云端...",
+                null
+              );
+              try {
+                const pushResult = await runWithManualSyncLockGuard(
+                  "push_smart_progress",
+                  () =>
+                    pushRemoteData(localDataObject, {
+                      expectedRemoteUpdatedAt: remoteMetaUpdatedAt,
+                      transport: manualSyncTransport,
+                      writerContext: {
+                        action: "smart_progress_push",
+                        syncMode: "manual",
+                        threadId: getCurrentThreadId() || "",
+                      },
+                      settingsSnapshot: settings,
+                    })
+                );
+                GM_setValue("s1p_last_sync_timestamp", Date.now());
+                noteManualSuccess(
+                  "smart_progress_push",
+                  buildSyncBaselineStateForDataPair({
+                    localDataObject,
+                    remoteUpdatedAt: pushResult?.updatedAt || null,
+                }),
+                  {
+                    ...decisionDiagnostics,
+                    remoteWriter: pushResult?.writerMetadata || null,
+                  }
+                );
+                showMessage("已将本地最新进度推送到云端。", true);
+                return resolveManualSync(true);
+              } catch (e) {
+                if (e?.code === REMOTE_VERSION_CONFLICT_CODE) {
+                  noteManualConflict(
+                    "remote_changed_before_smart_push",
+                    decisionDiagnostics
+                  );
+                  showMessage(
+                    "自动推送失败：云端数据已变化，请重新发起全局手动同步。",
+                    false
+                  );
+                  return resolveManualSync(false);
+                }
+                noteManualFailure(e.message, decisionDiagnostics);
+                showMessage(`自动推送失败: ${e.message}`, false);
+                return resolveManualSync(false);
+              }
+            } else {
+              showMessage("正在合并云端数据与当前阅读进度...", null);
+              const { payload: mergedPayload, contentHash: mergedContentHash } =
+                await runWithManualSyncLockGuard(
+                  "build_smart_merge_pull_payload",
+                  () => buildMergedReadProgressPayload(localDataObject, remote)
+                );
+              const pushResult = await runWithManualSyncLockGuard(
+                "push_smart_merge_pull_payload",
+                () =>
+                  pushRemoteData(mergedPayload, {
+                    expectedRemoteUpdatedAt: remoteMetaUpdatedAt,
+                    transport: manualSyncTransport,
+                    writerContext: {
+                      action: "smart_merge_pull",
+                      syncMode: "manual",
+                      threadId: getCurrentThreadId() || "",
+                    },
+                    settingsSnapshot: settings,
+                  })
+              );
+              assertManualSyncLockOwned("smart_merge_pull_import");
+              applyRemoteSnapshotToLocal({
+                origin: SYNC_REMOTE_APPLY_ORIGIN_MERGED_PAYLOAD,
+                mergedPayload,
+              });
+              GM_setValue("s1p_last_sync_timestamp", Date.now());
+              noteManualSuccess(
+                "smart_merge_pull",
+                buildSyncBaselineStateForDataPair({
+                  localDataObject: mergedPayload,
+                  remoteUpdatedAt: pushResult?.updatedAt || null,
+                }),
+                {
+                  ...decisionDiagnostics,
+                  remoteWriter: pushResult?.writerMetadata || null,
+                }
+              );
+              applyAutoPullRefreshPolicy({
+                action: "merged_read_progress",
+                reason: "manual_smart_merge_pull",
+                messages: createAutoPullRefreshMessages(
+                  "已保留并合并最新阅读进度。正在刷新页面...",
+                  "已保留并合并最新阅读进度。"
+                ),
+              });
+              return resolveManualSync(true);
+            }
+          }
+          // --- 阅读进度自动处理结束 ---
+
+          // 如果以上自动处理未通过，则进入手动选择流程
+          const isConflict = versionDecision.action === "conflict";
+          if (isConflict) {
+            noteManualConflict(
+              versionDecision.reason || "manual_decision_required",
+              decisionDiagnostics
+            );
+          }
+          const bodyHtml = createSyncComparisonHtml(
+            localDataObject,
+            remote,
+            isConflict,
+            pendingCleanupInfo,
+            versionDecision,
+            {
+              currentThreadId,
+              conflictPauseState: activeConflictPause,
+            }
+          );
+          const pullAction = {
+            text: "从云端拉取",
+            className: "s1p-confirm",
+            action: async () => {
+              if (!(await tryReacquireDecisionLock("manual_pull_choice"))) {
+                return;
+              }
+              try {
+                const {
+                  remoteDataObject: latestRemote,
+                  remoteUpdatedAt: latestRemoteUpdatedAt,
+                } = await fetchLatestValidatedRemoteForDecision(
+                  "manual_pull_confirm",
+                  "云端没有数据，无法拉取。"
+                );
+                const result = applyRemoteSnapshotToLocal({
+                  remoteDataObject: latestRemote,
+                  origin: SYNC_REMOTE_APPLY_ORIGIN_OVERWRITE,
+                });
+                if (result.success) {
+                  const syncBaseline = await buildImportedSyncBaselineState({
+                    remoteDataObject: latestRemote,
+                    remoteUpdatedAt: latestRemoteUpdatedAt,
+                  });
+                  clearPendingCleanupInfo();
+                  GM_setValue("s1p_last_sync_timestamp", Date.now());
+                  GM_setValue("s1p_last_manual_sync_info", {
+                    action: "pull",
+                    timestamp: Date.now(),
+                  });
+                  noteManualSuccess(
+                    "manual_pull",
+                    syncBaseline,
+                    {
+                      ...decisionDiagnostics,
+                      remoteHash: shortHashForLog(latestRemote.contentHash),
+                      remoteWriter: latestRemote.lastWriter || null,
+                    }
+                  );
+                  showMessage(`拉取成功！页面即将刷新。`, true);
+                  setTimeout(() => {
+                    location.reload();
+                  }, 1200);
+                  resolveManualSync(true);
+                } else {
+                  noteManualFailure(result.message, decisionDiagnostics);
+                  showMessage(`导入失败: ${result.message}`, false);
+                  resolveManualSync(false);
+                }
+              } catch (error) {
+                if (handleManualLockLostError(error)) {
+                  return;
+                }
+                noteManualFailure(
+                  error?.message || "导入失败",
+                  decisionDiagnostics
+                );
+                showMessage(`导入失败: ${error?.message || "未知错误"}`, false);
+                resolveManualSync(false);
+              }
+            },
+          };
+          const pushAction = {
+            text: "向云端推送",
+            className: "s1p-confirm",
+            action: async () => {
+              if (!(await tryReacquireDecisionLock("manual_push_choice"))) {
+                return;
+              }
+              try {
+                const pushResult = await runWithManualSyncLockGuard(
+                  "push_manual_choice",
+                  () =>
+                    pushRemoteData(localDataObject, {
+                      expectedRemoteUpdatedAt: remoteMetaUpdatedAt,
+                      transport: manualSyncTransport,
+                      writerContext: {
+                        action: "manual_push",
+                        syncMode: "manual",
+                        threadId: getCurrentThreadId() || "",
+                      },
+                      settingsSnapshot: settings,
+                    })
+                );
+                clearPendingCleanupInfo();
+                GM_setValue("s1p_last_sync_timestamp", Date.now());
+                GM_setValue("s1p_last_manual_sync_info", {
+                  action: "push",
+                  timestamp: Date.now(),
+                });
+                noteManualSuccess(
+                  "manual_push",
+                  buildSyncBaselineStateForDataPair({
+                    localDataObject,
+                    remoteUpdatedAt: pushResult?.updatedAt || null,
+                }),
+                  {
+                    ...decisionDiagnostics,
+                    remoteWriter: pushResult?.writerMetadata || null,
+                  }
+                );
+                showMessage("推送成功！已更新云端备份。", true);
+                resolveManualSync(true);
+              } catch (e) {
+                if (e?.code === REMOTE_VERSION_CONFLICT_CODE) {
+                  noteManualConflict(
+                    "remote_changed_before_manual_push",
+                    decisionDiagnostics
+                  );
+                  showMessage(
+                    "推送失败：云端数据已变化，请重新发起全局手动同步。",
+                    false
+                  );
+                  resolveManualSync(false);
+                  return;
+                }
+                noteManualFailure(e.message, decisionDiagnostics);
+                showMessage(`推送失败: ${e.message}`, false);
+                resolveManualSync(false);
+              }
+            },
+          };
+          const cancelAction = {
+            text: "取消",
+            className: "s1p-cancel",
+            action: () => {
+              showMessage("操作已取消。", null);
+              resolveManualSync(null);
+            },
+          };
+          releaseManualSyncLockForDecision();
+          const preferredDirection = normalizeManualSyncPreferredDirection(
+            options?.preferredDirection
+          );
+          recordSyncTraceEvent("manual_sync_waiting_user_choice", {
+            scope: "manual_sync",
+            status: "waiting",
+            message: "手动同步等待用户选择拉取、推送或取消",
+            details: {
+              action: versionDecision.action || "",
+              reason: versionDecision.reason || "",
+              isConflict,
+              preferredDirection,
+            },
+          });
+          createAdvancedConfirmationModal(
+            preferredDirection === AUTO_SYNC_INDICATOR_OPERATION_PUSH
+              ? "手动同步选择（推送优先）"
+              : preferredDirection === AUTO_SYNC_INDICATOR_OPERATION_PULL
+                ? "手动同步选择（拉取优先）"
+                : "手动同步选择",
+            bodyHtml,
+            preferredDirection === AUTO_SYNC_INDICATOR_OPERATION_PUSH
+              ? [pushAction, pullAction, cancelAction]
+              : [pullAction, pushAction, cancelAction],
+            withManualSyncModalOptions({
+              modalClassName: "s1p-sync-modal",
+              contentSize: "expanded",
+              allowBodyHtml: true,
+              onDismiss: () => {
+                resolveManualSync(null);
+              },
+            })
+          );
+        } catch (error) {
+          if (handleManualLockLostError(error)) {
+            return;
+          }
+          const corruptionErrorMessage = "云端备份已损坏";
+          if (error?.message.includes(corruptionErrorMessage)) {
+            const forcePushAction = {
+              text: "强制推送，覆盖云端",
+              className: "s1p-confirm",
+              action: async () => {
+                if (
+                  !(await tryReacquireDecisionLock("manual_force_push_repair"))
+                ) {
+                  return;
+                }
+                try {
+                  captureManualCoveredContentGeneration();
+                  const localDataObjectForPush = await runWithManualSyncLockGuard(
+                    "export_local_data_force_repair",
+                    () => exportLocalDataObject()
+                  );
+                  const pushResult = await runWithManualSyncLockGuard(
+                    "push_force_repair",
+                    () =>
+                      pushRemoteData(localDataObjectForPush, {
+                        expectedRemoteUpdatedAt: remoteMetaUpdatedAt,
+                        transport: manualSyncTransport,
+                        writerContext: {
+                          action: "manual_force_push_repair",
+                          syncMode: "manual",
+                          threadId: getCurrentThreadId() || "",
+                        },
+                        settingsSnapshot: settings,
+                      })
+                  );
+                  GM_setValue("s1p_last_sync_timestamp", Date.now());
+                  GM_setValue("s1p_last_manual_sync_info", {
+                    action: "push",
+                    timestamp: Date.now(),
+                  });
+                  noteManualSuccess("manual_force_push_repair", buildSyncBaselineStateForDataPair({
+                    localDataObject: localDataObjectForPush,
+                    remoteUpdatedAt: pushResult?.updatedAt || null,
+                  }), {
+                    remoteWriter: pushResult?.writerMetadata || null,
+                  });
+                  showMessage("推送成功！已使用本地数据修复云端备份。", true);
+                  resolveManualSync(true);
+                } catch (e) {
+                  if (e?.code === REMOTE_VERSION_CONFLICT_CODE) {
+                    noteManualConflict("remote_changed_before_repair_push");
+                    showMessage(
+                      "强制推送失败：云端数据已变化，请重新发起全局手动同步。",
+                      false
+                    );
+                    resolveManualSync(false);
+                    return;
+                  }
+                  noteManualFailure(e.message);
+                  showMessage(`强制推送失败: ${e.message}`, false);
+                  resolveManualSync(false);
+                }
+              },
+            };
+            const cancelAction = {
+              text: "暂不处理",
+              className: "s1p-cancel",
+              action: () => {
+                showMessage("操作已取消。云端备份仍处于损坏状态。", null);
+                resolveManualSync(null);
+              },
+            };
+            releaseManualSyncLockForDecision();
+            recordSyncTraceEvent("manual_sync_waiting_user_choice", {
+              scope: "manual_sync",
+              status: "waiting",
+              message: "云端备份损坏，等待用户确认是否强制修复",
+              details: { choice: "manual_force_push_repair" },
+            });
+            createAdvancedConfirmationModal(
+              "检测到云端备份损坏",
+              `<p class="s1p-sync-danger-text">云端备份文件校验失败，为保护数据已暂停同步。</p><p>是否用当前健康的本地数据强制覆盖云端损坏的备份？</p>`,
+              [forcePushAction, cancelAction],
+              withManualSyncModalOptions({
+                modalClassName: "s1p-sync-modal",
+                contentSize: "expanded",
+                allowBodyHtml: true,
+                onDismiss: () => {
+                  resolveManualSync(null);
+                },
+              })
+            );
+          } else {
+            noteManualFailure(error.message);
+            showMessage(`操作失败: ${error.message}`, false);
+            resolveManualSync(false);
+          }
+        }
+      })().catch((error) => {
+        if (error?.code === SYNC_LOCK_LOST_CODE) {
+          console.warn("S1 Plus: 手动同步因锁失效被中止。", {
+            mode: error?.syncLockMode || SYNC_LOCK_MODE_MANUAL,
+            stage: error?.syncLockStage || "unknown",
+          });
+          showMessage(MANUAL_SYNC_LOCK_LOST_MESSAGE, false);
+          resolveManualSync(false);
+          return;
+        }
+        const fallbackMessage = error?.message || "未知错误";
+        console.error("S1 Plus: 手动同步发生未捕获异常:", error);
+        recordSyncFailure(fallbackMessage, "manual");
+        updateLastSyncTimeDisplay();
+        showMessage(`操作失败: ${fallbackMessage}`, false);
+        resolveManualSync(false);
+      });
+    });
+
+    setManualSyncInFlightPromise(currentManualSyncPromise);
+    return currentManualSyncPromise.finally(() => {
+      stopManualSyncLockHeartbeat();
+      releaseManualSyncLock();
+      refreshAutoSyncIndicatorAfterManualLockRelease();
+      recordSyncTraceEvent("manual_sync_lock_released", {
+        scope: "manual_sync",
+        status: "released",
+        message: "手动同步已释放同步锁并刷新指示器",
+      });
+      manualSyncLockHeldByThisRun = false;
+      setManualSyncInFlightPromise(null);
+    });
+  };
+
+  const createAdvancedConfirmationModal = (
+    title,
+    bodyHtml,
+    buttons,
+    options = {}
+  ) => {
+    const {
+      modalClassName,
+      allowTitleHtml = false,
+      allowBodyHtml = false,
+      onDismiss = null,
+      useSettingsSecondaryModal = false,
+      contentSize = "default",
+    } = options;
+    const renderedTitle = allowTitleHtml
+      ? sanitizeAdvancedModalHtml(title)
+      : String(title ?? "");
+    const renderedBody = allowBodyHtml
+      ? sanitizeAdvancedModalHtml(bodyHtml)
+      : String(bodyHtml ?? "");
+
+    // [修改] 新弹窗创建前优雅关闭旧弹窗，避免覆盖导致的流程悬挂。
+    dismissExistingConfirmModal({ reason: "replaced", immediate: true });
+    const surfaceContext = resolveS1pModalSurfaceContext(
+      useSettingsSecondaryModal
+    );
+    const modal = document.createElement("div");
+    modal.className = buildS1pModalSurfaceClassName(
+      surfaceContext,
+      "s1p-confirm-modal"
+    );
+
+    // [新增] 如果传入了自定义类名，则添加到 modal 元素上
+    if (modalClassName) {
+      modal.classList.add(modalClassName);
+    }
+
+    const content = document.createElement("div");
+    content.className = buildS1pDialogContentClassName(
+      surfaceContext,
+      contentSize
+    );
+
+    const body = document.createElement("div");
+    body.className = "s1p-confirm-body";
+
+    const titleEl = document.createElement("div");
+    titleEl.className = "s1p-confirm-title";
+    if (allowTitleHtml) {
+      titleEl.innerHTML = renderedTitle;
+    } else {
+      titleEl.textContent = renderedTitle;
+    }
+
+    const subtitleEl = document.createElement("div");
+    subtitleEl.className = "s1p-confirm-subtitle";
+    if (allowBodyHtml) {
+      subtitleEl.innerHTML = renderedBody;
+    } else {
+      subtitleEl.textContent = renderedBody;
+    }
+
+    body.appendChild(titleEl);
+    body.appendChild(subtitleEl);
+
+    const footer = document.createElement("div");
+    footer.className = "s1p-confirm-footer s1p-centered";
+
+    const buttonEls = [];
+    buttons.forEach((btn) => {
+      const buttonEl = document.createElement("button");
+      buttonEl.className = "s1p-confirm-btn";
+      if (btn.className) {
+        buttonEl.classList.add(
+          ...String(btn.className)
+            .split(/\s+/)
+            .filter(Boolean)
+        );
+      }
+      buttonEl.textContent = String(btn.text || "");
+      footer.appendChild(buttonEl);
+      buttonEls.push(buttonEl);
+    });
+
+    content.appendChild(body);
+    content.appendChild(footer);
+    modal.appendChild(content);
+
+    let settled = false;
+    let closing = false;
+    const settleDismiss = (reason = "dismissed") => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      if (typeof onDismiss === "function") {
+        try {
+          onDismiss(reason);
+        } catch (error) {
+          console.error("S1 Plus: 弹窗 onDismiss 执行失败。", error);
+        }
+      }
+    };
+
+    const closeModal = ({
+      reason = "dismissed",
+      invokeDismiss = true,
+      immediate = false,
+    } = {}) => {
+      if (closing) {
+        return;
+      }
+      if (invokeDismiss) {
+        settleDismiss(reason);
+      }
+      closing = true;
+      closeS1pModalSurface(modal, {
+        content,
+        surfaceContext,
+        immediate,
+        contentAnimationMs: 250,
+      });
+    };
+
+    modal.s1p_api = {
+      dismiss: ({ reason = "dismissed", immediate = false } = {}) =>
+        closeModal({ reason, immediate, invokeDismiss: true }),
+    };
+
+    const shouldCloseOnBackdropClick = createS1pModalBackdropClickGuard(modal);
+    modal.addEventListener("click", (e) => {
+      if (shouldCloseOnBackdropClick(e)) {
+        const cancelButton = modal.querySelector(".s1p-confirm-btn.s1p-cancel");
+        if (cancelButton) {
+          cancelButton.click();
+        } else {
+          closeModal({ reason: "overlay_click" });
+        }
+      }
+    });
+
+    buttons.forEach((btn, index) => {
+      const buttonEl = buttonEls[index];
+      if (!buttonEl) return;
+      buttonEl.addEventListener("click", () => {
+        settled = true;
+        try {
+          if (btn.action) {
+            btn.action();
+          }
+        } catch (error) {
+          console.error("S1 Plus: 弹窗按钮 action 执行失败。", error);
+        } finally {
+          closeModal({ invokeDismiss: false });
+        }
+      });
+    });
+
+    mountS1pModalSurface(modal, {
+      content,
+      surfaceContext,
+      contentAnimationMs: 250,
+    });
+    return modal;
+  };
+
+  const addBlockButtonsToThreadRows = (rows = []) => {
+    const THREAD_BLOCK_AUTHOR_TOOLTIP_TEXT = {
+      disabled: "开启后，确认时会同时屏蔽发帖人",
+      enabled: "已启用：确认时会同时屏蔽发帖人",
+    };
+    const setThreadBlockAuthorButtonSelectedState = (button, isSelected) => {
+      button.classList.toggle("s1p-selected", isSelected);
+      button.setAttribute("aria-pressed", isSelected ? "true" : "false");
+      button.dataset.fullTag = isSelected
+        ? THREAD_BLOCK_AUTHOR_TOOLTIP_TEXT.enabled
+        : THREAD_BLOCK_AUTHOR_TOOLTIP_TEXT.disabled;
+    };
+    const createThreadBlockAuthorButton = () => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className =
+        "s1p-confirm-action-btn s1p-thread-block-author-btn s1p-has-tooltip";
+      setThreadBlockAuthorButtonSelectedState(button, false);
+      setSanitizedIconHtml(button, TOOLBAR_ICONS.blockUser);
+      return button;
+    };
+    const blockThreadAuthor = async (authorId, authorName) => {
+      const currentSettings = getSettings();
+      if (currentSettings.enableUserBlocking !== true) {
+        showMessage("帖子已屏蔽。自动拉黑未执行：请先开启“用户屏蔽功能”。", false);
+        return;
+      }
+      if (!authorId || !authorName) {
+        showMessage("帖子已屏蔽。自动拉黑未执行：未能识别发帖人。", false);
+        return;
+      }
+
+      const blockedUsers = getBlockedUsers();
+      if (blockedUsers[authorId]) {
+        return;
+      }
+
+      const nativeSyncSucceeded = await blockUser(authorId, authorName);
+      const latestSettings = getSettings();
+      if (nativeSyncSucceeded) {
+        const message = latestSettings.syncWithNativeBlacklist
+          ? `已屏蔽帖子并拉黑作者 ${authorName}（已同步至论坛黑名单）。`
+          : `已屏蔽帖子并拉黑作者 ${authorName}。`;
+        showMessage(message, true);
+        return;
+      }
+      showMessage(
+        `已屏蔽帖子并拉黑作者 ${authorName}，但同步论坛黑名单失败。`,
+        false
+      );
+    };
+
+    if (!Array.isArray(rows) || rows.length === 0) return;
+
+    // 核心修复：注入一个空的表头单元格，以匹配内容行的列数。
+    // S1Plus 原脚本会给每个内容行动态添加一个“操作列”单元格，但没有给表头行添加，导致列数不匹配。
+    // 此代码通过给表头也添加一个对应的占位单元格，使得结构恢复一致，从而让浏览器能够正确对齐所有列。
+    const headerTr = document.querySelector("#threadlisttableid .th tr");
+    if (headerTr && !headerTr.querySelector(".s1p-header-placeholder")) {
+      const placeholderCell = document.createElement("td");
+      placeholderCell.className = "s1p-header-placeholder";
+      headerTr.appendChild(placeholderCell);
+    }
+
+    rows.forEach((row) => {
+      if (!(row instanceof Element) || !row.isConnected) return;
+
+      const tr = row.querySelector("tr");
+      if (
+        !tr ||
+        row.querySelector(".s1p-options-cell") ||
+        tr.classList.contains("ts") ||
+        tr.classList.contains("th")
+      )
+        return;
+
+      const titleElement = row.querySelector("th a.s.xst");
+      if (!titleElement) return;
+
+      const threadId = row.id.replace(/^(normalthread_|stickthread_)/, "");
+      const threadTitle = titleElement.textContent.trim();
+      const authorLink = row.querySelector('td.by cite a[href*="space-uid-"]');
+      const authorId = authorLink
+        ? extractUidFromProfileHref(authorLink.href)
+        : "";
+      const authorName = authorLink ? authorLink.textContent.trim() : "";
+
+      const optionsCell = document.createElement("td");
+      optionsCell.className = "s1p-options-cell";
+
+      const optionsBtn = document.createElement("div");
+      optionsBtn.className = "s1p-options-btn";
+      setCustomTooltip(optionsBtn, "屏蔽此贴");
+      setSanitizedIconHtml(
+        optionsBtn,
+        SVG_ICON_KEBAB
+      );
+
+      const optionsMenu = document.createElement("div");
+      optionsMenu.className = "s1p-options-menu s1p-confirm-wrapper";
+
+      const content = buildConfirmationMarkup("屏蔽该帖子吗？");
+      const confirmBar = content.querySelector(".s1p-confirm-bar");
+      const confirmSeparator = content.querySelector(".s1p-confirm-separator");
+      const blockAuthorBtn = createThreadBlockAuthorButton();
+      if (confirmBar && confirmSeparator) {
+        confirmBar.insertBefore(blockAuthorBtn, confirmSeparator);
+      }
+      optionsMenu.appendChild(content);
+
+      const cancelBtn = optionsMenu.querySelector(".s1p-cancel");
+      const confirmBtn = optionsMenu.querySelector(".s1p-confirm");
+      blockAuthorBtn.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const nextSelected = !blockAuthorBtn.classList.contains("s1p-selected");
+        setThreadBlockAuthorButtonSelectedState(blockAuthorBtn, nextSelected);
+      });
+
+      cancelBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+
+        const parentCell = e.currentTarget.closest(".s1p-options-cell");
+        if (parentCell) {
+          optionsMenu.style.visibility = "hidden";
+          optionsMenu.style.opacity = "0";
+          parentCell.style.pointerEvents = "none";
+          setTimeout(() => {
+            optionsMenu.style.removeProperty("visibility");
+            optionsMenu.style.removeProperty("opacity");
+            parentCell.style.removeProperty("pointer-events");
+          }, 200);
+        }
+      });
+
+      confirmBtn.addEventListener("click", async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        blockThread(threadId, threadTitle);
+
+        const shouldBlockAuthor = blockAuthorBtn.classList.contains("s1p-selected");
+        if (!shouldBlockAuthor) {
+          return;
+        }
+        await blockThreadAuthor(authorId, authorName);
+      });
+
+      const updateOptionsMenuDirection = () => {
+        // 根据当前可视空间动态决定左右方向，避免窄屏时菜单超出视口
+        const rect = optionsCell.getBoundingClientRect();
+        const menuWidth = optionsMenu.offsetWidth || 120;
+        const viewportPadding = 8;
+        const spaceOnLeft = rect.left;
+        const spaceOnRight = getS1pLayoutViewportWidth() - rect.right;
+        const shouldOpenRight =
+          spaceOnLeft < menuWidth + viewportPadding && spaceOnRight > spaceOnLeft;
+
+        optionsCell.classList.toggle("s1p-open-right", shouldOpenRight);
+      };
+
+      optionsBtn.addEventListener("mouseenter", updateOptionsMenuDirection);
+      optionsMenu.addEventListener("mouseenter", updateOptionsMenuDirection);
+      optionsCell.addEventListener("mouseleave", () =>
+        optionsCell.classList.remove("s1p-open-right")
+      );
+      updateOptionsMenuDirection();
+
+      optionsCell.appendChild(optionsBtn);
+      optionsCell.appendChild(optionsMenu);
+      tr.appendChild(optionsCell);
+
+      const separatorRow = document.querySelector("#separatorline > tr.ts");
+      if (separatorRow && separatorRow.childElementCount < 6) {
+        const emptyTd = document.createElement("td");
+        emptyTd.className = "s1p-separator-placeholder";
+        separatorRow.appendChild(emptyTd);
+      }
+    });
+  };
+
+  const addBlockButtonsToThreads = () => {
+    addBlockButtonsToThreadRows(
+      Array.from(
+        document.querySelectorAll(
+          'tbody[id^="normalthread_"], tbody[id^="stickthread_"]'
+        )
+      )
+    );
+  };
+
+  return {
+    getCurrentThreadId,
+    normalizeManualSyncPreferredDirection,
+    handleManualSync,
+    createAdvancedConfirmationModal,
+    addBlockButtonsToThreadRows,
+    addBlockButtonsToThreads,
+  };
+};
+
+const createUiPopoversModule = ({
+  DEFAULT_GENERIC_TOOLTIP_BEHAVIOR,
+  DEFAULT_TOOLBAR_TOOLTIP_DELAY_MS,
+  GENERIC_TOOLTIP_ANCHOR_HEALTHCHECK_MS,
+  GENERIC_TOOLTIP_GAP_PX,
+  GENERIC_TOOLTIP_KIND_COMPACT,
+  GENERIC_TOOLTIP_KIND_DOC,
+  GENERIC_TOOLTIP_KIND_OVERFLOW,
+  GENERIC_TOOLTIP_POSITION_SIDE,
+  GENERIC_TOOLTIP_TARGET_SELECTOR,
+  GENERIC_TOOLTIP_TEMPLATE_WIDTH_CACHE_LIMIT,
+  GENERIC_TOOLTIP_VIEWPORT_PADDING_PX,
+  LINK_OPEN_MODE_TOOLTIP_TEMPLATE,
+  LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
+  SVG_ICON_CHECK,
+  SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE,
+  SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID,
+  applyPostToolbarPopupScope,
+  getS1pLayoutViewportHeight,
+  getS1pLayoutViewportWidth,
+  getUserTags,
+  markAsPostToolbarPopup,
+  refreshUserPostsOnPage,
+  saveUserTags,
+  setSanitizedIconHtml,
+  showMessage,
+}) => {
+  const initializeTaggingPopover = () => {
+    let popover = document.getElementById("s1p-tag-popover-main");
+    if (!popover) {
+      popover = document.createElement("div");
+      popover.id = "s1p-tag-popover-main";
+      popover.className = "s1p-tag-popover";
+      document.body.appendChild(popover);
+    }
+    markAsPostToolbarPopup(popover);
+
+    // 确保主点击监听只绑定一次，避免 applyChanges 反复调用导致监听器累积。
+    if (popover.dataset.s1pInitialized === "true") {
+      return;
+    }
+    popover.dataset.s1pInitialized = "true";
+
+    // --- [S1P-FIX START] 优化交互逻辑为“点击外部关闭” ---
+    let currentAnchor = null; // 保存触发弹窗的锚点元素
+
+    const closePopover = () => {
+      popover.classList.remove("visible");
+      // 移除全局点击监听器，避免内存泄漏
+      document.removeEventListener("click", handleOutsideClick);
+      currentAnchor = null;
+    };
+
+    const handleOutsideClick = (e) => {
+      // 如果点击事件发生在弹窗内部，或者发生在触发弹窗的原始锚点上，则不关闭
+      if (
+        popover.contains(e.target) ||
+        (currentAnchor && currentAnchor.contains(e.target))
+      ) {
+        return;
+      }
+      closePopover();
+    };
+    // --- [S1P-FIX END] ---
+
+    const repositionPopover = (anchorElement) => {
+      if (!anchorElement) return;
+      const rect = anchorElement.getBoundingClientRect();
+      const popoverRect = popover.getBoundingClientRect();
+
+      let top = rect.bottom + window.scrollY + 5;
+      let left = rect.left + window.scrollX;
+
+      const layoutViewportWidth = getS1pLayoutViewportWidth();
+      if (left + popoverRect.width > layoutViewportWidth - 10) {
+        left = layoutViewportWidth - popoverRect.width - 10;
+      }
+      if (left < 10) {
+        left = 10;
+      }
+
+      popover.style.top = `${top}px`;
+      popover.style.left = `${left}px`;
+    };
+
+    const renderEditMode = (userName, userId, currentTag = "", currentColor = "") => {
+      const colors = ["", "red", "orange", "yellow", "green", "blue", "purple"];
+      const checkSvg = SVG_ICON_CHECK;
+
+      // 生成历史标记列表（显示所有不同用户的标记，不去重）
+      const allTags = getUserTags();
+      const historyTags = Object.entries(allTags)
+        .filter(([id]) => id !== userId) // 排除当前用户
+        .map(([, data]) => data)
+        .slice(0, 50); // 限制显示数量
+
+      popover.textContent = "";
+
+      const content = document.createElement("div");
+      content.className = "s1p-popover-content";
+
+      const header = document.createElement("div");
+      header.className = "s1p-edit-mode-header";
+      header.appendChild(document.createTextNode("为 "));
+
+      const userNameHighlight = document.createElement("span");
+      userNameHighlight.className = "s1p-username-highlight";
+      userNameHighlight.textContent = String(userName ?? "");
+      header.appendChild(userNameHighlight);
+      header.appendChild(
+        document.createTextNode(currentTag ? " 编辑标记" : " 添加标记")
+      );
+      content.appendChild(header);
+
+      const textarea = document.createElement("textarea");
+      textarea.className = "s1p-input s1p-textarea s1p-edit-mode-textarea";
+      textarea.placeholder = "输入标记内容...";
+      textarea.autocomplete = "off";
+      textarea.value = String(currentTag ?? "");
+      content.appendChild(textarea);
+
+      const colorPicker = document.createElement("div");
+      colorPicker.className = "s1p-color-picker";
+
+      const colorPickerLabel = document.createElement("span");
+      colorPickerLabel.className = "s1p-color-picker-label";
+      colorPickerLabel.textContent = "标记颜色：";
+      colorPicker.appendChild(colorPickerLabel);
+
+      const colorOptions = document.createElement("div");
+      colorOptions.className = "s1p-color-options";
+      colors.forEach((color) => {
+        const option = document.createElement("span");
+        option.className = "s1p-color-option";
+        option.dataset.color = color;
+        if (color === currentColor) {
+          option.classList.add("selected");
+        }
+        setSanitizedIconHtml(option, checkSvg);
+        colorOptions.appendChild(option);
+      });
+      colorPicker.appendChild(colorOptions);
+      content.appendChild(colorPicker);
+
+      if (historyTags.length > 0) {
+        const historyContainer = document.createElement("div");
+        historyContainer.className = "s1p-history-tags-container";
+
+        const historyLabel = document.createElement("div");
+        historyLabel.className = "s1p-history-tags-label";
+        historyLabel.textContent = `历史标记（${historyTags.length}）：`;
+        historyContainer.appendChild(historyLabel);
+
+        const historyList = document.createElement("div");
+        historyList.className = "s1p-history-tags-list";
+        historyTags.forEach((item) => {
+          const tagValue = String(item?.tag ?? "");
+          const colorValue = String(item?.color ?? "");
+          const historyItem = document.createElement("span");
+          historyItem.className = "s1p-history-tag-item";
+          historyItem.dataset.tag = tagValue;
+          historyItem.dataset.color = colorValue;
+          historyItem.dataset.fullTag = tagValue;
+          historyItem.textContent = tagValue;
+          historyList.appendChild(historyItem);
+        });
+        historyContainer.appendChild(historyList);
+        content.appendChild(historyContainer);
+      }
+
+      const actions = document.createElement("div");
+      actions.className = "s1p-edit-mode-actions";
+
+      const cancelBtn = document.createElement("button");
+      cancelBtn.className = "s1p-btn";
+      cancelBtn.dataset.action = "cancel-edit";
+      cancelBtn.textContent = "取消";
+      actions.appendChild(cancelBtn);
+
+      const saveBtn = document.createElement("button");
+      saveBtn.className = "s1p-btn";
+      saveBtn.dataset.action = "save";
+      saveBtn.textContent = "保存";
+      actions.appendChild(saveBtn);
+
+      content.appendChild(actions);
+      popover.appendChild(content);
+
+      // 颜色选择器点击事件
+      popover.querySelectorAll(".s1p-color-option").forEach((opt) => {
+        opt.addEventListener("click", () => {
+          popover
+            .querySelectorAll(".s1p-color-option")
+            .forEach((o) => o.classList.remove("selected"));
+          opt.classList.add("selected");
+        });
+      });
+
+      // 历史标记点击事件
+      popover.querySelectorAll(".s1p-history-tag-item").forEach((item) => {
+        item.addEventListener("click", () => {
+          textarea.value = item.dataset.tag || "";
+
+          // 同时更新颜色选择
+          const color = item.dataset.color || "";
+          popover.querySelectorAll(".s1p-color-option").forEach((opt) => {
+            opt.classList.toggle("selected", opt.dataset.color === color);
+          });
+
+          textarea.focus();
+        });
+      });
+
+      textarea.focus();
+    };
+
+    const show = (anchorElement, userId, userName) => {
+      // --- [S1P-FIX START] 更新显示逻辑 ---
+      // 如果弹窗已显示且由同一个锚点触发，则不执行任何操作（防止重复打开）
+      if (
+        popover.classList.contains("visible") &&
+        currentAnchor === anchorElement
+      ) {
+        return;
+      }
+
+      currentAnchor = anchorElement; // 保存当前触发的锚点
+
+      popover.dataset.userId = userId;
+      popover.dataset.userName = userName;
+
+      const userTags = getUserTags();
+      const userTag = userTags[userId];
+      renderEditMode(userName, userId, userTag?.tag || "", userTag?.color || "");
+
+      popover.classList.add("visible");
+      repositionPopover(anchorElement);
+
+      // 延迟添加全局监听器，以防止触发弹窗的同一次点击事件立即将其关闭
+      setTimeout(() => {
+        document.addEventListener("click", handleOutsideClick);
+      }, 0);
+      // --- [S1P-FIX END] ---
+    };
+
+    popover.show = show;
+    popover.hide = closePopover;
+    popover.s1p_api = { show, hide: closePopover };
+
+    popover.addEventListener("click", (e) => {
+      const target = e.target.closest("button[data-action]");
+      if (!target) return;
+
+      const { userId, userName } = popover.dataset;
+      const userTags = getUserTags();
+
+      switch (target.dataset.action) {
+        case "save":
+          const newTag = popover.querySelector("textarea").value.trim();
+          const selectedColorOpt = popover.querySelector(".s1p-color-option.selected");
+          const newColor = selectedColorOpt ? selectedColorOpt.dataset.color : "";
+          if (newTag) {
+            userTags[userId] = {
+              name: userName,
+              tag: newTag,
+              color: newColor,
+              timestamp: Date.now(),
+            };
+          } else {
+            delete userTags[userId];
+          }
+          saveUserTags(userTags);
+          refreshUserPostsOnPage(userId);
+          closePopover(); // [S1P-FIX] 改为调用新的关闭函数
+          break;
+        case "cancel-edit":
+          closePopover(); // [S1P-FIX] 改为调用新的关闭函数
+          break;
+      }
+    });
+  };
+
+  const initializeGenericDisplayPopover = () => {
+    let popover = document.getElementById("s1p-generic-display-popover");
+    if (!popover) {
+      popover = document.createElement("div");
+      popover.id = "s1p-generic-display-popover";
+      popover.className = "s1p-generic-display-popover";
+      document.body.appendChild(popover);
+    }
+    if (popover.dataset.s1pInitialized === "true") {
+      return;
+    }
+    popover.dataset.s1pInitialized = "true";
+
+    let showTimeout;
+    let pendingShowToken = 0;
+    let activeTooltipAnchor = null;
+    let activeTooltipBehavior = null;
+    let repositionRafId = 0;
+    let anchorHealthCheckTimer = 0;
+    let anchorMutationObserver = null;
+    const tooltipTemplateDocCache = new Map();
+    const templateMeasuredWidthCache = new Map();
+    const pruneTemplateMeasuredWidthCache = () => {
+      while (
+        templateMeasuredWidthCache.size > GENERIC_TOOLTIP_TEMPLATE_WIDTH_CACHE_LIMIT
+      ) {
+        const oldestKey = templateMeasuredWidthCache.keys().next().value;
+        if (!oldestKey) {
+          break;
+        }
+        templateMeasuredWidthCache.delete(oldestKey);
+      }
+    };
+    const clearTemplateMeasuredWidthCache = () => {
+      templateMeasuredWidthCache.clear();
+    };
+    const tooltipVariantClassByKind = {
+      [GENERIC_TOOLTIP_KIND_COMPACT]: "s1p-generic-display-popover-compact",
+      [GENERIC_TOOLTIP_KIND_OVERFLOW]: "s1p-generic-display-popover-overflow",
+      [GENERIC_TOOLTIP_KIND_DOC]: "s1p-generic-display-popover-doc",
+    };
+    const getTooltipTemplateId = (anchor) =>
+      String(anchor?.dataset?.s1pTooltipTemplate || "").trim();
+    const getTooltipMaxWidth = (anchor) =>
+      String(anchor?.dataset?.s1pTooltipMaxWidth || "").trim();
+    const getTooltipDefaultKind = (anchor) =>
+      anchor?.classList?.contains("s1p-has-tooltip")
+        ? GENERIC_TOOLTIP_KIND_COMPACT
+        : GENERIC_TOOLTIP_KIND_OVERFLOW;
+    const clearActiveTooltipContext = () => {
+      activeTooltipAnchor = null;
+      activeTooltipBehavior = null;
+    };
+    const setActiveTooltipContext = (anchor, behavior) => {
+      activeTooltipAnchor = anchor instanceof Element ? anchor : null;
+      activeTooltipBehavior = behavior || null;
+    };
+    const isTooltipPopoverVisible = () => popover.classList.contains("visible");
+    const getActiveTooltipBehavior = () =>
+      activeTooltipBehavior || resolveTooltipBehavior(activeTooltipAnchor);
+    const cancelTooltipReposition = () => {
+      if (!repositionRafId) {
+        return;
+      }
+      cancelAnimationFrame(repositionRafId);
+      repositionRafId = 0;
+    };
+    const stopTooltipAnchorMonitor = () => {
+      if (anchorHealthCheckTimer) {
+        clearTimeout(anchorHealthCheckTimer);
+        anchorHealthCheckTimer = 0;
+      }
+      if (anchorMutationObserver) {
+        anchorMutationObserver.disconnect();
+        anchorMutationObserver = null;
+      }
+    };
+    const isTooltipAnchorAvailable = (
+      anchor,
+      behavior = activeTooltipBehavior
+    ) => {
+      if (!(anchor instanceof Element) || !anchor.isConnected) {
+        return false;
+      }
+      const computedStyle = window.getComputedStyle(anchor);
+      if (
+        computedStyle.display === "none" ||
+        computedStyle.visibility === "hidden"
+      ) {
+        return false;
+      }
+      if (
+        behavior?.hideOnPointerEventsNone &&
+        computedStyle.pointerEvents === "none"
+      ) {
+        return false;
+      }
+      return anchor.getClientRects().length > 0;
+    };
+    const runTooltipAnchorHealthCheck = () => {
+      if (!isTooltipPopoverVisible()) {
+        return;
+      }
+      const behavior = getActiveTooltipBehavior();
+      if (!isTooltipAnchorAvailable(activeTooltipAnchor, behavior)) {
+        hide();
+        return;
+      }
+      repositionActiveTooltip();
+    };
+    const scheduleTooltipAnchorHealthCheck = ({
+      repeat = false,
+      delayMs = GENERIC_TOOLTIP_ANCHOR_HEALTHCHECK_MS,
+    } = {}) => {
+      const normalizedDelayMs = Math.max(0, Number(delayMs) || 0);
+      if (anchorHealthCheckTimer) {
+        if (normalizedDelayMs > 0) {
+          return;
+        }
+        clearTimeout(anchorHealthCheckTimer);
+        anchorHealthCheckTimer = 0;
+      }
+      if (!isTooltipPopoverVisible() && normalizedDelayMs > 0) {
+        return;
+      }
+      anchorHealthCheckTimer = setTimeout(() => {
+        anchorHealthCheckTimer = 0;
+        runTooltipAnchorHealthCheck();
+        if (repeat && isTooltipPopoverVisible()) {
+          scheduleTooltipAnchorHealthCheck({ repeat: true });
+        }
+      }, normalizedDelayMs);
+    };
+    const startTooltipAnchorMonitor = () => {
+      stopTooltipAnchorMonitor();
+      if (typeof MutationObserver === "function" && document.body) {
+        anchorMutationObserver = new MutationObserver(() => {
+          scheduleTooltipAnchorHealthCheck({ delayMs: 0 });
+        });
+        anchorMutationObserver.observe(document.body, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["class", "style", "hidden", "aria-hidden"],
+        });
+      }
+      scheduleTooltipAnchorHealthCheck({ repeat: true });
+    };
+    const buildTooltipDocFromTemplate = (templateSections = []) => {
+      const doc = document.createElement("div");
+      doc.className = "s1p-tooltip-doc";
+
+      templateSections.forEach((sectionDescriptor) => {
+        const section = document.createElement("section");
+        section.className = "s1p-tooltip-doc-section";
+
+        const title = document.createElement("div");
+        title.className = "s1p-tooltip-doc-title";
+        title.textContent = sectionDescriptor.title;
+        section.appendChild(title);
+
+        const list = document.createElement("div");
+        list.className = "s1p-tooltip-doc-list";
+
+        sectionDescriptor.items.forEach((itemDescriptor) => {
+          const item = document.createElement("div");
+          item.className = "s1p-tooltip-doc-item";
+
+          const head = document.createElement("div");
+          head.className = "s1p-tooltip-doc-item-head";
+
+          if (itemDescriptor.index) {
+            const index = document.createElement("span");
+            index.className = "s1p-tooltip-doc-item-index";
+            index.textContent = itemDescriptor.index;
+            head.appendChild(index);
+          }
+
+          const label = document.createElement("span");
+          label.className = "s1p-tooltip-doc-item-label";
+          label.textContent = itemDescriptor.label;
+          head.appendChild(label);
+          item.appendChild(head);
+
+          if (itemDescriptor.body) {
+            const body = document.createElement("div");
+            body.className = "s1p-tooltip-doc-item-body";
+            body.textContent = itemDescriptor.body;
+            item.appendChild(body);
+          }
+
+          list.appendChild(item);
+        });
+
+        section.appendChild(list);
+        doc.appendChild(section);
+      });
+      return doc;
+    };
+    const getTooltipDocFromTemplate = (templateId, templateSections = []) => {
+      if (!tooltipTemplateDocCache.has(templateId)) {
+        tooltipTemplateDocCache.set(
+          templateId,
+          buildTooltipDocFromTemplate(templateSections)
+        );
+      }
+      return tooltipTemplateDocCache.get(templateId);
+    };
+    const buildDocTooltipTemplateConfig = (templateId, templateSections) => ({
+      kind: GENERIC_TOOLTIP_KIND_DOC,
+      position: GENERIC_TOOLTIP_POSITION_SIDE,
+      waitForFonts: true,
+      preserveOnPopoverHover: true,
+      constrainHeight: true,
+      measureWidth: true,
+      renderContent: () =>
+        getTooltipDocFromTemplate(templateId, templateSections).cloneNode(true),
+    });
+    const tooltipTemplateConfigs = {
+      [LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID]: buildDocTooltipTemplateConfig(
+        LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
+        LINK_OPEN_MODE_TOOLTIP_TEMPLATE
+      ),
+      [SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID]: buildDocTooltipTemplateConfig(
+        SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID,
+        SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE
+      ),
+    };
+    const resolveTooltipBehavior = (anchor) => {
+      const templateId = getTooltipTemplateId(anchor);
+      const templateConfig = tooltipTemplateConfigs[templateId];
+      const baseBehavior = {
+        ...DEFAULT_GENERIC_TOOLTIP_BEHAVIOR,
+        templateId,
+        kind: getTooltipDefaultKind(anchor),
+        maxWidth: getTooltipMaxWidth(anchor),
+      };
+      if (templateConfig) {
+        return {
+          ...baseBehavior,
+          ...templateConfig,
+        };
+      }
+      return baseBehavior;
+    };
+    const applyTooltipVariantClass = (kind) => {
+      Object.values(tooltipVariantClassByKind).forEach((className) =>
+        popover.classList.remove(className)
+      );
+      const variantClassName = tooltipVariantClassByKind[kind];
+      if (variantClassName) {
+        popover.classList.add(variantClassName);
+      }
+    };
+    const resetTooltipPopoverPresentation = () => {
+      stopTooltipAnchorMonitor();
+      popover.classList.remove("visible");
+      Object.values(tooltipVariantClassByKind).forEach((className) =>
+        popover.classList.remove(className)
+      );
+      popover.style.display = "";
+      popover.style.width = "";
+      popover.style.maxWidth = "";
+      popover.style.maxHeight = "";
+      popover.scrollTop = 0;
+      clearActiveTooltipContext();
+      popover.replaceChildren();
+    };
+    const renderTooltipContent = (behavior, text) => {
+      applyTooltipVariantClass(behavior.kind);
+      if (typeof behavior.renderContent === "function") {
+        popover.replaceChildren(behavior.renderContent());
+        return;
+      }
+      popover.textContent = text;
+    };
+    const resolveTooltipWidthCacheKey = (behavior) => {
+      if (!behavior?.measureWidth || !behavior.templateId) {
+        return "";
+      }
+      return `${behavior.templateId}::${behavior.maxWidth}::${getS1pLayoutViewportWidth()}`;
+    };
+    const applyTooltipMeasuredWidth = (
+      behavior,
+      widthCacheKey,
+      { forceRemeasure = false } = {}
+    ) => {
+      if (!behavior?.measureWidth) {
+        popover.style.width = "";
+        return;
+      }
+      if (!forceRemeasure) {
+        const cachedWidth = widthCacheKey
+          ? templateMeasuredWidthCache.get(widthCacheKey)
+          : 0;
+        if (cachedWidth) {
+          popover.style.width = `${cachedWidth}px`;
+          return;
+        }
+      }
+
+      popover.style.width = "max-content";
+      const measuredWidth = Math.ceil(popover.getBoundingClientRect().width);
+      if (measuredWidth > 0) {
+        popover.style.width = `${measuredWidth}px`;
+        if (widthCacheKey) {
+          templateMeasuredWidthCache.set(widthCacheKey, measuredWidth);
+          pruneTemplateMeasuredWidthCache();
+        }
+      }
+    };
+    const applyTooltipHeightConstraint = (behavior) => {
+      if (behavior?.constrainHeight) {
+        popover.style.maxHeight = `${Math.max(
+          120,
+          window.innerHeight - GENERIC_TOOLTIP_VIEWPORT_PADDING_PX * 2
+        )}px`;
+        return;
+      }
+      popover.style.maxHeight = "";
+    };
+    const positionTooltipPopover = (anchor, behavior) => {
+      const rect = anchor.getBoundingClientRect();
+      const tooltipWidth = popover.offsetWidth;
+      const tooltipHeight = popover.offsetHeight;
+      const viewportPadding = GENERIC_TOOLTIP_VIEWPORT_PADDING_PX;
+      const tooltipGap = GENERIC_TOOLTIP_GAP_PX;
+      const shouldOpenAtSide =
+        behavior?.position === GENERIC_TOOLTIP_POSITION_SIDE;
+      const viewportTop = window.scrollY;
+      const viewportLeft = window.scrollX;
+      const layoutViewportWidth = getS1pLayoutViewportWidth();
+      const layoutViewportHeight = getS1pLayoutViewportHeight();
+      const viewportRight = viewportLeft + layoutViewportWidth;
+      const viewportBottom = viewportTop + layoutViewportHeight;
+      let top;
+      let left;
+
+      if (shouldOpenAtSide) {
+        top =
+          rect.top + window.scrollY + rect.height / 2 - tooltipHeight / 2;
+        left = rect.right + window.scrollX + tooltipGap;
+
+        if (left + tooltipWidth > viewportRight - viewportPadding) {
+          left = rect.left + window.scrollX - tooltipWidth - tooltipGap;
+        }
+      } else {
+        top = rect.top + window.scrollY - tooltipHeight - 6;
+        left = rect.left + window.scrollX + rect.width / 2 - tooltipWidth / 2;
+
+        if (top < window.scrollY + 6) {
+          top = rect.bottom + window.scrollY + 6;
+        }
+      }
+
+      const minTop = viewportTop + viewportPadding;
+      const maxTop = viewportBottom - tooltipHeight - viewportPadding;
+      const minLeft = viewportLeft + viewportPadding;
+      const maxLeft = viewportRight - tooltipWidth - viewportPadding;
+
+      top = Math.min(Math.max(top, minTop), Math.max(minTop, maxTop));
+      left = Math.min(Math.max(left, minLeft), Math.max(minLeft, maxLeft));
+      popover.style.top = `${top}px`;
+      popover.style.left = `${left}px`;
+    };
+    const applyTooltipLayout = (
+      anchor,
+      behavior,
+      { forceRemeasure = false } = {}
+    ) => {
+      popover.style.maxWidth = behavior?.maxWidth || "";
+      applyTooltipHeightConstraint(behavior);
+      applyTooltipMeasuredWidth(
+        behavior,
+        resolveTooltipWidthCacheKey(behavior),
+        { forceRemeasure }
+      );
+      positionTooltipPopover(anchor, behavior);
+    };
+    const showTooltipPopover = (anchor, text, showToken, behavior) => {
+      if (
+        showToken !== pendingShowToken ||
+        !isTooltipAnchorAvailable(anchor, behavior)
+      ) {
+        return;
+      }
+
+      applyPostToolbarPopupScope(popover, anchor);
+      const resolvedBehavior = behavior || resolveTooltipBehavior(anchor);
+      renderTooltipContent(resolvedBehavior, text);
+
+      popover.classList.remove("visible");
+      popover.style.display = "block";
+      popover.style.left = "0px";
+      popover.style.top = "0px";
+      popover.scrollTop = 0;
+      setActiveTooltipContext(anchor, resolvedBehavior);
+      applyTooltipLayout(anchor, resolvedBehavior, { forceRemeasure: true });
+
+      requestAnimationFrame(() => {
+        if (showToken !== pendingShowToken) {
+          return;
+        }
+        popover.classList.add("visible");
+        startTooltipAnchorMonitor();
+      });
+    };
+    const maybeWaitForTooltipFonts = (behavior, callback) => {
+      if (
+        behavior?.waitForFonts &&
+        document.fonts &&
+        typeof document.fonts.ready?.then === "function" &&
+        document.fonts.status !== "loaded"
+      ) {
+        document.fonts.ready.then(callback, callback);
+        return;
+      }
+      callback();
+    };
+    const resolveTooltipTarget = (node) =>
+      node instanceof Element ? node.closest(GENERIC_TOOLTIP_TARGET_SELECTOR) : null;
+    const repositionActiveTooltip = ({ forceRemeasure = false } = {}) => {
+      cancelTooltipReposition();
+      repositionRafId = requestAnimationFrame(() => {
+        repositionRafId = 0;
+        if (!isTooltipPopoverVisible()) {
+          return;
+        }
+        const behavior = getActiveTooltipBehavior();
+        if (!isTooltipAnchorAvailable(activeTooltipAnchor, behavior)) {
+          hide();
+          return;
+        }
+        setActiveTooltipContext(activeTooltipAnchor, behavior);
+        applyTooltipLayout(activeTooltipAnchor, behavior, { forceRemeasure });
+      });
+    };
+
+    const show = (anchor, text, delay = 50) => {
+      clearTimeout(showTimeout);
+      const showToken = ++pendingShowToken;
+      const behavior = resolveTooltipBehavior(anchor);
+      showTimeout = setTimeout(() => {
+        if (!isTooltipAnchorAvailable(anchor, behavior)) {
+          return;
+        }
+        maybeWaitForTooltipFonts(behavior, () => {
+          showTooltipPopover(anchor, text, showToken, behavior);
+        });
+      }, delay);
+    };
+
+    const hide = () => {
+      pendingShowToken += 1;
+      clearTimeout(showTimeout);
+      cancelTooltipReposition();
+      resetTooltipPopoverPresentation();
+    };
+
+    // [MODIFIED] Attach API to the element for external use
+    if (!popover.s1p_api) {
+      popover.s1p_api = { show, hide };
+    }
+    window.addEventListener("resize", () => {
+      clearTemplateMeasuredWidthCache();
+      repositionActiveTooltip({ forceRemeasure: true });
+    });
+    document.addEventListener("scroll", () => repositionActiveTooltip(), true);
+    const resolveTooltipDelay = (target, isTooltip) => {
+      if (!isTooltip) {
+        return 50;
+      }
+      const configuredTooltipDelay = parseInt(
+        String(target?.dataset?.s1pTooltipDelay || ""),
+        10
+      );
+      if (!Number.isFinite(configuredTooltipDelay)) {
+        return DEFAULT_TOOLBAR_TOOLTIP_DELAY_MS;
+      }
+      return Math.max(0, configuredTooltipDelay);
+    };
+
+    // Keep existing listeners for user tags and add support for user remarks and history tags
+    document.body.addEventListener("mouseover", (e) => {
+      const target = resolveTooltipTarget(e.target);
+      const tooltipText = target?.dataset?.fullTag;
+      if (!target || !tooltipText) {
+        return;
+      }
+      // 如果是文本展示类，则需要检测是否溢出；如果是强制工具提示类，则直接显示
+      const isTooltip = target.classList.contains("s1p-has-tooltip");
+      if (isTooltip || target.scrollWidth > target.clientWidth) {
+        const delay = resolveTooltipDelay(target, isTooltip);
+        show(target, tooltipText, delay);
+      }
+    });
+
+    document.body.addEventListener("mouseout", (e) => {
+      const target = resolveTooltipTarget(e.target);
+      if (!target) {
+        return;
+      }
+      const relatedTarget = e.relatedTarget;
+      if (
+        resolveTooltipBehavior(target).preserveOnPopoverHover &&
+        relatedTarget instanceof Element &&
+        (relatedTarget === popover || popover.contains(relatedTarget))
+      ) {
+        return;
+      }
+      if (
+        relatedTarget instanceof Element &&
+        (target === relatedTarget || target.contains(relatedTarget))
+      ) {
+        return;
+      }
+      const nextHoverTarget = resolveTooltipTarget(relatedTarget);
+      if (nextHoverTarget === target) {
+        return;
+      }
+      hide();
+    });
+    popover.addEventListener("mouseleave", (e) => {
+      if (!activeTooltipBehavior?.preserveOnPopoverHover) {
+        return;
+      }
+      const relatedTarget = e.relatedTarget;
+      if (
+        relatedTarget instanceof Element &&
+        activeTooltipAnchor &&
+        (relatedTarget === activeTooltipAnchor ||
+          activeTooltipAnchor.contains(relatedTarget))
+      ) {
+        return;
+      }
+      hide();
+    });
+  };
+
+
+  return {
+    initializeTaggingPopover,
+    initializeGenericDisplayPopover,
+  };
+};
+
+const createUiReadingProgressModule = ({
+  READ_INDICATOR_CONTENT_GAP_PX,
+  READ_INDICATOR_RIGHT_SAFE_GAP_PX,
+  READ_PROGRESS_CONFIRM_VISIBLE_MS,
+  READ_PROGRESS_DELETE_REVEAL_DELAY_MS,
+  READ_PROGRESS_INTERACTION_CONFIRM_KEYS,
+  READ_PROGRESS_LIST_REFRESH_DEBOUNCE_MS,
+  READ_PROGRESS_PARSE_DEBUG,
+  READ_PROGRESS_PERSIST_DEBOUNCE_LAN_MS,
+  READ_PROGRESS_PERSIST_DEBOUNCE_MS,
+  SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID,
+  buildReadProgressProvenance,
+  collectNodesByScope,
+  consumeBackgroundOpenThreadHint,
+  deleteThreadReadProgress,
+  getPendingReadProgressDataForRefresh,
+  getReadProgress,
+  getReadProgressListRefreshTimer,
+  getReadProgressSyncDebounceDueAt,
+  getReadProgressSyncDebounceReason,
+  getS1pVerboseUntil,
+  getSettings,
+  isLanSyncTransportActive,
+  isObjectRecord,
+  normalizeNumericId,
+  normalizeReadProgressSaveReason,
+  normalizeScopeRoots,
+  normalizeSyncDiagnosticText,
+  recordReadProgressDebugEvent,
+  registerSyncLifecycleLocalMutationFinalizer,
+  s1pReadProgressObserverStats,
+  s1pRecordDiagnosticEvent,
+  sanitizeRecordObject,
+  saveReadProgress,
+  setCustomTooltip,
+  setPendingReadProgressDataForRefresh,
+  setReadProgressListRefreshTimer,
+  shouldAdvanceThreadProgress,
+  showMessage,
+}) => {
+  const getTimeBasedColor = (hours) => {
+    if (hours <= 1) return "var(--s1p-progress-hot)";
+    if (hours <= 24)
+      return `rgb(${Math.round(192 - hours * 4)}, ${Math.round(
+        51 + hours * 2
+      )}, ${Math.round(34 + hours * 2)})`;
+    if (hours <= 168)
+      return `rgb(${Math.round(100 - (hours - 24) / 3)}, ${Math.round(
+        100 + (hours - 24) / 4
+      )}, ${Math.round(80 + (hours - 24) / 4)})`;
+    return "var(--s1p-progress-cold)";
+  };
+
+  // 帖子列表行选择器：阅读进度按钮仅在列表场景下渲染/刷新。
+  const THREAD_LIST_ROW_SELECTOR =
+    'tbody[id^="normalthread_"], tbody[id^="stickthread_"]';
+  const isThreadListPage = () => Boolean(document.querySelector(THREAD_LIST_ROW_SELECTOR));
+
+  const normalizeReadProgressPayload = (payload) =>
+    payload && typeof payload === "object" && !Array.isArray(payload)
+      ? payload
+      : {};
+
+  const getThreadIdFromListRow = (row) => {
+    const threadIdMatch = row.id.match(/(?:normalthread_|stickthread_)(\d+)/);
+    return threadIdMatch ? threadIdMatch[1] : null;
+  };
+
+  const upsertProgressJumpButtonForRow = (row, progressData, now) => {
+    const container = row.querySelector("th");
+    if (!container) return;
+
+    const threadId = getThreadIdFromListRow(row);
+    if (!threadId) return;
+
+    const progress = progressData[threadId];
+    let progressContainer = container.querySelector(".s1p-progress-container");
+    if (!progress || !progress.page || !progress.postId) {
+      if (progressContainer) {
+        if (progressContainer.__s1pDeleteRevealTimer) {
+          clearTimeout(progressContainer.__s1pDeleteRevealTimer);
+          progressContainer.__s1pDeleteRevealTimer = null;
+        }
+        progressContainer.remove();
+      }
+      return;
+    }
+
+    const postId = String(progress.postId);
+    const page = String(progress.page);
+    const timestamp = Number(progress.timestamp) || 0;
+    const savedFloorText =
+      progress.lastReadFloor !== undefined &&
+        progress.lastReadFloor !== null &&
+        String(progress.lastReadFloor).trim() !== ""
+        ? String(progress.lastReadFloor)
+        : "";
+    const savedFloorNumber = parseInt(savedFloorText, 10);
+    const hasSavedFloor = Number.isFinite(savedFloorNumber) && savedFloorNumber > 0;
+    const hoursDiff = (now - timestamp) / 3600000;
+    const fcolor = getTimeBasedColor(hoursDiff);
+
+    const replyEl = row.querySelector("td.num a.xi2");
+    const currentReplies = replyEl
+      ? parseInt(replyEl.textContent.replace(/,/g, ""), 10) || 0
+      : 0;
+    const latestFloor = currentReplies + 1;
+    const newReplies =
+      hasSavedFloor && latestFloor > savedFloorNumber
+        ? latestFloor - savedFloorNumber
+        : 0;
+    const dataSignature = [postId, page, savedFloorText, newReplies].join("|");
+    const previousDataSignature = progressContainer
+      ? progressContainer.dataset.dataSignature || ""
+      : "";
+
+    const renderSignature = [
+      postId,
+      page,
+      savedFloorText,
+      newReplies,
+      fcolor,
+    ].join("|");
+
+    if (progressContainer && progressContainer.dataset.renderSignature === renderSignature) {
+      return;
+    }
+
+    if (!progressContainer) {
+      progressContainer = document.createElement("span");
+      progressContainer.className = "s1p-progress-container";
+      progressContainer.addEventListener("mouseleave", () => {
+        if (progressContainer.__s1pDeleteRevealTimer) {
+          clearTimeout(progressContainer.__s1pDeleteRevealTimer);
+          progressContainer.__s1pDeleteRevealTimer = null;
+        }
+        progressContainer.classList.remove("s1p-show-delete-btn");
+      });
+      container.appendChild(progressContainer);
+    }
+    if (progressContainer.__s1pDeleteRevealTimer) {
+      clearTimeout(progressContainer.__s1pDeleteRevealTimer);
+      progressContainer.__s1pDeleteRevealTimer = null;
+    }
+    progressContainer.classList.remove("s1p-show-delete-btn");
+    progressContainer.dataset.renderSignature = renderSignature;
+    progressContainer.dataset.dataSignature = dataSignature;
+    progressContainer.replaceChildren();
+
+    const jumpBtn = document.createElement("a");
+    jumpBtn.className = "s1p-progress-jump-btn";
+    if (hasSavedFloor) {
+      jumpBtn.textContent = `P${page}-#${savedFloorText}`;
+      setCustomTooltip(jumpBtn, `跳转至上次离开的第 ${page} 页，第 ${savedFloorText} 楼`);
+    } else {
+      jumpBtn.textContent = `P${page}`;
+      setCustomTooltip(jumpBtn, `跳转至上次离开的第 ${page} 页`);
+    }
+
+    jumpBtn.href = `forum.php?mod=redirect&goto=findpost&ptid=${threadId}&pid=${postId}`;
+    // 保持按钮自有字色，避免被 NUX 的全局链接 !important 规则覆盖。
+    jumpBtn.style.setProperty("color", fcolor, "important");
+    jumpBtn.style.borderColor = fcolor;
+
+    jumpBtn.addEventListener("mouseover", () => {
+      jumpBtn.style.backgroundColor = fcolor;
+      jumpBtn.style.setProperty("color", "var(--s1p-white)", "important");
+    });
+    jumpBtn.addEventListener("mouseout", () => {
+      jumpBtn.style.backgroundColor = "transparent";
+      jumpBtn.style.setProperty("color", fcolor, "important");
+    });
+    jumpBtn.addEventListener("mouseenter", () => {
+      if (progressContainer.__s1pDeleteRevealTimer) {
+        clearTimeout(progressContainer.__s1pDeleteRevealTimer);
+      }
+      progressContainer.__s1pDeleteRevealTimer = setTimeout(() => {
+        progressContainer.classList.add("s1p-show-delete-btn");
+        progressContainer.__s1pDeleteRevealTimer = null;
+      }, READ_PROGRESS_DELETE_REVEAL_DELAY_MS);
+    });
+    jumpBtn.addEventListener("mouseleave", () => {
+      if (progressContainer.__s1pDeleteRevealTimer) {
+        clearTimeout(progressContainer.__s1pDeleteRevealTimer);
+        progressContainer.__s1pDeleteRevealTimer = null;
+      }
+    });
+
+    progressContainer.appendChild(jumpBtn);
+
+    if (newReplies > 0) {
+      const newRepliesBadge = document.createElement("span");
+      newRepliesBadge.className = "s1p-new-replies-badge";
+      newRepliesBadge.textContent = `+${newReplies}`;
+      setCustomTooltip(newRepliesBadge, `有 ${newReplies} 条新回复`);
+      newRepliesBadge.style.backgroundColor = fcolor;
+      newRepliesBadge.style.borderColor = fcolor;
+      progressContainer.appendChild(newRepliesBadge);
+      jumpBtn.style.borderTopRightRadius = "0";
+      jumpBtn.style.borderBottomRightRadius = "0";
+    } else {
+      jumpBtn.style.borderTopRightRadius = "";
+      jumpBtn.style.borderBottomRightRadius = "";
+    }
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "s1p-progress-delete-btn";
+    deleteBtn.textContent = "删除";
+    setCustomTooltip(deleteBtn, "删除该帖阅读记录");
+    deleteBtn.addEventListener("click", async (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (await deleteThreadReadProgress(threadId)) {
+        showMessage("已删除该帖阅读记录", true);
+      } else {
+        showMessage("该帖暂无可删除的阅读记录", true);
+      }
+    });
+    progressContainer.appendChild(deleteBtn);
+
+    if (previousDataSignature && previousDataSignature !== dataSignature) {
+      progressContainer.classList.remove("s1p-progress-refresh-flash");
+      if (progressContainer.__s1pRefreshAnimCleanupTimer) {
+        clearTimeout(progressContainer.__s1pRefreshAnimCleanupTimer);
+      }
+      // 先禁用子元素 transition 让发光瞬间出现
+      const flashTargets = progressContainer.querySelectorAll(
+        ".s1p-progress-jump-btn, .s1p-new-replies-badge"
+      );
+      flashTargets.forEach((el) => (el.style.transition = "none"));
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          progressContainer.classList.add("s1p-progress-refresh-flash");
+          // 发光保持短暂停留后，恢复 transition 并移除 class 触发柔和消退
+          progressContainer.__s1pRefreshAnimCleanupTimer = setTimeout(() => {
+            flashTargets.forEach((el) => (el.style.transition = ""));
+            progressContainer.classList.remove("s1p-progress-refresh-flash");
+            progressContainer.__s1pRefreshAnimCleanupTimer = null;
+          }, 350);
+        });
+      });
+    }
+  };
+
+  const scheduleProgressJumpButtonsRefresh = (progressDataOverride = null) => {
+    if (
+      progressDataOverride &&
+      typeof progressDataOverride === "object" &&
+      !Array.isArray(progressDataOverride)
+    ) {
+      setPendingReadProgressDataForRefresh(progressDataOverride);
+    }
+
+    if (getReadProgressListRefreshTimer()) {
+      clearTimeout(getReadProgressListRefreshTimer());
+    }
+    setReadProgressListRefreshTimer(
+      setTimeout(() => {
+        setReadProgressListRefreshTimer(null);
+        const settings = getSettings();
+        if (
+          settings.enableGeneralSettings !== true ||
+          settings.enableReadProgress !== true
+        ) {
+          return;
+        }
+        if (!isThreadListPage()) {
+          return;
+        }
+
+        const progressDataToUse = getPendingReadProgressDataForRefresh();
+        setPendingReadProgressDataForRefresh(null);
+        addProgressJumpButtons(progressDataToUse);
+      }, READ_PROGRESS_LIST_REFRESH_DEBOUNCE_MS)
+    );
+  };
+
+  const initializeReadProgressCrossTabRefresh = () => {
+    if (window.__s1pReadProgressCrossTabRefreshBound) {
+      return;
+    }
+    window.__s1pReadProgressCrossTabRefreshBound = true;
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && isThreadListPage()) {
+        scheduleProgressJumpButtonsRefresh();
+      }
+    });
+  };
+
+  const addProgressJumpButtons = (progressDataOverride = null) => {
+    const settings = getSettings();
+    if (
+      settings.enableGeneralSettings !== true ||
+      settings.enableReadProgress !== true
+    ) {
+      return;
+    }
+    const progressData =
+      progressDataOverride === null
+        ? getReadProgress()
+        : normalizeReadProgressPayload(progressDataOverride);
+
+    const now = Date.now();
+
+    document
+      .querySelectorAll(THREAD_LIST_ROW_SELECTOR)
+      .forEach((row) => {
+        upsertProgressJumpButtonForRow(row, progressData, now);
+      });
+  };
+
+  const addProgressJumpButtonsForRows = (rows, progressDataOverride = null) => {
+    if (!Array.isArray(rows) || rows.length === 0) return;
+    const settings = getSettings();
+    if (
+      settings.enableGeneralSettings !== true ||
+      settings.enableReadProgress !== true
+    ) {
+      return;
+    }
+    const progressData =
+      progressDataOverride === null
+        ? getReadProgress()
+        : normalizeReadProgressPayload(progressDataOverride);
+    const now = Date.now();
+    rows.forEach((row) => {
+      if (!(row instanceof Element) || !row.isConnected) return;
+      upsertProgressJumpButtonForRow(row, progressData, now);
+    });
+  };
+
+  const updateReadIndicatorUI = (targetPostId) => {
+    // [核心修复] 在函数入口处直接检查设置状态
+    // 如果开关关闭，则强制将目标ID设为null，这将触发后续的隐藏逻辑
+    const settings = getSettings();
+    if (
+      settings.enableGeneralSettings !== true ||
+      settings.showReadIndicator !== true
+    ) {
+      targetPostId = null;
+    }
+
+    if (!readIndicatorElement) {
+      readIndicatorElement = document.createElement("div");
+      readIndicatorElement.className = "s1p-read-indicator";
+      const indicatorIcon = document.createElement("span");
+      indicatorIcon.className = "s1p-read-indicator-icon";
+      const indicatorText = document.createElement("span");
+      indicatorText.textContent = "当前阅读位置";
+      readIndicatorElement.appendChild(indicatorIcon);
+      readIndicatorElement.appendChild(indicatorText);
+    }
+    const indicator = readIndicatorElement;
+    const currentPostId = currentIndicatorParent
+      ?.closest('table[id^="pid"]')
+      ?.id.replace("pid", "");
+
+    if (targetPostId === currentPostId) {
+      return;
+    }
+
+    const oldParentPi = currentIndicatorParent;
+    const isVisible = !!currentIndicatorParent;
+
+    if (isVisible) {
+      indicator.classList.remove("s1p-anim-appear");
+      indicator.classList.add("s1p-anim-disappear");
+    }
+
+    setTimeout(
+      () => {
+        let indicatorWidth = 0;
+        if (oldParentPi) {
+          const oldPti = oldParentPi.querySelector(".pti");
+          if (oldPti) {
+            oldPti.style.paddingRight = "";
+          }
+        }
+        if (indicator.parentElement) {
+          indicatorWidth = indicator.offsetWidth;
+          indicator.parentElement.removeChild(indicator);
+        }
+        currentIndicatorParent = null;
+
+        if (targetPostId) {
+          const postTable = document.getElementById(`pid${targetPostId}`);
+          const newParentPi = postTable?.querySelector("td.plc .pi");
+          if (newParentPi) {
+            if (indicatorWidth === 0) {
+              newParentPi.appendChild(indicator);
+              indicatorWidth = indicator.offsetWidth;
+            }
+            const newPti = newParentPi.querySelector(".pti");
+            if (newPti && indicatorWidth > 0) {
+              newPti.style.paddingRight =
+                `${indicatorWidth + READ_INDICATOR_CONTENT_GAP_PX}px`;
+            }
+            if (!indicator.parentElement) {
+              newParentPi.appendChild(indicator);
+            }
+            const floorEl = newParentPi.querySelector("strong");
+            const actionsEl = newParentPi.querySelector("#fj");
+            const rightOffset =
+              (floorEl ? floorEl.offsetWidth : 0) +
+              (actionsEl ? actionsEl.offsetWidth : 0) +
+              READ_INDICATOR_RIGHT_SAFE_GAP_PX;
+            indicator.style.right = `${rightOffset}px`;
+            currentIndicatorParent = newParentPi;
+
+            indicator.classList.remove("s1p-anim-disappear");
+            requestAnimationFrame(() => {
+              indicator.classList.add("s1p-anim-appear");
+            });
+          }
+        }
+      },
+      isVisible ? 300 : 0
+    );
+  };
+
+  let readIndicatorElement = null;
+  let currentIndicatorParent = null;
+
+  let currentLoggedInUid = null; // [新增] 缓存当前登录用户的UID
+  /**
+   * [新增 & 修正] 获取当前登录用户的UID
+   * (根据用户提供的HTML片段修正了选择器和正则表达式)
+   * @returns {string|null} 当前登录用户的UID，如果未找到则返回null
+   */
+  const getCurrentLoggedInUid = (forceRefresh = false) => {
+    if (!forceRefresh && currentLoggedInUid) {
+      return currentLoggedInUid;
+    }
+    if (forceRefresh) {
+      currentLoggedInUid = null;
+    }
+
+    // 方案 1: 查找 #um strong.vwmy a (来自用户截图)
+    // <strong class="vwmy"><a href="space-uid-425635.html" ...>moekyo</a></strong>
+    let userSpaceLink = document.querySelector(
+      '#um strong.vwmy a[href*="space-uid-"]'
+    );
+    if (userSpaceLink) {
+      const match = userSpaceLink.href.match(/space-uid-(\d+)/);
+      if (match && match[1]) {
+        currentLoggedInUid = match[1];
+        // console.log("S1 Plus: 当前登录用户 UID (vwmy) ->", currentLoggedInUid);
+        return currentLoggedInUid;
+      }
+    }
+
+    console.warn(
+      "S1 Plus: 无法确定当前登录用户的 UID。屏蔽/标记按钮可能也会显示在自己的帖子上。"
+    );
+    return null;
+  };
+
+  const logReadProgressParseDebug = (message, details = null) => {
+    if (!READ_PROGRESS_PARSE_DEBUG && Date.now() >= getS1pVerboseUntil()) return;
+    s1pRecordDiagnosticEvent("reading.parse", { module: "reading", level: "debug",
+      message, details: details || {}, verbose: !READ_PROGRESS_PARSE_DEBUG });
+    if (details) {
+      console.debug(`S1 Plus (ReadProgress): ${message}`, details);
+      return;
+    }
+    console.debug(`S1 Plus (ReadProgress): ${message}`);
+  };
+  const getPostIdFromPostTable = (postTable) => {
+    if (!(postTable instanceof Element) || !postTable.id) {
+      return null;
+    }
+    const postIdMatch = postTable.id.match(/^pid(\d+)$/);
+    return postIdMatch && postIdMatch[1] ? postIdMatch[1] : null;
+  };
+  const parsePostFloorFromTable = (
+    postTable,
+    { fallbackToFirstPostFloor = false, firstPostIdHint = null } = {}
+  ) => {
+    if (!(postTable instanceof Element)) {
+      return 0;
+    }
+
+    const postId = getPostIdFromPostTable(postTable);
+    // 楼层号就在 #postnum<pid> 上：普通楼层是 <em>2</em><sup>#</sup>，主楼是“楼主”文本。
+    // 不能回退到 .pi em——那里最先命中的是发帖时间（“发表于 2026-11-27 …”），
+    // 会被解析成 2026 楼，把该帖进度永久顶到无法再前进的位置。
+    const floorAnchor = postId
+      ? postTable.querySelector(`#postnum${postId}`)
+      : postTable.querySelector("#postnum");
+    const floorElement = floorAnchor
+      ? floorAnchor.querySelector("em") || floorAnchor
+      : null;
+    const floorText = floorElement ? String(floorElement.textContent || "").trim() : "";
+    const parsedFloor = parseInt(floorText, 10);
+    if (Number.isFinite(parsedFloor) && parsedFloor > 0) {
+      return parsedFloor;
+    }
+
+    const matchedFloorNumber = floorText.match(/(\d+)/);
+    if (matchedFloorNumber && matchedFloorNumber[1]) {
+      const normalizedFloor = parseInt(matchedFloorNumber[1], 10);
+      if (Number.isFinite(normalizedFloor) && normalizedFloor > 0) {
+        return normalizedFloor;
+      }
+    }
+
+    if (!fallbackToFirstPostFloor) {
+      logReadProgressParseDebug("楼层解析失败，未启用主楼兜底。", {
+        postId,
+        floorText,
+      });
+      return 0;
+    }
+
+    const fallbackFirstPostId =
+      String(firstPostIdHint || "").trim() ||
+      getPostIdFromPostTable(
+        document.querySelector('#postlist table[id^="pid"]')
+      );
+    if (fallbackFirstPostId && postId && fallbackFirstPostId === postId) {
+      logReadProgressParseDebug("主楼楼层解析失败，已兜底为 1 楼。", {
+        postId,
+        floorText,
+      });
+      return 1;
+    }
+
+    logReadProgressParseDebug("楼层解析失败，且未命中主楼兜底。", {
+      postId,
+      floorText,
+      firstPostId: fallbackFirstPostId || null,
+    });
+    return 0;
+  };
+  const getReadProgressRecordFromPostTable = (
+    postTable,
+    { fallbackToFirstPostFloor = false, firstPostIdHint = null } = {}
+  ) => {
+    const postId = getPostIdFromPostTable(postTable);
+    if (!postId) {
+      return null;
+    }
+    const floor = parsePostFloorFromTable(postTable, {
+      fallbackToFirstPostFloor,
+      firstPostIdHint,
+    });
+    if (!Number.isFinite(floor) || floor <= 0) {
+      return null;
+    }
+    return { postId, floor };
+  };
+  const isValidReadProgressRecord = (record) =>
+    Boolean(
+      record &&
+        record.postId &&
+        Number.isFinite(record.floor) &&
+        record.floor > 0
+    );
+  const formatReadProgressDebugCandidateRecord = (record) =>
+    isValidReadProgressRecord(record)
+      ? `${record.postId}@${record.floor}`
+      : "none";
+
+  const s1pReadingProgressSession = (() => {
+    let pageObserver = null;
+    let readProgressVisiblePosts = new Map();
+    let readProgressLastVisibleRecord = null;
+    let readProgressFirstPostId = null;
+    let readProgressSaveTimeout = null;
+    let readProgressPersistTimeout = null;
+    let pendingThreadProgressWrites = {};
+    let readProgressContext = null;
+    let readProgressSaveDueAt = 0;
+    const READ_PROGRESS_STAGE_OBSERVER_READY = "observer_initialized";
+    const READ_PROGRESS_STAGE_CANDIDATE_PENDING = "candidate_pending";
+    const READ_PROGRESS_STAGE_READING_CONFIRMED = "reading_confirmed";
+    const READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE = "visible_stable";
+    const READ_PROGRESS_SAVE_REASON_USER_INTERACTION = "user_interaction";
+    const READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH =
+      "visibility_hidden_flush";
+    const READ_PROGRESS_SAVE_REASON_PAGEHIDE_FLUSH = "pagehide_flush";
+    const READ_PROGRESS_SAVE_REASON_BEFOREUNLOAD_FLUSH =
+      "beforeunload_flush";
+    const createReadProgressTrackingState = () => {
+      const now = Date.now();
+      return {
+        stage: READ_PROGRESS_STAGE_OBSERVER_READY,
+        startedAt: now,
+        startupSummarySessionKey: "",
+        visibleSince: document.visibilityState === "visible" ? now : 0,
+        initiatedWhileHidden: document.visibilityState !== "visible",
+        passiveBackgroundOpened: false,
+        backgroundOpenSessionId: "",
+        firstCandidateAt: 0,
+        hasConfirmedVisiblePost: false,
+        hasConfirmedReading: false,
+        confirmationReason: "",
+        confirmedAt: 0,
+        lastInteractionAt: 0,
+        lastInteractionType: "",
+        pendingSaveReason: "",
+        pendingSaveScheduledAt: 0,
+        pendingPersistDueAt: 0,
+        lastPersistedAt: 0,
+        lastPersistedProvenance: null,
+        lastPersistedWasInitializationNoise: false,
+      };
+    };
+    let readProgressTrackingState = createReadProgressTrackingState();
+    const resetReadProgressTrackingState = () => {
+      readProgressTrackingState = createReadProgressTrackingState();
+      readProgressSaveDueAt = 0;
+    };
+    const clearReadProgressSaveTimer = () => {
+      if (readProgressSaveTimeout) {
+        clearTimeout(readProgressSaveTimeout);
+        readProgressSaveTimeout = null;
+      }
+      readProgressSaveDueAt = 0;
+      if (readProgressTrackingState) {
+        readProgressTrackingState.pendingSaveReason = "";
+        readProgressTrackingState.pendingSaveScheduledAt = 0;
+      }
+    };
+    const clearReadProgressPersistTimer = () => {
+      if (readProgressPersistTimeout) {
+        clearTimeout(readProgressPersistTimeout);
+        readProgressPersistTimeout = null;
+      }
+      if (readProgressTrackingState) {
+        readProgressTrackingState.pendingPersistDueAt = 0;
+      }
+    };
+    const getReadProgressProbeGuardState = () => {
+      const now = Date.now();
+      const pendingWriteCount = Object.keys(pendingThreadProgressWrites).length;
+      return {
+        stage:
+          readProgressTrackingState?.stage || READ_PROGRESS_STAGE_OBSERVER_READY,
+        hasPendingWrite: Boolean(
+          readProgressSaveTimeout ||
+            readProgressPersistTimeout ||
+            pendingWriteCount > 0
+        ),
+        hasPendingSaveTimer: Boolean(readProgressSaveTimeout),
+        pendingSaveDueAt: readProgressSaveDueAt,
+        pendingSaveReason: readProgressTrackingState?.pendingSaveReason || "",
+        pendingSaveScheduledAt:
+          Number(readProgressTrackingState?.pendingSaveScheduledAt) || 0,
+        hasPendingPersist: Boolean(readProgressPersistTimeout || pendingWriteCount > 0),
+        pendingPersistDueAt: Number(readProgressTrackingState?.pendingPersistDueAt) || 0,
+        isInSyncDebounceWindow: getReadProgressSyncDebounceDueAt() > now,
+        syncDebounceDueAt: getReadProgressSyncDebounceDueAt(),
+        syncDebounceReason: getReadProgressSyncDebounceReason() || "",
+        hasConfirmedVisiblePost:
+          readProgressTrackingState?.hasConfirmedVisiblePost === true,
+        hasConfirmedReading: readProgressTrackingState?.hasConfirmedReading === true,
+        initiatedWhileHidden: readProgressTrackingState?.initiatedWhileHidden === true,
+        passiveBackgroundOpened:
+          readProgressTrackingState?.passiveBackgroundOpened === true,
+        lastPersistedAt: Number(readProgressTrackingState?.lastPersistedAt) || 0,
+        lastPersistWasInitializationNoise:
+          readProgressTrackingState?.lastPersistedWasInitializationNoise === true,
+        lastPersistedProvenance: isObjectRecord(
+          readProgressTrackingState?.lastPersistedProvenance
+        )
+          ? { ...readProgressTrackingState.lastPersistedProvenance }
+          : null,
+      };
+    };
+    const buildReadProgressStartupSummarySessionKey = ({
+      threadId = "",
+      page = "",
+    } = {}) => {
+      const normalizedTabId =
+        normalizeSyncDiagnosticText(SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID, 80) ||
+        "tab";
+      const normalizedThreadId =
+        normalizeNumericId(threadId || readProgressContext?.threadId) || "no_thread";
+      const normalizedPage =
+        normalizeSyncDiagnosticText(page || readProgressContext?.currentPage, 24) ||
+        "no_page";
+      const startedAt = Math.max(
+        0,
+        Math.floor(Number(readProgressTrackingState?.startedAt) || 0)
+      );
+      return startedAt
+        ? `${normalizedTabId}:${normalizedThreadId}:${normalizedPage}:${startedAt}`
+        : "";
+    };
+    const buildReadProgressStartupSummaryPatch = (
+      patch = {},
+      { eventType = "" } = {}
+    ) => {
+      const source = sanitizeRecordObject(patch);
+      const sessionKey =
+        normalizeSyncDiagnosticText(source.sessionKey, 180) ||
+        normalizeSyncDiagnosticText(
+          readProgressTrackingState?.startupSummarySessionKey,
+          180
+        ) ||
+        buildReadProgressStartupSummarySessionKey({
+          threadId: source.threadId,
+          page: source.page,
+        });
+      if (!sessionKey) {
+        return null;
+      }
+      return {
+        ...source,
+        sessionKey,
+        tabId:
+          normalizeSyncDiagnosticText(source.tabId, 80) ||
+          normalizeSyncDiagnosticText(SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID, 80),
+        threadId:
+          normalizeNumericId(source.threadId) ||
+          normalizeNumericId(readProgressContext?.threadId) ||
+          "",
+        page:
+          normalizeSyncDiagnosticText(source.page, 24) ||
+          normalizeSyncDiagnosticText(readProgressContext?.currentPage, 24) ||
+          "",
+        startedAt: Math.max(
+          0,
+          Math.floor(
+            Number(source.startedAt) ||
+              Number(readProgressTrackingState?.startedAt) ||
+              0
+          )
+        ),
+        updatedAt: Math.max(
+          0,
+          Math.floor(Number(source.updatedAt) || Date.now())
+        ),
+        initiatedWhileHidden:
+          source.initiatedWhileHidden === true ||
+          readProgressTrackingState?.initiatedWhileHidden === true,
+        passiveBackgroundOpened:
+          source.passiveBackgroundOpened === true ||
+          readProgressTrackingState?.passiveBackgroundOpened === true,
+        lastEventType:
+          normalizeSyncDiagnosticText(source.lastEventType, 80) ||
+          normalizeSyncDiagnosticText(eventType, 80),
+      };
+    };
+    const recordReadProgressTrackingDebugEvent = (
+      eventType,
+      detail = "",
+      options = {}
+    ) => {
+      const stage = readProgressTrackingState?.stage || READ_PROGRESS_STAGE_OBSERVER_READY;
+      const initHidden = readProgressTrackingState?.initiatedWhileHidden === true
+        ? "yes"
+        : "no";
+      const passiveBackground =
+        readProgressTrackingState?.passiveBackgroundOpened === true ? "yes" : "no";
+      const normalizedDetail = String(detail || "").trim();
+      const detailParts = normalizedDetail ? [normalizedDetail] : [];
+      detailParts.push(`stage=${stage}`);
+      detailParts.push(`initHidden=${initHidden}`);
+      detailParts.push(`passiveBg=${passiveBackground}`);
+      const startupSummaryPatch = Object.prototype.hasOwnProperty.call(
+        options,
+        "startupSummaryPatch"
+      )
+        ? buildReadProgressStartupSummaryPatch(options.startupSummaryPatch, {
+            eventType,
+          })
+        : null;
+      recordReadProgressDebugEvent(eventType, {
+        ...options,
+        threadId: options.threadId || readProgressContext?.threadId || "",
+        startupSummaryPatch,
+        hadConfirmedVisiblePost:
+          Object.prototype.hasOwnProperty.call(
+            options,
+            "hadConfirmedVisiblePost"
+          )
+            ? options.hadConfirmedVisiblePost
+            : readProgressTrackingState?.hasConfirmedVisiblePost === true,
+        detail: detailParts.join(", "),
+      });
+    };
+    const refreshReadProgressFirstPostId = () => {
+      const firstPostTable = document.querySelector('#postlist table[id^="pid"]');
+      readProgressFirstPostId = getPostIdFromPostTable(firstPostTable);
+      return readProgressFirstPostId;
+    };
+    const markReadProgressVisibleRecord = (record) => {
+      if (!isValidReadProgressRecord(record)) {
+        return;
+      }
+      const isFirstCandidate = !readProgressTrackingState.firstCandidateAt;
+      if (isFirstCandidate) {
+        readProgressTrackingState.firstCandidateAt = Date.now();
+      }
+      readProgressTrackingState.hasConfirmedVisiblePost = true;
+      if (!readProgressTrackingState.hasConfirmedReading) {
+        readProgressTrackingState.stage = READ_PROGRESS_STAGE_CANDIDATE_PENDING;
+      }
+      if (isFirstCandidate) {
+        recordReadProgressTrackingDebugEvent(
+          "rp_candidate_visible",
+          `candidate=${formatReadProgressDebugCandidateRecord(record)}`,
+          {
+            startupSummaryPatch: {
+              firstVisibleCandidate: formatReadProgressDebugCandidateRecord(record),
+              firstVisibleCandidateAt:
+                Number(readProgressTrackingState.firstCandidateAt) || Date.now(),
+            },
+          }
+        );
+      }
+    };
+    const resolveReadProgressCandidateRecord = () => {
+      let maxFloor = 0;
+      let finalPostId = null;
+      readProgressVisiblePosts.forEach((floor, postId) => {
+        if (floor > maxFloor) {
+          maxFloor = floor;
+          finalPostId = postId;
+        }
+      });
+
+      if (finalPostId && maxFloor > 0) {
+        return { postId: finalPostId, floor: maxFloor };
+      }
+
+      if (isValidReadProgressRecord(readProgressLastVisibleRecord)) {
+        return {
+          postId: readProgressLastVisibleRecord.postId,
+          floor: readProgressLastVisibleRecord.floor,
+        };
+      }
+      return null;
+    };
+    const updateThreadProgress = (
+      threadId,
+      postId,
+      page,
+      lastReadFloor,
+      provenanceOptions = {}
+    ) => {
+      if (!postId || !page || !lastReadFloor) return;
+
+      const nextPageNumber = parseInt(page, 10);
+      const nextFloorNumber = parseInt(lastReadFloor, 10);
+      if (
+        !Number.isFinite(nextPageNumber) ||
+        nextPageNumber <= 0 ||
+        !Number.isFinite(nextFloorNumber) ||
+        nextFloorNumber <= 0
+      ) {
+        return;
+      }
+
+      const pendingProgress = pendingThreadProgressWrites[threadId] || null;
+      const currentProgress = pendingProgress || getReadProgress()[threadId];
+      if (
+        !shouldAdvanceThreadProgress(currentProgress, nextPageNumber, nextFloorNumber)
+      ) {
+        recordReadProgressTrackingDebugEvent(
+          "rp_queue_skipped_not_newer",
+          `page=${nextPageNumber}, floor=${nextFloorNumber}`
+        );
+        return;
+      }
+
+      const createdAt = Date.now();
+      pendingThreadProgressWrites[threadId] = {
+        postId: String(postId),
+        page: String(nextPageNumber),
+        timestamp: createdAt,
+        lastReadFloor: String(nextFloorNumber),
+        provenance: buildReadProgressProvenance(String(threadId), String(nextPageNumber), {
+          ...provenanceOptions,
+          createdAt,
+        }),
+      };
+      recordReadProgressTrackingDebugEvent(
+        "rp_queue_write",
+        `page=${nextPageNumber}, floor=${nextFloorNumber}, reason=${pendingThreadProgressWrites[threadId].provenance?.saveReason || "unknown"}`,
+        {
+          startupSummaryPatch: {
+            queuedWrite: true,
+            queuedWriteAt: createdAt,
+          },
+        }
+      );
+      schedulePendingThreadProgressPersist();
+    };
+    const flushPendingThreadProgressWrites = ({ suppressSyncTrigger = false } = {}) => {
+      clearReadProgressPersistTimer();
+
+      const pendingThreadIds = Object.keys(pendingThreadProgressWrites);
+      if (pendingThreadIds.length === 0) {
+        return false;
+      }
+
+      const progress = { ...getReadProgress() };
+      let hasChanges = false;
+      let appliedWriteCount = 0;
+      let lastPersistedProvenance = null;
+
+      pendingThreadIds.forEach((threadId) => {
+        const pendingRecord = pendingThreadProgressWrites[threadId];
+        if (!pendingRecord) return;
+
+        const pendingPageNumber = parseInt(pendingRecord.page, 10);
+        const pendingFloorNumber = parseInt(pendingRecord.lastReadFloor, 10);
+        if (
+          !Number.isFinite(pendingPageNumber) ||
+          pendingPageNumber <= 0 ||
+          !Number.isFinite(pendingFloorNumber) ||
+          pendingFloorNumber <= 0
+        ) {
+          return;
+        }
+
+        const currentProgress = progress[threadId];
+        if (
+          !shouldAdvanceThreadProgress(
+            currentProgress,
+            pendingPageNumber,
+            pendingFloorNumber
+          )
+        ) {
+          return;
+        }
+
+        progress[threadId] = pendingRecord;
+        hasChanges = true;
+        appliedWriteCount += 1;
+        lastPersistedProvenance = isObjectRecord(pendingRecord.provenance)
+          ? { ...pendingRecord.provenance }
+          : null;
+      });
+
+      pendingThreadProgressWrites = {};
+
+      if (hasChanges) {
+        recordReadProgressTrackingDebugEvent(
+          "rp_persist_flush",
+          `writes=${appliedWriteCount}, suppressSync=${suppressSyncTrigger ? "yes" : "no"}, provenance=${lastPersistedProvenance?.saveReason || "unknown"}`
+        );
+        saveReadProgress(progress, suppressSyncTrigger);
+        if (readProgressTrackingState) {
+          readProgressTrackingState.lastPersistedAt = Date.now();
+          readProgressTrackingState.lastPersistedProvenance = lastPersistedProvenance;
+          readProgressTrackingState.lastPersistedWasInitializationNoise =
+            lastPersistedProvenance?.saveKind === "initialization_noise";
+        }
+        return true;
+      }
+      return false;
+    };
+    const schedulePendingThreadProgressPersist = () => {
+      if (readProgressPersistTimeout) return;
+      // LAN 传输下没有 GitHub 频率压力，落盘去抖降到 1s，让进度更快进入推送链路；
+      // 关闭 LAN 时保持原有 5s，行为不变。
+      const persistDebounceMs = isLanSyncTransportActive()
+        ? READ_PROGRESS_PERSIST_DEBOUNCE_LAN_MS
+        : READ_PROGRESS_PERSIST_DEBOUNCE_MS;
+      if (readProgressTrackingState) {
+        readProgressTrackingState.pendingPersistDueAt =
+          Date.now() + persistDebounceMs;
+      }
+      recordReadProgressTrackingDebugEvent(
+        "rp_persist_scheduled",
+        `dueIn=${persistDebounceMs}ms`
+      );
+      readProgressPersistTimeout = setTimeout(() => {
+        readProgressPersistTimeout = null;
+        if (readProgressTrackingState) {
+          readProgressTrackingState.pendingPersistDueAt = 0;
+        }
+        flushPendingThreadProgressWrites();
+      }, persistDebounceMs);
+    };
+    const isReadProgressInteractionTarget = (target) =>
+      target instanceof Element &&
+      Boolean(
+        target.closest(
+          "input, textarea, select, [contenteditable=''], [contenteditable='true']"
+        )
+      );
+    const markReadProgressReadingConfirmed = (reason) => {
+      if (!readProgressTrackingState) {
+        resetReadProgressTrackingState();
+      }
+      if (!readProgressTrackingState.hasConfirmedReading) {
+        readProgressTrackingState.hasConfirmedReading = true;
+        readProgressTrackingState.confirmedAt = Date.now();
+      }
+      readProgressTrackingState.confirmationReason =
+        normalizeReadProgressSaveReason(reason) ||
+        READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE;
+      readProgressTrackingState.stage = READ_PROGRESS_STAGE_READING_CONFIRMED;
+      recordReadProgressTrackingDebugEvent(
+        "rp_reading_confirmed",
+        `reason=${readProgressTrackingState.confirmationReason}`,
+        {
+          confirmationReason: readProgressTrackingState.confirmationReason,
+          confirmationTimestamp: readProgressTrackingState.confirmedAt,
+          startupSummaryPatch: {
+            firstConfirmationReason: readProgressTrackingState.confirmationReason,
+            firstConfirmationAt: readProgressTrackingState.confirmedAt,
+          },
+        }
+      );
+    };
+    const requiresExplicitInteractionForReadProgressConfirmation = () =>
+      Boolean(
+        readProgressTrackingState?.initiatedWhileHidden === true ||
+          readProgressTrackingState?.passiveBackgroundOpened === true
+      );
+    const hasFocusedReadProgressSession = () =>
+      typeof document.hasFocus === "function" ? document.hasFocus() === true : false;
+    const resolveReadProgressConfirmationReason = (preferredReason = "") => {
+      if (!readProgressTrackingState?.hasConfirmedVisiblePost) {
+        return "";
+      }
+      const normalizedPreferredReason =
+        normalizeReadProgressSaveReason(preferredReason);
+      const requiresExplicitInteraction =
+        requiresExplicitInteractionForReadProgressConfirmation();
+      const visibleSince = Number(readProgressTrackingState.visibleSince) || 0;
+      const hasStableVisibleWindow =
+        document.visibilityState === "visible" &&
+        visibleSince > 0 &&
+        Date.now() - visibleSince >= READ_PROGRESS_CONFIRM_VISIBLE_MS;
+      if (requiresExplicitInteraction) {
+        if (
+          (
+            readProgressTrackingState.lastInteractionAt > 0 ||
+            hasFocusedReadProgressSession()
+          ) &&
+          hasStableVisibleWindow
+        ) {
+          return readProgressTrackingState.lastInteractionAt > 0
+            ? READ_PROGRESS_SAVE_REASON_USER_INTERACTION
+            : READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE;
+        }
+        return "";
+      }
+      if (
+        normalizedPreferredReason === READ_PROGRESS_SAVE_REASON_USER_INTERACTION &&
+        readProgressTrackingState.lastInteractionAt > 0
+      ) {
+        return normalizedPreferredReason;
+      }
+      if (readProgressTrackingState.lastInteractionAt > 0) {
+        return READ_PROGRESS_SAVE_REASON_USER_INTERACTION;
+      }
+      if (hasStableVisibleWindow) {
+        return READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE;
+      }
+      return "";
+    };
+    const saveCurrentReadProgress = ({ reason = "" } = {}) => {
+      if (!readProgressContext) return;
+
+      const candidateRecord = resolveReadProgressCandidateRecord();
+      if (!candidateRecord) return;
+
+      const { postId: finalPostId, floor: maxFloor } = candidateRecord;
+      readProgressLastVisibleRecord = { postId: finalPostId, floor: maxFloor };
+
+      const normalizedReason = normalizeReadProgressSaveReason(reason);
+      const isFlushReason = normalizedReason.endsWith("_flush");
+      if (!readProgressTrackingState?.hasConfirmedReading) {
+        const confirmationReason =
+          resolveReadProgressConfirmationReason(normalizedReason);
+        if (!confirmationReason) {
+          const visibleSince = Number(readProgressTrackingState?.visibleSince) || 0;
+          const visibleForMs =
+            visibleSince > 0 ? Math.max(0, Date.now() - visibleSince) : 0;
+          recordReadProgressTrackingDebugEvent(
+            "rp_save_blocked",
+            `requested=${normalizedReason || "none"}, candidate=${formatReadProgressDebugCandidateRecord(candidateRecord)}, visibleFor=${visibleForMs}ms, lastInteraction=${readProgressTrackingState?.lastInteractionType || "none"}, requiresInteraction=${requiresExplicitInteractionForReadProgressConfirmation() ? "yes" : "no"}`
+          );
+          return;
+        }
+        markReadProgressReadingConfirmed(confirmationReason);
+      } else if (
+        document.visibilityState !== "visible" &&
+        !isFlushReason
+      ) {
+        recordReadProgressTrackingDebugEvent(
+          "rp_save_blocked_hidden",
+          `requested=${normalizedReason || "none"}, candidate=${formatReadProgressDebugCandidateRecord(candidateRecord)}`
+        );
+        return;
+      }
+
+      const effectiveSaveReason = isFlushReason
+        ? normalizedReason
+        : readProgressTrackingState.confirmationReason ||
+          READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE;
+
+      if (
+        document.visibilityState === "visible" &&
+        getSettings().showReadIndicator
+      ) {
+        updateReadIndicatorUI(finalPostId);
+      }
+      updateThreadProgress(
+        readProgressContext.threadId,
+        finalPostId,
+        readProgressContext.currentPage,
+        maxFloor,
+        {
+          saveReason: effectiveSaveReason,
+          documentVisibilityState: document.visibilityState,
+          hadConfirmedVisiblePost:
+            readProgressTrackingState.hasConfirmedVisiblePost === true,
+          initiatedWhileHidden:
+            readProgressTrackingState.initiatedWhileHidden === true,
+        }
+      );
+    };
+    const flushReadProgressSave = ({
+      reason = READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH,
+      allowSessionFinalize = false,
+    } = {}) => {
+      clearReadProgressSaveTimer();
+      if (allowSessionFinalize) {
+        saveCurrentReadProgress({ reason });
+      }
+      flushPendingThreadProgressWrites();
+    };
+    const handleLifecycle = ({ phase = "", event = null } = {}) => {
+      const hasTrackingContext = Boolean(readProgressContext || pageObserver);
+      if (phase === "hidden") {
+        if (hasTrackingContext) {
+          handleReadProgressVisibilityChange();
+        } else {
+          flushReadProgressSave({
+            reason: READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH,
+            allowSessionFinalize: true,
+          });
+        }
+        return {
+          status: "completed",
+          reason: READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH,
+        };
+      }
+      if (phase === "visible") {
+        if (!hasTrackingContext) {
+          return { status: "skipped", reason: "no_tracking_context" };
+        }
+        handleReadProgressVisibilityChange();
+        return { status: "completed", reason: "visibility_visible" };
+      }
+      if (phase === "pageshow") {
+        if (!hasTrackingContext) {
+          return { status: "skipped", reason: "no_tracking_context" };
+        }
+        handleReadProgressPageShowForDebug(event);
+        return { status: "completed", reason: "pageshow" };
+      }
+      if (!["pagehide", "beforeunload"].includes(phase)) {
+        return { status: "skipped", reason: "unsupported_phase" };
+      }
+      const reason =
+        phase === "pagehide"
+          ? READ_PROGRESS_SAVE_REASON_PAGEHIDE_FLUSH
+          : phase === "beforeunload"
+            ? READ_PROGRESS_SAVE_REASON_BEFOREUNLOAD_FLUSH
+            : READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH;
+      flushReadProgressSave({
+        reason,
+        allowSessionFinalize: true,
+      });
+      return { status: "completed", reason };
+    };
+    const scheduleReadProgressSave = (reason = READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE) => {
+      if (!readProgressContext) {
+        return;
+      }
+      const candidateRecord = resolveReadProgressCandidateRecord();
+      if (document.visibilityState !== "visible") {
+        if (candidateRecord) {
+          recordReadProgressTrackingDebugEvent(
+            "rp_save_schedule_skipped_hidden",
+            `requested=${normalizeReadProgressSaveReason(reason) || READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE}, candidate=${formatReadProgressDebugCandidateRecord(candidateRecord)}`
+          );
+        }
+        return;
+      }
+      if (!candidateRecord) {
+        return;
+      }
+      clearReadProgressSaveTimer();
+      const normalizedReason =
+        normalizeReadProgressSaveReason(reason) ||
+        READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE;
+      const dueAt = Date.now() + READ_PROGRESS_CONFIRM_VISIBLE_MS;
+      readProgressSaveDueAt = dueAt;
+      if (readProgressTrackingState) {
+        readProgressTrackingState.pendingSaveReason = normalizedReason;
+        readProgressTrackingState.pendingSaveScheduledAt = Date.now();
+      }
+      recordReadProgressTrackingDebugEvent(
+        "rp_save_scheduled",
+        `reason=${normalizedReason}, candidate=${formatReadProgressDebugCandidateRecord(candidateRecord)}, dueIn=${READ_PROGRESS_CONFIRM_VISIBLE_MS}ms`
+      );
+      readProgressSaveTimeout = setTimeout(() => {
+        readProgressSaveTimeout = null;
+        readProgressSaveDueAt = 0;
+        if (readProgressTrackingState) {
+          readProgressTrackingState.pendingSaveScheduledAt = 0;
+        }
+        saveCurrentReadProgress({ reason: normalizedReason });
+      }, READ_PROGRESS_CONFIRM_VISIBLE_MS);
+    };
+    const handleReadProgressUserInteraction = (interactionType) => {
+      if (!readProgressContext || document.visibilityState !== "visible") {
+        return;
+      }
+      if (!readProgressTrackingState) {
+        resetReadProgressTrackingState();
+      }
+      readProgressTrackingState.lastInteractionAt = Date.now();
+      readProgressTrackingState.lastInteractionType = String(interactionType || "").trim();
+      recordReadProgressTrackingDebugEvent(
+        "rp_interaction",
+        `type=${readProgressTrackingState.lastInteractionType || "unknown"}`
+      );
+      if (resolveReadProgressCandidateRecord()) {
+        scheduleReadProgressSave(READ_PROGRESS_SAVE_REASON_USER_INTERACTION);
+      }
+    };
+    const handleReadProgressWheel = () => {
+      handleReadProgressUserInteraction("wheel");
+    };
+    const handleReadProgressTouchStart = () => {
+      handleReadProgressUserInteraction("touchstart");
+    };
+    const handleReadProgressKeydown = (event) => {
+      if (
+        !event ||
+        event.defaultPrevented ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        isReadProgressInteractionTarget(event.target) ||
+        !READ_PROGRESS_INTERACTION_CONFIRM_KEYS.has(event.key)
+      ) {
+        return;
+      }
+      handleReadProgressUserInteraction("keydown");
+    };
+    const handleReadProgressVisibilityChange = () => {
+      recordReadProgressTrackingDebugEvent(
+        "rp_visibilitychange",
+        `next=${document.visibilityState}`,
+        {
+          startupSummaryPatch: {
+            firstVisibilityChange: document.visibilityState,
+            firstVisibilityChangeAt: Date.now(),
+          },
+        }
+      );
+      if (document.visibilityState === "hidden") {
+        if (readProgressTrackingState) {
+          readProgressTrackingState.visibleSince = 0;
+        }
+        flushReadProgressSave({
+          reason: READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH,
+          allowSessionFinalize: true,
+        });
+        return;
+      }
+      if (!readProgressTrackingState) {
+        resetReadProgressTrackingState();
+      }
+      readProgressTrackingState.visibleSince = Date.now();
+      const candidateRecord = resolveReadProgressCandidateRecord();
+      if (candidateRecord) {
+        markReadProgressVisibleRecord(candidateRecord);
+        scheduleReadProgressSave(READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE);
+      }
+    };
+    const handleReadProgressPageShowForDebug = (event) => {
+      recordReadProgressTrackingDebugEvent(
+        "rp_pageshow",
+        `persisted=${event?.persisted === true ? "yes" : "no"}`,
+        {
+          startupSummaryPatch: {
+            firstPageshowKind: event?.persisted === true ? "persisted" : "normal",
+            firstPageshowAt: Date.now(),
+          },
+        }
+      );
+    };
+    const handleReadProgressWindowFocus = () => {
+      recordReadProgressTrackingDebugEvent("rp_focus", "", {
+        startupSummaryPatch: {
+          firstFocusAt: Date.now(),
+        },
+      });
+    };
+    const handleReadProgressWindowBlur = () => {
+      recordReadProgressTrackingDebugEvent("rp_blur");
+    };
+    const resetReadProgressObserver = ({
+      clearObservedMarkers = false,
+      flushPendingProgress = false,
+    } = {}) => {
+      if (flushPendingProgress) {
+        flushReadProgressSave({
+          reason: READ_PROGRESS_SAVE_REASON_PAGEHIDE_FLUSH,
+          allowSessionFinalize: true,
+        });
+      } else {
+        clearReadProgressSaveTimer();
+        clearReadProgressPersistTimer();
+        pendingThreadProgressWrites = {};
+      }
+      if (pageObserver) {
+        pageObserver.disconnect();
+        pageObserver = null;
+      }
+      readProgressVisiblePosts.clear();
+      readProgressLastVisibleRecord = null;
+      readProgressFirstPostId = null;
+      readProgressContext = null;
+      resetReadProgressTrackingState();
+      window.removeEventListener("focus", handleReadProgressWindowFocus);
+      window.removeEventListener("blur", handleReadProgressWindowBlur);
+      document.removeEventListener("wheel", handleReadProgressWheel);
+      document.removeEventListener("touchstart", handleReadProgressTouchStart);
+      document.removeEventListener("keydown", handleReadProgressKeydown);
+      if (clearObservedMarkers) {
+        s1pReadProgressObserverStats.observeCalls = 0;
+        s1pReadProgressObserverStats.callbacks = 0;
+        s1pReadProgressObserverStats.parseFailures = 0;
+        document
+          .querySelectorAll('table[id^="pid"][data-s1p-observed]')
+          .forEach((el) => {
+            el.removeAttribute("data-s1p-observed");
+          });
+      }
+    };
+    const trackReadProgressInThread = (postTables = null) => {
+      const settings = getSettings();
+      const postListElement = document.getElementById("postlist");
+      if (
+        settings.enableGeneralSettings !== true ||
+        settings.enableReadProgress !== true ||
+        !postListElement
+      ) {
+        if (
+          pageObserver ||
+          readProgressSaveTimeout ||
+          readProgressPersistTimeout ||
+          readProgressContext ||
+          Object.keys(pendingThreadProgressWrites).length > 0
+        ) {
+          resetReadProgressObserver({
+            clearObservedMarkers: true,
+            flushPendingProgress: true,
+          });
+        }
+        return;
+      }
+
+      let threadId = null;
+      const threadIdMatch = window.location.href.match(/thread-(\d+)-/);
+      if (threadIdMatch) {
+        threadId = threadIdMatch[1];
+      } else {
+        const params = new URLSearchParams(window.location.search);
+        threadId = params.get("tid") || params.get("ptid");
+      }
+      if (!threadId) {
+        const tidInput = document.querySelector('input[name="tid"]#tid');
+        if (tidInput) {
+          threadId = tidInput.value;
+        }
+      }
+      if (!threadId) return;
+
+      let currentPage = "1";
+      const threadPageMatch = window.location.href.match(/thread-\d+-(\d+)-/);
+      const params = new URLSearchParams(window.location.search);
+      if (threadPageMatch) {
+        currentPage = threadPageMatch[1];
+      } else if (params.has("page")) {
+        currentPage = params.get("page");
+      } else {
+        const currentPageElement = document.querySelector("div.pg strong");
+        if (currentPageElement && !isNaN(currentPageElement.textContent.trim())) {
+          currentPage = currentPageElement.textContent.trim();
+        }
+      }
+
+      const hasContextChanged =
+        !readProgressContext ||
+        readProgressContext.threadId !== threadId ||
+        readProgressContext.currentPage !== currentPage;
+      if (hasContextChanged) {
+        readProgressVisiblePosts.clear();
+        readProgressLastVisibleRecord = null;
+        readProgressFirstPostId = null;
+        clearReadProgressSaveTimer();
+        resetReadProgressTrackingState();
+      }
+      readProgressContext = { threadId, currentPage };
+      if (readProgressTrackingState) {
+        readProgressTrackingState.startupSummarySessionKey =
+          buildReadProgressStartupSummarySessionKey({
+            threadId,
+            page: currentPage,
+          });
+      }
+      let backgroundOpenHint = null;
+      if (hasContextChanged) {
+        backgroundOpenHint = consumeBackgroundOpenThreadHint({
+          threadId,
+          page: currentPage,
+        });
+        if (backgroundOpenHint && readProgressTrackingState) {
+          readProgressTrackingState.passiveBackgroundOpened = true;
+          readProgressTrackingState.backgroundOpenSessionId =
+            backgroundOpenHint.sessionId || "";
+        }
+      }
+      refreshReadProgressFirstPostId();
+      const initialVisibility = document.visibilityState;
+      const initialHasFocus =
+        typeof document.hasFocus === "function" ? document.hasFocus() : null;
+      const readProgressContextDebugOptions = hasContextChanged
+        ? {
+            startupSnapshot: `page=${currentPage}, vis=${initialVisibility}, focus=${initialHasFocus === true ? "yes" : initialHasFocus === false ? "no" : "unknown"}`,
+            startupSummaryPatch: {
+              initialVisibility,
+              initialFocus: initialHasFocus,
+              page: currentPage,
+              startedAt: Number(readProgressTrackingState?.startedAt) || Date.now(),
+              passiveBackgroundOpened:
+                readProgressTrackingState?.passiveBackgroundOpened === true,
+            },
+          }
+        : {};
+      recordReadProgressTrackingDebugEvent(
+        hasContextChanged ? "rp_context_init" : "rp_context_refresh",
+        `page=${currentPage}, initVisibility=${initialVisibility}, hasFocus=${initialHasFocus === true ? "yes" : initialHasFocus === false ? "no" : "unknown"}`,
+        readProgressContextDebugOptions
+      );
+
+      // --- [核心修改] 确保 pageObserver 只初始化一次，并能监控后续新增的元素 ---
+      if (!pageObserver) {
+        recordReadProgressTrackingDebugEvent("rp_observer_bound");
+        pageObserver = new IntersectionObserver(
+          (entries) => {
+            s1pReadProgressObserverStats.callbacks += 1;
+            entries.forEach((entry) => {
+              const record = getReadProgressRecordFromPostTable(entry.target, {
+                fallbackToFirstPostFloor: true,
+                firstPostIdHint: readProgressFirstPostId,
+              });
+              const postId = record?.postId || getPostIdFromPostTable(entry.target);
+              if (!postId) {
+                return;
+              }
+              if (entry.isIntersecting && !record) {
+                s1pReadProgressObserverStats.parseFailures += 1;
+              }
+              if (entry.isIntersecting) {
+                if (record && record.floor > 0) {
+                  readProgressVisiblePosts.set(postId, record.floor);
+                  // 记录最近一次进入可见范围的楼层，用于可见集合暂时为空时的兜底。
+                  readProgressLastVisibleRecord = {
+                    postId: record.postId,
+                    floor: record.floor,
+                  };
+                  if (document.visibilityState === "visible") {
+                    markReadProgressVisibleRecord(record);
+                  }
+                } else {
+                  readProgressVisiblePosts.delete(postId);
+                }
+              } else {
+                readProgressVisiblePosts.delete(postId);
+              }
+            });
+            scheduleReadProgressSave(READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE);
+          },
+          { threshold: 0.3 }
+        );
+
+        window.removeEventListener("focus", handleReadProgressWindowFocus);
+        window.removeEventListener("blur", handleReadProgressWindowBlur);
+        document.removeEventListener("wheel", handleReadProgressWheel);
+        document.removeEventListener("touchstart", handleReadProgressTouchStart);
+        document.removeEventListener("keydown", handleReadProgressKeydown);
+        window.addEventListener("focus", handleReadProgressWindowFocus);
+        window.addEventListener("blur", handleReadProgressWindowBlur);
+        document.addEventListener("wheel", handleReadProgressWheel, { passive: true });
+        document.addEventListener("touchstart", handleReadProgressTouchStart, {
+          passive: true,
+        });
+        document.addEventListener("keydown", handleReadProgressKeydown);
+      }
+
+      const scopedRoots = normalizeScopeRoots(postTables);
+      const targetPostTables =
+        scopedRoots === null
+          ? Array.from(document.querySelectorAll('table[id^="pid"]'))
+          : collectNodesByScope(scopedRoots, 'table[id^="pid"]');
+
+      // [新增] 每次函数运行时（包括页面动态变化后），都检查并添加未被监控的帖子
+      targetPostTables.forEach((el) => {
+        // 使用一个自定义属性来避免重复添加监控
+        if (!el.dataset.s1pObserved) {
+          s1pReadProgressObserverStats.observeCalls += 1;
+          pageObserver.observe(el);
+          el.dataset.s1pObserved = "true";
+        }
+      });
+    };
+
+    const discard = (threadId) => {
+      const normalizedThreadId = normalizeNumericId(threadId);
+      if (
+        !normalizedThreadId ||
+        !Object.prototype.hasOwnProperty.call(
+          pendingThreadProgressWrites,
+          normalizedThreadId
+        )
+      ) {
+        return false;
+      }
+      delete pendingThreadProgressWrites[normalizedThreadId];
+      return true;
+    };
+    const readState = () => ({
+      active: Boolean(readProgressContext || pageObserver),
+      context: readProgressContext ? { ...readProgressContext } : null,
+      guard: getReadProgressProbeGuardState(),
+    });
+    const recordLocalMutation = ({ phase = "", triggerSync = true } = {}) => {
+      const eventTimestamp = Date.now();
+      recordReadProgressDebugEvent("rp_last_modified", {
+        detail: `phase=${phase}, triggerSync=${triggerSync ? "yes" : "no"}, pendingReason=${triggerSync ? "read_progress" : "timestamp_only"}`,
+        timestamp: eventTimestamp,
+        threadId: readProgressContext?.threadId || "",
+        hadConfirmedVisiblePost:
+          readProgressTrackingState?.hasConfirmedVisiblePost === true,
+        startupSummaryPatch: buildReadProgressStartupSummaryPatch(
+          {
+            lastModifiedTriggered: true,
+            lastModifiedAt: eventTimestamp,
+            updatedAt: eventTimestamp,
+          },
+          { eventType: "rp_last_modified" }
+        ),
+      });
+    };
+
+    return Object.freeze({
+      attach: trackReadProgressInThread,
+      discard,
+      handleLifecycle,
+      readState,
+      recordLocalMutation,
+      reset: resetReadProgressObserver,
+    });
+  })();
+
+  registerSyncLifecycleLocalMutationFinalizer(
+    "read_progress",
+    (input) => s1pReadingProgressSession.handleLifecycle(input)
+  );
+
+
+
+  return {
+    isThreadListPage,
+    scheduleProgressJumpButtonsRefresh,
+    initializeReadProgressCrossTabRefresh,
+    addProgressJumpButtons,
+    addProgressJumpButtonsForRows,
+    updateReadIndicatorUI,
+    getCurrentLoggedInUid,
+    parsePostFloorFromTable,
+    s1pReadingProgressSession,
+  };
+};
+
+const createUiPostActionsModule = ({
+  TOOLBAR_ICONS,
+  blockPost,
+  blockUser,
+  buildBookmarkContentPreview,
+  buildConfirmationMarkup,
+  buildUserBlockConfirmText,
+  createInlineConfirmMenu,
+  dismissToolbarSecondaryPopups,
+  extractUidFromSpaceUrl,
+  getBlockedPosts,
+  getBlockedUsers,
+  getBookmarkedReplies,
+  getCurrentLoggedInUid,
+  getPostTableById,
+  getS1pLayoutViewportWidth,
+  getSettings,
+  getUserTags,
+  markAsPostToolbarPopup,
+  normalizeNumericId,
+  normalizeUsernameInput,
+  parsePostFloorFromTable,
+  refreshUserPostsOnPage,
+  saveBookmarkedReplies,
+  saveUserTags,
+  setSanitizedIconHtml,
+  showMessage,
+  showUserBlockResultMessage,
+  unblockUser,
+}) => {
+  const resetAuthiLayoutState = (authiDiv) => {
+    if (!authiDiv) return;
+
+    authiDiv.classList.remove("s1p-authi-layout");
+
+    const piContainer = authiDiv.closest(".pi");
+    if (!piContainer) return;
+
+    piContainer.classList.remove("s1p-authi-layout");
+
+    const spacer = piContainer.querySelector(".s1p-layout-spacer");
+    if (spacer) {
+      spacer.remove();
+    }
+
+    const floorNumberEl = piContainer.querySelector("strong.s1p-layout-ready");
+    if (floorNumberEl) {
+      floorNumberEl.classList.remove("s1p-layout-ready");
+    }
+  };
+
+  const detachAuthiContainer = (container) => {
+    if (!container) return;
+
+    const parent = container.parentElement;
+    const authiDiv = container.querySelector(".authi");
+    if (authiDiv && parent) {
+      const actionsWrapper = container.querySelector(".s1p-authi-actions-wrapper");
+      if (actionsWrapper) {
+        actionsWrapper.querySelectorAll("a:not(.s1p-authi-action)").forEach((link) => {
+          authiDiv.appendChild(link);
+        });
+      }
+      // 将原生 .authi 元素移回其原始位置（即总容器的前面）
+      parent.insertBefore(authiDiv, container);
+      resetAuthiLayoutState(authiDiv);
+    }
+    // 彻底移除脚本创建的总容器，这样里面的脚本按钮（.s1p-authi-actions-wrapper）也会一并被移除
+    container.remove();
+  };
+
+  const refreshAllAuthiActions = () => {
+    // 遍历每个由脚本创建的、用于包裹原生按钮和脚本按钮的总容器
+    document.querySelectorAll(".s1p-authi-container").forEach(detachAuthiContainer);
+
+    // 在完成彻底的清理后，重新调用主函数，根据当前最新的设置来添加按钮
+    addActionsToPostFooter();
+  };
+
+  const refreshSinglePostActions = (postId) => {
+    const postTable = getPostTableById(postId);
+    if (!postTable) return;
+
+    const container = postTable.querySelector(".s1p-authi-container");
+    detachAuthiContainer(container);
+    addActionsToSinglePost(postTable);
+  };
+
+  const createTagDeleteConfirmMenu = (anchorElement, tagOptionsAnchor) => {
+    // 清理任何已存在的确认菜单
+    const existingConfirmMenu = document.querySelector(
+      ".s1p-inline-confirm-menu[data-s1p-confirm-for-tag]"
+    );
+    if (existingConfirmMenu) {
+      if (
+        existingConfirmMenu.s1p_api &&
+        typeof existingConfirmMenu.s1p_api.destroy === "function"
+      ) {
+        existingConfirmMenu.s1p_api.destroy({ immediate: true });
+      } else {
+        existingConfirmMenu.remove();
+      }
+    }
+
+    const { userId, userName } = tagOptionsAnchor.dataset;
+
+    const menu = document.createElement("div");
+    menu.className = "s1p-options-menu s1p-inline-confirm-menu s1p-confirm-wrapper";
+    menu.dataset.s1pConfirmForTag = "true"; // 添加唯一标识
+    markAsPostToolbarPopup(menu);
+    menu.style.width = "max-content";
+
+    const content = buildConfirmationMarkup("确认删除？", {
+      actionLayout: "text-first",
+    });
+    menu.appendChild(content);
+    document.body.appendChild(menu);
+
+    const cancelBtn = menu.querySelector(".s1p-cancel");
+    const confirmBtn = menu.querySelector(".s1p-confirm");
+
+    // --- [修正] 智能定位 (修正垂直对齐逻辑) ---
+    const anchorRect = anchorElement.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+
+    // 直接将确认菜单的顶部与触发它的“删除标记”按钮的顶部对齐
+    const top = anchorRect.top + window.scrollY - 2;
+
+    let left;
+    const spaceOnRight = getS1pLayoutViewportWidth() - anchorRect.right;
+    const requiredSpace = menuRect.width + 10;
+
+    if (spaceOnRight >= requiredSpace) {
+      // 右侧定位: 在按钮右侧留出 10px 间距
+      left = anchorRect.right + window.scrollX + 8;
+    } else {
+      // [最终修正 V2] 左侧定位:
+      // 在理论值 17px 的基础上，增加 7px 的安全边距，总偏移量为 24px。
+      // 这足以覆盖浏览器渲染时产生的未知布局偏差。
+      left = anchorRect.left + window.scrollX - menuRect.width - 28;
+    }
+
+    if (left < window.scrollX) {
+      left = window.scrollX + 8;
+    }
+
+    menu.style.top = `${top}px`;
+    menu.style.left = `${left}px`;
+
+    // --- 交互逻辑 ---
+    let isClosing = false;
+    let bindDocumentClickTimer = null;
+    const optionsMenu = anchorElement.closest(".s1p-tag-options-menu");
+    const destroyConfirmMenu = ({ immediate = false } = {}) => {
+      if (isClosing) return;
+      isClosing = true;
+      if (bindDocumentClickTimer) {
+        clearTimeout(bindDocumentClickTimer);
+        bindDocumentClickTimer = null;
+      }
+      document.removeEventListener("click", closeAllMenusOnClick);
+      if (immediate) {
+        menu.remove();
+        return;
+      }
+      menu.classList.remove("visible");
+      setTimeout(() => menu.remove(), 200);
+    };
+
+    const closeAllMenus = () => {
+      destroyConfirmMenu();
+      if (optionsMenu) {
+        if (optionsMenu.s1p_api && typeof optionsMenu.s1p_api.destroy === "function") {
+          optionsMenu.s1p_api.destroy();
+        } else {
+          optionsMenu.remove();
+        }
+      }
+    };
+
+    const closeAllMenusOnClick = (e) => {
+      if (
+        !e.target.closest(
+          ".s1p-tag-options-menu, .s1p-inline-confirm-menu[data-s1p-confirm-for-tag]"
+        )
+      ) {
+        closeAllMenus();
+      }
+    };
+
+    menu.querySelector(".s1p-confirm").addEventListener("click", (e) => {
+      e.stopPropagation();
+      const tags = getUserTags();
+      delete tags[userId];
+      saveUserTags(tags);
+      refreshUserPostsOnPage(userId);
+      closeAllMenus();
+    });
+
+    menu.querySelector(".s1p-cancel").addEventListener("click", (e) => {
+      e.stopPropagation();
+      closeAllMenus();
+    });
+
+    menu.s1p_api = { destroy: destroyConfirmMenu };
+
+    // 让确认菜单也参与到主菜单的悬停逻辑中
+    if (optionsMenu && optionsMenu.s1p_api) {
+      menu.addEventListener("mouseenter", optionsMenu.s1p_api.cancelHideTimer);
+      menu.addEventListener("mouseleave", optionsMenu.s1p_api.startHideTimer);
+    }
+
+    // 添加全局点击监听器，用于在点击空白处时关闭所有菜单
+    bindDocumentClickTimer = setTimeout(() => {
+      bindDocumentClickTimer = null;
+      if (!isClosing) {
+        document.addEventListener("click", closeAllMenusOnClick);
+      }
+    }, 0);
+
+    // 动画入场
+    requestAnimationFrame(() => menu.classList.add("visible"));
+  };
+
+  const NATIVE_POST_EDIT_LINK_SELECTOR =
+    'a.editp, .pob a[href*="action=edit"], .po.hin a[href*="action=edit"], a[onclick*="showWindow"][onclick*="edit"]';
+
+  const createPostEditToolbarLink = (postTable) => {
+    const nativeEditLink = postTable.querySelector(NATIVE_POST_EDIT_LINK_SELECTOR);
+    if (!nativeEditLink) {
+      return null;
+    }
+    const editLink = nativeEditLink.cloneNode(true);
+    editLink.className =
+      "s1p-authi-action s1p-toolbar-icon-btn s1p-edit-post-in-authi s1p-has-tooltip";
+    setSanitizedIconHtml(editLink, TOOLBAR_ICONS.editPost);
+    editLink.dataset.fullTag = "编辑当前回复";
+    editLink.removeAttribute("id");
+    editLink.removeAttribute("title");
+    return editLink;
+  };
+
+  const createOptionsMenu = (anchorElement) => {
+    // 如果菜单已存在，则取消其隐藏计时器，防止因快速移入移出导致闪烁
+    const existingMenu = document.querySelector(".s1p-tag-options-menu");
+    if (existingMenu) {
+      if (existingMenu.__s1pAnchorElement === anchorElement) {
+        if (existingMenu.s1p_api) existingMenu.s1p_api.cancelHideTimer();
+        return;
+      }
+      if (
+        existingMenu.s1p_api &&
+        typeof existingMenu.s1p_api.destroy === "function"
+      ) {
+        existingMenu.s1p_api.destroy();
+      } else {
+        existingMenu.remove();
+      }
+    }
+
+    // 打开用户标记二级菜单前，先清空其他类型的二级弹窗，避免叠窗。
+    dismissToolbarSecondaryPopups();
+
+    // 在创建新菜单前，清理所有可能残留的菜单
+    const existingConfirmMenu = document.querySelector(
+      ".s1p-inline-confirm-menu[data-s1p-confirm-for-tag]"
+    );
+    if (existingConfirmMenu) {
+      if (
+        existingConfirmMenu.s1p_api &&
+        typeof existingConfirmMenu.s1p_api.destroy === "function"
+      ) {
+        existingConfirmMenu.s1p_api.destroy({ immediate: true });
+      } else {
+        existingConfirmMenu.remove();
+      }
+    }
+
+    const { userId, userName } = anchorElement.dataset;
+    const menu = document.createElement("div");
+    menu.className = "s1p-tag-options-menu";
+    markAsPostToolbarPopup(menu);
+
+    const editBtn = document.createElement("button");
+    editBtn.dataset.action = "edit";
+    editBtn.textContent = "编辑标记";
+    menu.appendChild(editBtn);
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.dataset.action = "delete";
+    deleteBtn.className = "s1p-delete";
+    deleteBtn.textContent = "删除标记";
+    menu.appendChild(deleteBtn);
+
+    document.body.appendChild(menu);
+
+    // --- 悬停与计时器逻辑 ---
+    let hideTimeout;
+    let isMenuClosed = false;
+    const detachHoverListeners = () => {
+      anchorElement.removeEventListener("mouseleave", startHideTimer);
+      menu.removeEventListener("mouseenter", cancelHideTimer);
+      menu.removeEventListener("mouseleave", startHideTimer);
+    };
+    const closeAllMenus = () => {
+      if (isMenuClosed) return;
+      isMenuClosed = true;
+      cancelHideTimer();
+      detachHoverListeners();
+      menu.remove();
+      const confirmMenu = document.querySelector(
+        ".s1p-inline-confirm-menu[data-s1p-confirm-for-tag]"
+      );
+      if (confirmMenu) {
+        if (
+          confirmMenu.s1p_api &&
+          typeof confirmMenu.s1p_api.destroy === "function"
+        ) {
+          confirmMenu.s1p_api.destroy({ immediate: true });
+        } else {
+          confirmMenu.remove();
+        }
+      }
+    };
+
+    const startHideTimer = () => {
+      clearTimeout(hideTimeout);
+      hideTimeout = setTimeout(() => {
+        const confirmMenu = document.querySelector(
+          ".s1p-inline-confirm-menu[data-s1p-confirm-for-tag]"
+        );
+        // 如果鼠标不在触发点、选项菜单或确认菜单上，则关闭所有
+        if (
+          !anchorElement.matches(":hover") &&
+          !menu.matches(":hover") &&
+          (!confirmMenu || !confirmMenu.matches(":hover"))
+        ) {
+          closeAllMenus();
+        }
+      }, 300);
+    };
+
+    const cancelHideTimer = () => clearTimeout(hideTimeout);
+
+    // 将API附加到菜单元素上，以便其他部分（如确认菜单）可以调用
+    menu.__s1pAnchorElement = anchorElement;
+    menu.s1p_api = { startHideTimer, cancelHideTimer, destroy: closeAllMenus };
+
+    anchorElement.addEventListener("mouseleave", startHideTimer);
+    menu.addEventListener("mouseenter", cancelHideTimer);
+    menu.addEventListener("mouseleave", startHideTimer);
+
+    // --- 定位 ---
+    const rect = anchorElement.getBoundingClientRect();
+    menu.style.top = `${rect.bottom + window.scrollY + 2}px`;
+    menu.style.left = `${rect.right + window.scrollX - menu.offsetWidth}px`;
+
+    // --- 按钮事件 ---
+    menu.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const targetButton = e.target.closest("button");
+      if (!targetButton) return;
+      const action = targetButton.dataset.action;
+
+      if (action === "edit") {
+        const popover = document.getElementById("s1p-tag-popover-main");
+        if (popover && popover.show) {
+          popover.show(anchorElement, userId, userName);
+        }
+        closeAllMenus();
+      } else if (action === "delete") {
+        // 点击删除时，取消隐藏计时器并弹出确认菜单
+        cancelHideTimer();
+        createTagDeleteConfirmMenu(targetButton, anchorElement);
+      }
+    });
+
+    // 初始调用，防止鼠标快速划过时意外触发关闭
+    cancelHideTimer();
+  };
+
+  /**
+   * [修改] 帖子楼层内操作按钮注入 (V2 - 增加当前用户判断)
+   * * @param {HTMLElement} postTable - 帖子的 <table> DOM 元素
+   */
+  const addActionsToSinglePost = (postTable) => {
+    const settings = getSettings();
+    const authiDiv = postTable.querySelector(".plc .authi");
+    if (!authiDiv) return;
+
+    // --- [核心修改] 将 pi 容器作为操作目标 ---
+    const piContainer = authiDiv.closest(".pi");
+    if (!piContainer) return;
+
+    // 标记为脚本接管布局，避免样式影响到其他 .pi/.authi 区块
+    piContainer.classList.add("s1p-authi-layout");
+    authiDiv.classList.add("s1p-authi-layout");
+
+    // --- [这里是新增的“伸缩器”逻辑] ---
+    // 检查并添加永久的布局伸缩器，确保布局稳定
+    if (!piContainer.querySelector(".s1p-layout-spacer")) {
+      const spacer = document.createElement("div");
+      spacer.className = "s1p-layout-spacer";
+      piContainer.appendChild(spacer);
+    }
+    // --- [新增逻辑结束] ---
+
+    if (authiDiv.parentElement.classList.contains("s1p-authi-container")) {
+      // --- [新增] 即使容器已存在，也要确保楼层号可见 ---
+      const floorNumberEl = piContainer.querySelector("strong");
+      if (floorNumberEl) {
+        floorNumberEl.classList.add("s1p-layout-ready");
+      }
+      return;
+    }
+
+    const plsCell = postTable.querySelector("td.pls");
+    if (!plsCell) return;
+    const userProfileLink = plsCell.querySelector('a[href*="space-uid-"]');
+    if (!userProfileLink) return;
+    const uidMatch = userProfileLink.href.match(/space-uid-(\d+)\.html/);
+    const userId = uidMatch ? uidMatch[1] : null; // 这是帖子作者的 UID
+    if (!userId) return;
+
+    // --- [新增] 获取当前登录用户的UID，并进行比较 ---
+    const loggedInUid = getCurrentLoggedInUid();
+    const isCurrentUserPost = loggedInUid && loggedInUid === userId;
+    // ------------------------------------------
+
+    const postId = postTable.id.replace("pid", "");
+    const floor = parsePostFloorFromTable(postTable, {
+      fallbackToFirstPostFloor: true,
+    });
+    const userName = userProfileLink.textContent.trim();
+    const userAvatar = plsCell.querySelector(".avatar img")?.src;
+
+    const newContainer = document.createElement("div");
+    newContainer.className = "s1p-authi-container";
+    const scriptActionsWrapper = document.createElement("span");
+    scriptActionsWrapper.className = "s1p-authi-actions-wrapper";
+    scriptActionsWrapper.addEventListener(
+      "click",
+      (event) => {
+        const clickTarget = event.target instanceof Element ? event.target : null;
+        if (!clickTarget || !clickTarget.closest("a, .s1p-user-tag-options")) {
+          return;
+        }
+        dismissToolbarSecondaryPopups();
+      },
+      true
+    );
+
+    // --- [新增] 将原生的“只看该作者”、“显示全部楼层”和“倒序/正序浏览”按钮移动到脚本的操作栏中 ---
+    // 收集需要移动的按钮，以便我们可以控制它们的排列顺序
+    const nativeLinks = {
+      order: null,    // 倒序/正序浏览 (排第一)
+      author: null,   // 只看该作者 (排第二)
+      showAll: null   // 显示全部楼层 (排第三)
+    };
+
+    authiDiv.querySelectorAll('a').forEach(link => {
+      const linkText = link.textContent.trim();
+      const tooltipText = String(link.dataset.fullTag || link.title || "").trim();
+      const isAuthorLink =
+        link.href.includes('authorid=') &&
+        (linkText === "只看该作者" ||
+          linkText === "只看该用户" ||
+          tooltipText === "只看该用户" ||
+          link.querySelector('svg'));
+      const isShowAllLink =
+        linkText === "显示全部楼层" || tooltipText === "显示全部楼层";
+      const isOrderLink =
+        linkText.includes("倒序") ||
+        linkText.includes("正序") ||
+        tooltipText.includes("倒序") ||
+        tooltipText.includes("正序");
+
+      if (isAuthorLink) nativeLinks.author = link;
+      else if (isShowAllLink) nativeLinks.showAll = link;
+      else if (isOrderLink) nativeLinks.order = link;
+
+      if (isAuthorLink || isShowAllLink || isOrderLink) {
+        // 移除原 authiDiv 中紧跟在该链接之前的分隔符 (pipe)
+        const prev = link.previousElementSibling;
+        if (prev && (prev.classList.contains('pipe') || (prev.tagName === 'SPAN' && prev.textContent.trim() === '|'))) {
+          prev.remove();
+        }
+      }
+    });
+
+    // 按指定顺序添加到脚本操作栏
+    if (nativeLinks.order) scriptActionsWrapper.appendChild(nativeLinks.order);
+    if (nativeLinks.author) scriptActionsWrapper.appendChild(nativeLinks.author);
+    if (nativeLinks.showAll) scriptActionsWrapper.appendChild(nativeLinks.showAll);
+
+    // 仅在“当前楼层属于本人”时尝试创建编辑按钮；若论坛未提供原生编辑入口则返回 null
+    const pendingEditLink = isCurrentUserPost
+      ? createPostEditToolbarLink(postTable)
+      : null;
+
+    if (settings.enableBookmarkReplies) {
+      const bookmarkedReplies = getBookmarkedReplies();
+      const isBookmarked = !!bookmarkedReplies[postId];
+
+      const bookmarkLink = document.createElement("a");
+      bookmarkLink.href = "javascript:void(0);";
+      bookmarkLink.className = "s1p-authi-action s1p-toolbar-icon-btn s1p-bookmark-reply s1p-has-tooltip";
+      if (isBookmarked) {
+        bookmarkLink.classList.add("s1p-bookmarked");
+      }
+      setSanitizedIconHtml(
+        bookmarkLink,
+        isBookmarked ? TOOLBAR_ICONS.bookmarked : TOOLBAR_ICONS.bookmark
+      );
+      bookmarkLink.dataset.fullTag = isBookmarked ? "取消收藏" : "收藏该回复";
+      bookmarkLink.addEventListener("click", (e) => {
+        e.preventDefault();
+        const currentBookmarks = getBookmarkedReplies();
+        const wasBookmarked = !!currentBookmarks[postId];
+        if (wasBookmarked) {
+          delete currentBookmarks[postId];
+          saveBookmarkedReplies(currentBookmarks);
+          setSanitizedIconHtml(bookmarkLink, TOOLBAR_ICONS.bookmark);
+          bookmarkLink.dataset.fullTag = "收藏该回复";
+          bookmarkLink.classList.remove("s1p-bookmarked");
+          showMessage("已取消收藏该回复。", true);
+        } else {
+          const threadTitleEl = document.querySelector("#thread_subject");
+          const threadTitle = threadTitleEl
+            ? threadTitleEl.textContent.trim()
+            : "未知标题";
+          const threadIdMatch = window.location.href.match(/thread-(\d+)-/);
+          const params = new URLSearchParams(window.location.search);
+          const threadId = threadIdMatch
+            ? threadIdMatch[1]
+            : params.get("tid") || params.get("ptid");
+          const contentEl = postTable.querySelector("td.t_f");
+
+          let postContent = "无法获取内容";
+          if (contentEl) {
+            const contentClone = contentEl.cloneNode(true);
+            contentClone
+              .querySelectorAll(
+                ".pstatus, .quote, .s1p-image-toggle-all-container, .s1p-quote-placeholder"
+              )
+              .forEach((el) => el.remove());
+            postContent = contentClone.innerText
+              .trim()
+              .replace(/\n{3,}/g, "\n\n");
+          }
+
+          if (!threadId) {
+            showMessage("无法获取帖子ID，收藏失败。", false);
+            return;
+          }
+          currentBookmarks[postId] = {
+            postId,
+            threadId,
+            threadTitle,
+            floor,
+            authorId: userId,
+            authorName: userName,
+            contentPreview: buildBookmarkContentPreview(postContent),
+            postContent: postContent,
+            timestamp: Date.now(),
+          };
+          saveBookmarkedReplies(currentBookmarks);
+          setSanitizedIconHtml(bookmarkLink, TOOLBAR_ICONS.bookmarked);
+          bookmarkLink.dataset.fullTag = "取消收藏";
+          bookmarkLink.classList.add("s1p-bookmarked");
+          showMessage("已收藏该回复。", true);
+        }
+      });
+      scriptActionsWrapper.appendChild(bookmarkLink);
+    }
+
+    if (!isCurrentUserPost) {
+      if (settings.enableUserBlocking) {
+
+        const blockLink = document.createElement("a");
+        blockLink.href = "javascript:void(0);";
+        blockLink.className = "s1p-authi-action s1p-toolbar-icon-btn s1p-block-user-in-authi s1p-has-tooltip";
+        setSanitizedIconHtml(blockLink, TOOLBAR_ICONS.blockUser);
+        blockLink.dataset.fullTag = "屏蔽该用户";
+        blockLink.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+
+          // 将 e.currentTarget (即被点击的 a 标签)作为第一个参数传入
+          createInlineConfirmMenu(
+            e.currentTarget,
+            buildUserBlockConfirmText(getSettings()),
+            async (remark) => {
+              const nativeSyncSucceeded = await blockUser(userId, userName, remark);
+              showUserBlockResultMessage(
+                userName,
+                nativeSyncSucceeded,
+                getSettings()
+              );
+            },
+            { inputPlaceholder: "添加备注 (可选)" }
+          );
+        });
+        scriptActionsWrapper.appendChild(blockLink);
+      }
+
+      // [NEW] Block specific post/floor
+      if (settings.enablePostBlocking) {
+        const blockedPosts = getBlockedPosts();
+        const isPostBlocked = !!blockedPosts[postId];
+
+        if (!isPostBlocked) {
+
+          const blockPostLink = document.createElement("a");
+          blockPostLink.href = "javascript:void(0);";
+          blockPostLink.className = "s1p-authi-action s1p-toolbar-icon-btn s1p-block-post-in-authi s1p-has-tooltip";
+          setSanitizedIconHtml(blockPostLink, TOOLBAR_ICONS.blockPost);
+          blockPostLink.dataset.fullTag = "屏蔽该楼层";
+          blockPostLink.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+
+            // Get thread information
+            const threadTitleEl = document.querySelector("#thread_subject");
+            const threadTitle = threadTitleEl
+              ? threadTitleEl.textContent.trim()
+              : "未知标题";
+            const threadIdMatch = window.location.href.match(/thread-(\d+)-/);
+            const params = new URLSearchParams(window.location.search);
+            const threadId = threadIdMatch
+              ? threadIdMatch[1]
+              : params.get("tid") || params.get("ptid");
+
+            // Get post content
+            const contentEl = postTable.querySelector("td.t_f");
+            let postContent = "无法获取内容";
+            if (contentEl) {
+              const contentClone = contentEl.cloneNode(true);
+              contentClone
+                .querySelectorAll(
+                  ".pstatus, .quote, .s1p-image-toggle-all-container, .s1p-quote-placeholder"
+                )
+                .forEach((el) => el.remove());
+              postContent = contentClone.innerText
+                .trim()
+                .replace(/\n{3,}/g, "\n\n");
+            }
+
+            createInlineConfirmMenu(e.currentTarget, "确认屏蔽该楼层？", () => {
+              blockPost(postId, threadId, threadTitle, floor, userId, userName, postContent);
+              showMessage(`已屏蔽第 ${floor} 楼。`, true);
+            });
+          });
+          scriptActionsWrapper.appendChild(blockPostLink);
+        }
+      }
+
+      if (settings.enableUserTagging) {
+        const userTags = getUserTags();
+        const userTag = userTags[userId];
+
+        if (userTag && userTag.tag) {
+          const tagContainer = document.createElement("span");
+          tagContainer.className = "s1p-authi-action s1p-user-tag-container";
+          // 应用用户选择的颜色
+          if (userTag.color) {
+            tagContainer.classList.add(`s1p-tag-color-${userTag.color}`);
+          }
+          const fullTagText = userTag.tag;
+          const tagDisplay = document.createElement("span");
+          tagDisplay.className = "s1p-user-tag-display";
+          tagDisplay.textContent = `用户标记：${fullTagText}`;
+          tagDisplay.dataset.fullTag = fullTagText;
+          tagDisplay.removeAttribute("title");
+          const optionsIcon = document.createElement("span");
+          optionsIcon.className = "s1p-user-tag-options";
+          optionsIcon.textContent = "\u22EE";
+          optionsIcon.dataset.userId = userId;
+          optionsIcon.dataset.userName = userName;
+          optionsIcon.addEventListener("mouseenter", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            createOptionsMenu(e.currentTarget);
+          });
+          tagContainer.appendChild(tagDisplay);
+          tagContainer.appendChild(optionsIcon);
+          scriptActionsWrapper.appendChild(tagContainer);
+        } else {
+          const tagLink = document.createElement("a");
+          tagLink.href = "javascript:void(0);";
+          tagLink.className = "s1p-authi-action s1p-toolbar-icon-btn s1p-tag-user-in-authi s1p-has-tooltip";
+          setSanitizedIconHtml(tagLink, TOOLBAR_ICONS.tagUser);
+          tagLink.dataset.fullTag = "标记该用户";
+          tagLink.addEventListener("click", (e) => {
+            e.preventDefault();
+            const popover = document.getElementById("s1p-tag-popover-main");
+            if (popover && popover.show) {
+              popover.show(e.currentTarget, userId, userName, userAvatar);
+            }
+          });
+          scriptActionsWrapper.appendChild(tagLink);
+        }
+      }
+    }
+
+    // 按需求固定放在工具栏最后
+    if (pendingEditLink) {
+      scriptActionsWrapper.appendChild(pendingEditLink);
+    }
+
+
+
+    if (scriptActionsWrapper.hasChildNodes()) {
+      authiDiv.parentElement.insertBefore(newContainer, authiDiv);
+      newContainer.appendChild(authiDiv);
+      newContainer.appendChild(scriptActionsWrapper);
+    }
+
+    const floorNumberEl = piContainer.querySelector("strong");
+    if (floorNumberEl) {
+      floorNumberEl.classList.add("s1p-layout-ready");
+    }
+  };
+
+  const addActionsToPostFooter = () => {
+    const settings = getSettings();
+    if (
+      !settings.enableUserBlocking &&
+      !settings.enableUserTagging &&
+      !settings.enableBookmarkReplies &&
+      !settings.enablePostBlocking
+    )
+      return;
+    document
+      .querySelectorAll('table[id^="pid"]')
+      .forEach(addActionsToSinglePost);
+  };
+
+  const PROFILE_HEADER_SELECTOR = "#uhd .h.cl";
+  const PROFILE_HEADER_FALLBACK_SELECTOR = ".h.cl";
+  const PROFILE_HEADER_USER_LINK_SELECTOR =
+    '.icn.avt a[href*="space-uid-"], .icn.avt a[href*="uid="]';
+
+  const findProfileHeader = () =>
+    document.querySelector(PROFILE_HEADER_SELECTOR) ||
+    Array.from(document.querySelectorAll(PROFILE_HEADER_FALLBACK_SELECTOR)).find(
+      (header) =>
+        header.querySelector(".icn.avt") &&
+        header.querySelector("h2.mt") &&
+        header.querySelector(PROFILE_HEADER_USER_LINK_SELECTOR)
+    );
+
+  const resolveProfileHeaderIdentity = (profileHeader) => {
+    if (!(profileHeader instanceof Element)) {
+      return { userId: "", userName: "" };
+    }
+
+    const searchParams = new URLSearchParams(window.location.search);
+    const profileLink = profileHeader.querySelector(
+      PROFILE_HEADER_USER_LINK_SELECTOR
+    );
+    const shortUidMatch = window.location.search.match(/^\?(\d+)$/);
+    const uidFromSummaryTextMatch =
+      profileHeader.textContent.match(/\(UID[:：]\s*(\d+)\)/i) ||
+      document.body.textContent.match(/\(UID[:：]\s*(\d+)\)/i);
+
+    const userId =
+      extractUidFromSpaceUrl(profileLink?.href || "") ||
+      normalizeNumericId(searchParams.get("uid")) ||
+      normalizeNumericId(shortUidMatch && shortUidMatch[1]) ||
+      extractUidFromSpaceUrl(window.location.href) ||
+      normalizeNumericId(uidFromSummaryTextMatch && uidFromSummaryTextMatch[1]);
+    const userName = normalizeUsernameInput(
+      profileHeader.querySelector("h2.mt")?.textContent?.trim() || ""
+    );
+    return { userId, userName };
+  };
+
+  let profileHeaderBlockButtonRetryTimer = null;
+  const scheduleProfileHeaderBlockButtonRefresh = (delayMs = 700) => {
+    if (profileHeaderBlockButtonRetryTimer) {
+      clearTimeout(profileHeaderBlockButtonRetryTimer);
+    }
+    profileHeaderBlockButtonRetryTimer = setTimeout(() => {
+      profileHeaderBlockButtonRetryTimer = null;
+      addBlockButtonToUserProfileHeader();
+    }, Math.max(0, Number(delayMs) || 0));
+  };
+
+  const addBlockButtonToUserProfileHeader = () => {
+    const profileHeader = findProfileHeader();
+    if (!profileHeader) {
+      return false;
+    }
+    profileHeader
+      .querySelectorAll(".s1p-profile-block-user-wrap")
+      .forEach((node) => node.remove());
+
+    const settings = getSettings();
+    if (!settings.enableUserBlocking) {
+      return true;
+    }
+
+    const { userId, userName } = resolveProfileHeaderIdentity(profileHeader);
+    if (!userId || !userName) {
+      return false;
+    }
+
+    const loggedInUid = getCurrentLoggedInUid();
+    if (loggedInUid && loggedInUid === userId) {
+      return true;
+    }
+
+    const actionWrap = document.createElement("span");
+    actionWrap.className = "s1p-profile-block-user-wrap";
+    actionWrap.style.cssText = "display:inline-block; vertical-align:middle; margin-left:10px;";
+
+    const titleEl = profileHeader.querySelector("h2.mt");
+    if (titleEl) {
+      titleEl.style.display = "inline-block";
+      titleEl.style.verticalAlign = "middle";
+    }
+
+    const blockBtn = document.createElement("button");
+    blockBtn.type = "button";
+    blockBtn.className = "s1p-btn s1p-profile-block-user-btn";
+
+    const blockedUsers = getBlockedUsers();
+    const alreadyBlocked = Boolean(blockedUsers[userId]);
+    blockBtn.textContent = alreadyBlocked ? "已屏蔽该用户" : "屏蔽该用户";
+    if (alreadyBlocked) {
+      blockBtn.classList.add("is-blocked");
+    }
+
+    actionWrap.appendChild(blockBtn);
+    if (titleEl) {
+      titleEl.insertAdjacentElement("afterend", actionWrap);
+    } else {
+      profileHeader.appendChild(actionWrap);
+    }
+
+    blockBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      const isCurrentlyBlocked = blockBtn.classList.contains("is-blocked");
+
+      if (isCurrentlyBlocked) {
+        createInlineConfirmMenu(
+          blockBtn,
+          `确认解除对 ${userName} 的屏蔽？`,
+          async () => {
+            const blockedUsers = getBlockedUsers();
+            const wasSynced =
+              blockedUsers[userId]?.addedToNativeBlacklist === true;
+            const success = await unblockUser(userId);
+            if (success) {
+              addBlockButtonToUserProfileHeader();
+              showMessage(`已解除对 ${userName} 的屏蔽。`, true);
+            } else {
+              showMessage(
+                wasSynced
+                  ? "取消失败：无法从论坛黑名单移除，已保留本地屏蔽状态。"
+                  : "取消失败：请稍后重试。",
+                false
+              );
+            }
+          }
+        );
+      } else {
+        createInlineConfirmMenu(
+          blockBtn,
+          buildUserBlockConfirmText(getSettings()),
+          async (remark) => {
+            const nativeSyncSucceeded = await blockUser(userId, userName, remark);
+            addBlockButtonToUserProfileHeader();
+            showUserBlockResultMessage(
+              userName,
+              nativeSyncSucceeded,
+              getSettings()
+            );
+          },
+          { inputPlaceholder: "添加备注 (可选)" }
+        );
+      }
+    });
+    return true;
+  };
+
+  // [新增] S1 NUX 安装推荐函数
+
+  return {
+    refreshAllAuthiActions,
+    refreshSinglePostActions,
+    addActionsToSinglePost,
+    addActionsToPostFooter,
+    scheduleProfileHeaderBlockButtonRefresh,
+    addBlockButtonToUserProfileHeader,
+  };
+};
+
+const createUiAutoSignModule = ({
+  REMOTE_SYNC_REQUEST_TIMEOUT_MS,
+  createAdvancedConfirmationModal,
+  getCurrentLoggedInUid,
+  getIsAutoSignInFlight,
+  getIsS1NuxEnabled,
+  getS1pAutoSignRetryTimer,
+  getSettings,
+  getSettingsForWrite,
+  saveSettings,
+  setIsAutoSignInFlight,
+  setS1pAutoSignRetryTimer,
+  showMessage,
+}) => {
+  const handleNuxRecommendation = () => {
+    // 1. 如果已启用 NUX，则不执行任何操作
+    if (getIsS1NuxEnabled()) return false;
+
+    // 2. 检查用户是否在设置中关闭了推荐
+    const settings = getSettings();
+    if (!settings.recommendS1Nux) return false;
+
+    // 3. 频率控制：每7天最多推荐一次
+    const LAST_REC_KEY = "s1p_last_nux_recommendation_timestamp";
+    const lastRecommendationTimestamp = GM_getValue(LAST_REC_KEY, 0);
+    const now = Date.now();
+    const threeDaysInMillis = 7 * 24 * 60 * 60 * 1000;
+
+    if (now - lastRecommendationTimestamp < threeDaysInMillis) {
+      console.log(
+        "S1 Plus: S1 NUX recommendation throttled (less than 7 days ago)."
+      );
+      return false;
+    }
+
+    // 4. 创建并显示推荐弹窗
+    const bodyHtml = `
+        <p>检测到您尚未安装 <strong>S1 NUX</strong> 论坛美化扩展。</p>
+        <p>S1 Plus 与 S1 NUX 搭配使用可获得最佳论坛浏览体验，强烈推荐安装！</p>
+        <div class="s1p-notice s1p-notice-top16 s1p-notice-gap8">
+             <div class="s1p-notice-icon"></div>
+             <div class="s1p-notice-content">
+                <a href="https://stage1st.com/2b/thread-1826103-1-2.html" target="_blank" rel="noopener noreferrer">点击此处，了解 S1 NUX 详情</a>
+                <p>一个由 S1 用户创作的、旨在优化论坛视觉和交互的 CSS 样式扩展。</p>
+             </div>
+        </div>
+    `;
+
+    const installButton = {
+      text: "前往安装",
+      className: "s1p-confirm",
+      action: () => {
+        GM_openInTab("https://userstyles.world/style/539", true);
+        const currentSettings = getSettingsForWrite();
+        if (currentSettings.recommendS1Nux) {
+          currentSettings.recommendS1Nux = false;
+          saveSettings(currentSettings);
+        }
+      },
+    };
+
+    const disableButton = {
+      text: "不再提示",
+      className: "s1p-cancel",
+      action: () => {
+        const currentSettings = getSettingsForWrite();
+        currentSettings.recommendS1Nux = false;
+        saveSettings(currentSettings);
+        showMessage("好的，将不再为您推荐 S1 NUX。", true);
+      },
+    };
+
+    // [核心修改] 调用时传入 modalClassName
+    createAdvancedConfirmationModal(
+      "S1 Plus 体验升级推荐",
+      bodyHtml,
+      [disableButton, installButton],
+      { modalClassName: "s1p-nux-recommend-modal", allowBodyHtml: true }
+    );
+
+    // 5. 更新推荐时间戳
+    GM_setValue(LAST_REC_KEY, now);
+    return true;
+  };
+
+  const S1P_FORUM_TIMEZONE_OFFSET_MINUTES = 8 * 60;
+  const getS1pForumDateKey = (timestamp = Date.now()) => {
+    const forumNow = new Date(
+      timestamp + S1P_FORUM_TIMEZONE_OFFSET_MINUTES * 60 * 1000
+    );
+    return forumNow.getUTCFullYear() + "-" + (forumNow.getUTCMonth() + 1) + "-" + forumNow.getUTCDate();
+  };
+
+  const normalizeS1pSignAttemptState = (rawAttemptState) =>
+    rawAttemptState && typeof rawAttemptState === "object"
+      ? rawAttemptState
+      : typeof rawAttemptState === "string"
+        ? { date: rawAttemptState, nextRetryAt: 0, failCount: 1 }
+        : null;
+
+  const getS1pAutoSignResponseText = (response) => {
+    if (!response) return "";
+    if (typeof response.responseText === "string") {
+      return response.responseText;
+    }
+    if (typeof response.response === "string") {
+      return response.response;
+    }
+    return "";
+  };
+
+  const isS1pAutoSignSuccessResponse = (response) => {
+    const status = Number(response && response.status);
+    if (!(status >= 200 && status < 300)) {
+      return false;
+    }
+    const responseText = getS1pAutoSignResponseText(response).replace(
+      /\s+/g,
+      ""
+    );
+    if (!responseText) {
+      return false;
+    }
+    if (
+      /请先登录|請先登錄|需要登录|需要登錄|未登录|未登錄|抱歉|失败|失敗|错误|錯誤|非法|禁止/.test(
+        responseText
+      )
+    ) {
+      return false;
+    }
+    return /签到成功|簽到成功|已签到|已簽到|已經簽到|已经签到|今日已签|今天已签|今日簽到|今天簽到/.test(
+      responseText
+    );
+  };
+
+  const getS1pFormhash = () => {
+    const formhashInput = document.querySelector('input[name="formhash"]');
+    if (
+      formhashInput instanceof HTMLInputElement &&
+      formhashInput.value
+    ) {
+      return formhashInput.value;
+    }
+    const formhashLink = document.querySelector('a[href*="formhash="]');
+    if (formhashLink instanceof HTMLAnchorElement) {
+      try {
+        const formhash = new URL(formhashLink.href).searchParams.get(
+          "formhash"
+        );
+        if (formhash) {
+          return formhash;
+        }
+      } catch (error) {
+        // Ignore malformed links and fall through to the current URL.
+      }
+    }
+    try {
+      const formhash = new URL(window.location.href).searchParams.get(
+        "formhash"
+      );
+      if (formhash) {
+        return formhash;
+      }
+    } catch (error) {
+      // Ignore malformed current URLs.
+    }
+    return "";
+  };
+
+  const getS1pAutoSignUrl = (checkinLink) => {
+    let url = null;
+    try {
+      url = new URL(
+        checkinLink
+          ? checkinLink.href
+          : "study_daily_attendance-daily_attendance.html",
+        window.location.href
+      );
+    } catch (error) {
+      return checkinLink ? checkinLink.href : "";
+    }
+    if (!url.searchParams.get("formhash")) {
+      const formhash = getS1pFormhash();
+      if (formhash) {
+        url.searchParams.set("formhash", formhash);
+      }
+    }
+    if (!checkinLink && !url.searchParams.get("formhash")) {
+      return "";
+    }
+    if (url.searchParams.get("formhash") && !url.searchParams.get("inajax")) {
+      url.searchParams.set("inajax", "1");
+    }
+    return url.href;
+  };
+
+  const clearS1pAutoSignRetryTimer = () => {
+    if (getS1pAutoSignRetryTimer() !== null) {
+      window.clearTimeout(getS1pAutoSignRetryTimer());
+      setS1pAutoSignRetryTimer(null);
+    }
+  };
+
+  const scheduleS1pAutoSignRetry = (delayMs = 0) => {
+    clearS1pAutoSignRetryTimer();
+    const safeDelayMs = Math.max(0, Number(delayMs) || 0);
+    if (safeDelayMs <= 0) {
+      return;
+    }
+    setS1pAutoSignRetryTimer(
+      window.setTimeout(() => {
+        setS1pAutoSignRetryTimer(null);
+        autoSign();
+      }, safeDelayMs + 250)
+    );
+  };
+
+  /**
+   * [修改] 自动签到 (V2 - 支持多账号)
+   * 修正了多账号切换时，签到记录互相干扰的问题。
+   */
+  function autoSign() {
+    if (getIsAutoSignInFlight()) {
+      return;
+    }
+
+    const checkinLink = document.querySelector(
+      'a[href*="study_daily_attendance-daily_attendance.html"]'
+    );
+    const hasLoginLink = Boolean(
+      document.querySelector('#um strong.vwmy a[href*="space-uid-"]')
+    );
+    if (!checkinLink && !hasLoginLink) {
+      return;
+    }
+
+    // --- [新增] 获取当前用户UID ---
+    const uid = getCurrentLoggedInUid(true);
+    if (!uid) {
+      // 如果没有UID（未登录），则不执行签到
+      return;
+    }
+    const signedDateKey = `signedDate_${uid}`; // <-- [修改] Key 变为 per-user
+    const signAttemptDateKey = `signedAttemptDate_${uid}`;
+    // ----------------------------
+
+    const nowTs = Date.now();
+    const date = getS1pForumDateKey(nowTs);
+    const signedDate = GM_getValue(signedDateKey); // <-- [修改]
+    const rawAttemptState = GM_getValue(signAttemptDateKey, null);
+    const attemptState = normalizeS1pSignAttemptState(rawAttemptState);
+
+    if (signedDate === date) {
+      if (checkinLink) {
+        checkinLink.style.display = "none";
+      }
+      return;
+    }
+
+    if (attemptState && attemptState.date === date) {
+      const nextRetryAt = Number(attemptState.nextRetryAt) || 0;
+      if (nextRetryAt > nowTs) {
+        return;
+      }
+    }
+
+    const signUrl = getS1pAutoSignUrl(checkinLink);
+    if (!signUrl) {
+      return;
+    }
+
+    const hideCheckinLink = () => {
+      if (checkinLink) {
+        checkinLink.style.display = "none";
+      }
+    };
+
+    const setAttemptState = (failCount = 0, delayMs = 0) => {
+      const safeFailCount = Math.max(0, Number(failCount) || 0);
+      const nowForRetry = Date.now();
+      GM_setValue(signAttemptDateKey, {
+        date,
+        failCount: safeFailCount,
+        nextRetryAt: Math.max(0, nowForRetry + Math.max(0, delayMs)),
+      });
+    };
+
+    const scheduleRetryAfterFailure = () => {
+      const latestState = normalizeS1pSignAttemptState(
+        GM_getValue(signAttemptDateKey, null)
+      );
+      const previousFailCount =
+        latestState && latestState.date === date
+          ? Number(latestState.failCount) || 0
+          : 0;
+      const nextFailCount = previousFailCount + 1;
+      const baseDelay = 3 * 60 * 1000;
+      const cappedDelay = 60 * 60 * 1000;
+      const delayMs = Math.min(
+        cappedDelay,
+        baseDelay * Math.pow(2, Math.max(0, nextFailCount - 1))
+      );
+      setAttemptState(nextFailCount, delayMs);
+      scheduleS1pAutoSignRetry(delayMs);
+    };
+
+    const requestAutoSign = (done) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        if (typeof done === "function") {
+          done();
+        }
+      };
+
+      const latestSignedDate = GM_getValue(signedDateKey);
+      if (latestSignedDate === date) {
+        hideCheckinLink();
+        finish();
+        return;
+      }
+
+      const latestAttemptState = normalizeS1pSignAttemptState(
+        GM_getValue(signAttemptDateKey, null)
+      );
+      if (latestAttemptState && latestAttemptState.date === date) {
+        const latestNextRetryAt =
+          Number(latestAttemptState.nextRetryAt) || 0;
+        if (latestNextRetryAt > Date.now()) {
+          finish();
+          return;
+        }
+      }
+
+      clearS1pAutoSignRetryTimer();
+      const previousFailCount =
+        latestAttemptState && latestAttemptState.date === date
+          ? Number(latestAttemptState.failCount) || 0
+          : 0;
+      setAttemptState(previousFailCount, 2 * 60 * 1000);
+
+      try {
+        GM_xmlhttpRequest({
+          method: "GET",
+          url: signUrl,
+          timeout: REMOTE_SYNC_REQUEST_TIMEOUT_MS,
+          onload: function (response) {
+            if (isS1pAutoSignSuccessResponse(response)) {
+              GM_setValue(signedDateKey, date);
+              GM_deleteValue(signAttemptDateKey);
+              hideCheckinLink();
+              clearS1pAutoSignRetryTimer();
+              console.log(
+                `S1 Plus: Auto check-in for UID ${uid} confirmed. Status:`,
+                response.status
+              );
+              finish();
+              return;
+            }
+            const responseText = getS1pAutoSignResponseText(response);
+            console.warn(
+              `S1 Plus: Auto check-in for UID ${uid} returned unconfirmed response. Status:`,
+              response.status,
+              responseText ? responseText.slice(0, 160) : ""
+            );
+            scheduleRetryAfterFailure();
+            finish();
+          },
+          onerror: function (response) {
+            console.error(
+              `S1 Plus: Auto check-in for UID ${uid} failed.`,
+              response
+            );
+            scheduleRetryAfterFailure();
+            finish();
+          },
+          ontimeout: function () {
+            console.error(
+              `S1 Plus: Auto check-in for UID ${uid} timed out.`
+            );
+            scheduleRetryAfterFailure();
+            finish();
+          },
+        });
+      } catch (error) {
+        console.error(
+          `S1 Plus: Auto check-in for UID ${uid} could not be started.`,
+          error
+        );
+        scheduleRetryAfterFailure();
+        finish();
+      }
+    };
+
+    setIsAutoSignInFlight(true);
+    const releaseAutoSignFlight = () => {
+      setIsAutoSignInFlight(false);
+    };
+
+    if (
+      typeof navigator !== "undefined" &&
+      navigator.locks &&
+      typeof navigator.locks.request === "function"
+    ) {
+      try {
+        navigator.locks
+          .request(
+            `s1p_auto_sign_${uid}`,
+            { ifAvailable: true },
+            (lock) => {
+              if (!lock) {
+                releaseAutoSignFlight();
+                return undefined;
+              }
+              return new Promise((resolve) => {
+                requestAutoSign(() => {
+                  releaseAutoSignFlight();
+                  resolve();
+                });
+              });
+            }
+          )
+          .catch((error) => {
+            console.error(
+              `S1 Plus: Auto check-in for UID ${uid} lock failed, falling back to direct request.`,
+              error
+            );
+            requestAutoSign(releaseAutoSignFlight);
+          });
+      } catch (error) {
+        console.error(
+          `S1 Plus: Auto check-in for UID ${uid} lock failed, falling back to direct request.`,
+          error
+        );
+        requestAutoSign(releaseAutoSignFlight);
+      }
+      return;
+    }
+
+    requestAutoSign(releaseAutoSignFlight);
+  }
+
+  /*__S1P_TEST_HOOK_12__*/
+
+  return {
+    handleNuxRecommendation,
+    autoSign,
+  };
+};
+
+const createUiFloatingControlsModule = ({
+  S1P_STATIC_ICONS,
+  isS1pReducedMotionPreferred,
+  setCustomTooltip,
+  setSanitizedIconHtml,
+}) => {
+  // [修改] 将设置项重命名为 enhanceFloatingControls
+  const FLOATING_CONTROLS_OPEN_CLASS = "s1p-floating-controls-open";
+  const floatingControlsInteractionCleanupMap = new WeakMap();
+  const FLOATING_CONTROLS_CLOSE_DELAY_MS = 180;
+  const bindFloatingControlsHoverInteraction = (wrapper, handle, panel) => {
+    if (
+      !(wrapper instanceof HTMLElement) ||
+      !(handle instanceof HTMLElement) ||
+      !(panel instanceof HTMLElement)
+    ) {
+      return;
+    }
+    const previousCleanup = floatingControlsInteractionCleanupMap.get(wrapper);
+    if (typeof previousCleanup === "function") {
+      previousCleanup();
+    }
+    let closeTimer = 0;
+    let isPinnedOpen = false;
+    const pointerInsideSources = new Set();
+    const disposers = [];
+    const addListener = (target, type, listener, options) => {
+      target.addEventListener(type, listener, options);
+      disposers.push(() => target.removeEventListener(type, listener, options));
+    };
+    const isNodeInsideFloatingControls = (node) =>
+      node instanceof Node && wrapper.contains(node);
+    const isPointerInsideFloatingControls = () =>
+      pointerInsideSources.size > 0;
+    const clearCloseTimer = () => {
+      if (!closeTimer) {
+        return;
+      }
+      window.clearTimeout(closeTimer);
+      closeTimer = 0;
+    };
+    const setOpenState = (isOpen) => {
+      wrapper.classList.toggle(FLOATING_CONTROLS_OPEN_CLASS, isOpen);
+      handle.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    };
+    const scheduleOpen = () => {
+      clearCloseTimer();
+      if (wrapper.classList.contains(FLOATING_CONTROLS_OPEN_CLASS)) {
+        return;
+      }
+      setOpenState(true);
+    };
+    const closeImmediately = () => {
+      clearCloseTimer();
+      setOpenState(false);
+    };
+    const scheduleClose = ({ immediate = false } = {}) => {
+      if (isPinnedOpen || isPointerInsideFloatingControls()) {
+        return;
+      }
+      if (!wrapper.classList.contains(FLOATING_CONTROLS_OPEN_CLASS)) {
+        return;
+      }
+      if (immediate) {
+        closeImmediately();
+        return;
+      }
+      if (closeTimer) {
+        return;
+      }
+      closeTimer = window.setTimeout(() => {
+        closeTimer = 0;
+        if (!wrapper.isConnected) {
+          return;
+        }
+        if (isPinnedOpen) {
+          return;
+        }
+        if (isPointerInsideFloatingControls()) {
+          return;
+        }
+        setOpenState(false);
+      }, FLOATING_CONTROLS_CLOSE_DELAY_MS);
+    };
+    const markPointerEnter = (source) => {
+      pointerInsideSources.add(source);
+      scheduleOpen();
+    };
+    const markPointerLeave = (source, event) => {
+      pointerInsideSources.delete(source);
+      const nextTarget = event.relatedTarget;
+      if (isNodeInsideFloatingControls(nextTarget)) {
+        return;
+      }
+      scheduleClose();
+    };
+    const supportsPointerEvents =
+      typeof window !== "undefined" && typeof window.PointerEvent === "function";
+    const openEventName = supportsPointerEvents ? "pointerenter" : "mouseenter";
+    const leaveEventName = supportsPointerEvents ? "pointerleave" : "mouseleave";
+    addListener(handle, openEventName, () => markPointerEnter("handle"));
+    addListener(handle, leaveEventName, (event) =>
+      markPointerLeave("handle", event)
+    );
+    addListener(panel, openEventName, () => markPointerEnter("panel"));
+    addListener(panel, leaveEventName, (event) =>
+      markPointerLeave("panel", event)
+    );
+    addListener(wrapper, "focusin", scheduleOpen);
+    addListener(wrapper, "focusout", (event) => {
+      const nextTarget = event.relatedTarget;
+      if (isNodeInsideFloatingControls(nextTarget)) {
+        return;
+      }
+      scheduleClose();
+    });
+    const togglePinnedOpen = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (wrapper.classList.contains(FLOATING_CONTROLS_OPEN_CLASS) && isPinnedOpen) {
+        isPinnedOpen = false;
+        closeImmediately();
+        return;
+      }
+      isPinnedOpen = true;
+      clearCloseTimer();
+      scheduleOpen();
+    };
+    addListener(handle, "click", togglePinnedOpen);
+    addListener(handle, "keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " " && event.key !== "Spacebar") {
+        return;
+      }
+      togglePinnedOpen(event);
+    });
+    const closePinnedOpenOnOuterPointer = (event) => {
+      if (!isPinnedOpen) {
+        return;
+      }
+      const eventTarget = event.target;
+      if (isNodeInsideFloatingControls(eventTarget)) {
+        return;
+      }
+      isPinnedOpen = false;
+      scheduleClose({ immediate: true });
+    };
+    if (supportsPointerEvents) {
+      addListener(document, "pointerdown", closePinnedOpenOnOuterPointer, {
+        passive: true,
+      });
+    } else {
+      addListener(document, "mousedown", closePinnedOpenOnOuterPointer, {
+        passive: true,
+      });
+      addListener(document, "touchstart", closePinnedOpenOnOuterPointer, {
+        passive: true,
+      });
+    }
+    addListener(panel, "click", () => {
+      if (!isPinnedOpen) {
+        return;
+      }
+      isPinnedOpen = false;
+      closeImmediately();
+    });
+    const cleanup = () => {
+      clearCloseTimer();
+      pointerInsideSources.clear();
+      disposers.forEach((dispose) => dispose());
+      floatingControlsInteractionCleanupMap.delete(wrapper);
+    };
+    floatingControlsInteractionCleanupMap.set(wrapper, cleanup);
+    return cleanup;
+  };
+  const createCustomFloatingControls = () => {
+    // 1. 如果自定义控件已存在，则直接退出
+    if (document.getElementById("s1p-floating-controls-wrapper")) {
+      return;
+    }
+
+    // 2. 从原生 #scrolltop 控件中搜集信息
+    const originalContainer = document.getElementById("scrolltop");
+    let replyAction = null;
+    let returnAction = null;
+    if (originalContainer) {
+      const replyLink = originalContainer.querySelector("a.replyfast");
+      if (replyLink) {
+        replyAction = {
+          href: replyLink.href,
+          onclick: replyLink.onclick,
+          title: replyLink.title,
+        };
+      }
+      const returnLink = originalContainer.querySelector(
+        "a.returnboard, a.returnlist"
+      );
+      if (returnLink) {
+        returnAction = { href: returnLink.href, title: returnLink.title };
+      }
+    }
+
+    // 3. 定义SVG图标
+    const svgs =
+      S1P_STATIC_ICONS.floatingControls &&
+      typeof S1P_STATIC_ICONS.floatingControls === "object"
+        ? S1P_STATIC_ICONS.floatingControls
+        : {};
+
+    // 4. 创建DOM结构
+    const wrapper = document.createElement("div");
+    wrapper.id = "s1p-floating-controls-wrapper";
+
+    const handle = document.createElement("div");
+    handle.id = "s1p-controls-handle";
+    handle.tabIndex = 0;
+    handle.setAttribute("role", "button");
+    handle.setAttribute("aria-label", "展开或收起悬浮控件");
+    handle.setAttribute("aria-expanded", "false");
+
+    const panel = document.createElement("div");
+    panel.id = "s1p-floating-controls";
+
+    // 5. 创建按钮并添加到 panel 中
+    const createButton = ({
+      title,
+      className = "",
+      svg,
+      href = null,
+      onclick = null,
+      useButton = false,
+    }) => {
+      const element = document.createElement(useButton ? "button" : "a");
+      element.className = className;
+      if (useButton) {
+        element.type = "button";
+      } else if (href) {
+        element.href = href;
+      }
+      setCustomTooltip(element, title);
+      setSanitizedIconHtml(element, svg);
+      if (onclick) element.onclick = onclick;
+      return element;
+    };
+
+    if (replyAction) {
+      panel.appendChild(
+        createButton({
+          title: replyAction.title,
+          svg: svgs.reply,
+          href: replyAction.href,
+          onclick: replyAction.onclick,
+        })
+      );
+    }
+    const scrollTopBtn = createButton({
+      title: "返回顶部",
+      className: "s1p-scroll-btn",
+      svg: svgs.scrollTop,
+      onclick: (e) => {
+        e.preventDefault();
+        window.scrollTo({
+          top: 0,
+          behavior: isS1pReducedMotionPreferred() ? "auto" : "smooth",
+        });
+      },
+      useButton: true,
+    });
+    const scrollBottomBtn = createButton({
+      title: "返回底部",
+      className: "s1p-scroll-btn",
+      svg: svgs.scrollBottom,
+      onclick: (e) => {
+        e.preventDefault();
+        window.scrollTo({
+          top: document.body.scrollHeight,
+          behavior: isS1pReducedMotionPreferred() ? "auto" : "smooth",
+        });
+      },
+      useButton: true,
+    });
+    panel.appendChild(scrollTopBtn);
+    panel.appendChild(scrollBottomBtn);
+    if (returnAction) {
+      panel.appendChild(
+        createButton({
+          title: returnAction.title,
+          svg: svgs.board,
+          href: returnAction.href,
+        })
+      );
+    }
+
+    // 6. 组装并添加到页面
+    wrapper.appendChild(panel);
+    wrapper.appendChild(handle);
+    document.body.appendChild(wrapper);
+    bindFloatingControlsHoverInteraction(wrapper, handle, panel);
+  };
+
+  return {
+    floatingControlsInteractionCleanupMap,
+    createCustomFloatingControls,
+  };
+};
+
+  const {
+    imageViewer,
+    settings,
+    coreData,
+    syncLocksAndScheduler,
+    syncIndicatorAndManual,
+    syncTransport,
+    themeAndNux,
+    tooltipsAndModals,
+    iconsAndTemplates,
+    domAndSanitize,
+    pageEffects,
+    runtimeAndDiagnostics,
+  } = deps;
+
+  const {
+    IMAGE_PREVIEW_DEFAULT_HEIGHT,
+    IMAGE_PREVIEW_DEFAULT_WIDTH,
+    IMAGE_PREVIEW_LIMIT_MAX,
+    IMAGE_PREVIEW_LIMIT_MIN,
+    normalizeS1pImageViewerDefaultZoomScalePercent,
+    normalizeS1pImageViewerWheelMode,
+    S1P_IMAGE_VIEWER_DEFAULT_ZOOM_SCALE_DEFAULT_PERCENT,
+    S1P_IMAGE_VIEWER_DEFAULT_ZOOM_SCALE_MAX_PERCENT,
+    S1P_IMAGE_VIEWER_DEFAULT_ZOOM_SCALE_MIN_PERCENT,
+    S1P_IMAGE_VIEWER_WHEEL_MODE_SCROLL,
+    S1P_IMAGE_VIEWER_WHEEL_MODE_ZOOM,
+    S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_DEFAULT_PERCENT,
+    S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_MAX_PERCENT,
+    S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_MIN_PERCENT,
+    S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_DEFAULT_PERCENT,
+    S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_MAX_PERCENT,
+    S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_MIN_PERCENT,
+  } = imageViewer;
+  const {
+    applyNuxSettingsScrollbarThemeFix,
+    applySettingsRuntimeEffectsForPaths,
+    buildSettingsModalSearchHighlightRegex,
+    buildSettingsSecondaryModalClassName,
+    clearSettingsModalEscKeydownHandler,
+    collectChangedSettingPaths,
+    defaultSettings,
+    filterSettingsModalBlockedPostThreadGroups,
+    filterSettingsModalBlockedUserIds,
+    filterSettingsModalBookmarkItemsByKeywords,
+    filterSettingsModalManualThreadIds,
+    filterSettingsModalTagItems,
+    getS1pTokenExpiryDaysLeft,
+    getSettings,
+    getSettingsForWrite,
+    getSettingsModalSearchKeywords,
+    hasSyncedSettingsChanged,
+    highlightSettingsModalSearchMatches,
+    isSettingsSecondaryGlassContext,
+    LINK_OPEN_MODE_HELP_TOOLTIP_CONFIG,
+    LINK_OPEN_MODE_HELP_TOOLTIP_TEXT,
+    LINK_OPEN_MODE_TOOLTIP_TEMPLATE,
+    LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
+    NARROW_SCREEN_MAX_WIDTH_PX,
+    normalizeBoundedIntegerValue,
+    normalizeCustomNavLinks,
+    OPEN_IN_NEW_TAB_CONTROL_CONFIGS,
+    S1P_FIRST_LEVEL_GLASS_SETTINGS_PRESET_CLASS,
+    S1P_SETTINGS_SECONDARY_GLASS_CLASS,
+    S1P_SETTINGS_SECONDARY_MODAL_DETACHED_CLASS,
+    s1pSettingsSemantics,
+    saveSettings,
+    setNestedValue,
+    SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID,
+    SYNC_AUTO_CHECK_MODE_HELP_TOOLTIP_CONFIG,
+    SYNC_AUTO_CHECK_MODE_HELP_TOOLTIP_TEXT,
+    SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE,
+    SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID,
+  } = settings;
+  const {
+    blockPost,
+    blockThread,
+    blockUser,
+    BOOKMARK_PANEL_PREVIEW_MAX_LENGTH,
+    buildBookmarkContentPreview,
+    buildMergedReadProgressPayload,
+    buildReadProgressProvenance,
+    buildUserBlockConfirmText,
+    consumeBackgroundOpenThreadHint,
+    deleteThreadReadProgress,
+    getDynamicallyHiddenThreads,
+    setDynamicallyHiddenThreads,
+    extractUidFromProfileHref,
+    extractUidFromSpaceUrl,
+    getBlockedPosts,
+    getBlockedThreads,
+    getBlockedUsers,
+    getBookmarkedReplies,
+    getReadProgress,
+    getTitleFilterRules,
+    getUserTags,
+    hideBlockedPosts,
+    hideBlockedThreads,
+    hideBlockedUserNotifications,
+    hideBlockedUserQuotes,
+    hideBlockedUserRatings,
+    hideBlockedUsersPosts,
+    hideThreadsByTitleKeyword,
+    isLocalDataEmpty,
+    NATIVE_BLACKLIST_VIEW_URL,
+    normalizeNumericId,
+    normalizeReadProgressSaveReason,
+    normalizeUsernameInput,
+    getPendingReadProgressDataForRefresh,
+    setPendingReadProgressDataForRefresh,
+    READ_INDICATOR_CONTENT_GAP_PX,
+    READ_INDICATOR_RIGHT_SAFE_GAP_PX,
+    READ_PROGRESS_CONFIRM_VISIBLE_MS,
+    READ_PROGRESS_DELETE_REVEAL_DELAY_MS,
+    READ_PROGRESS_INTERACTION_CONFIRM_KEYS,
+    READ_PROGRESS_LIST_REFRESH_DEBOUNCE_MS,
+    READ_PROGRESS_PARSE_DEBUG,
+    READ_PROGRESS_PERSIST_DEBOUNCE_LAN_MS,
+    READ_PROGRESS_PERSIST_DEBOUNCE_MS,
+    recordReadProgressDebugEvent,
+    resolveBookmarkContentFields,
+    resolveUidByUsername,
+    s1pReadProgressObserverStats,
+    saveBlockedThreads,
+    saveBlockedUsers,
+    saveBookmarkedReplies,
+    saveReadProgress,
+    saveTitleFilterRules,
+    saveUserTags,
+    shouldAdvanceThreadProgress,
+    showUserBlockResultMessage,
+    unblockPost,
+    unblockThread,
+    unblockThreadsByUser,
+    unblockUser,
+  } = coreData;
+  const {
+    acquireManualSyncLock,
+    assertSyncLockOwned,
+    BACKGROUND_SYNC_LOCK_KEY,
+    clearAutoSyncConflictPause,
+    clearForegroundFollowUpSoftBlock,
+    clearPendingAutoSyncRequest,
+    clearPendingCleanupInfo,
+    FOREGROUND_FOLLOWUP_SYNC_LOCK_KEY,
+    getActiveAutoSyncConflictPause,
+    getActiveSyncLockSnapshot,
+    getCleanupNoticeDescriptor,
+    getLocalContentGeneration,
+    getPendingCleanupInfo,
+    getPendingForegroundRemoteSyncRequest,
+    GLOBAL_SYNC_LOCK_KEY,
+    hasAnyActiveSyncLock,
+    getIsInitialSyncInProgress,
+    isManualSyncActionBusy,
+    isSyncLockOwned,
+    MANUAL_SYNC_LOCK_KEY,
+    getReadProgressSyncDebounceDueAt,
+    getReadProgressSyncDebounceReason,
+    recoverPendingAutoSyncIfNeeded,
+    refreshAutoSyncIndicatorAfterManualLockRelease,
+    releaseManualSyncLock,
+    s1pObserveSyncLocks,
+    s1pReadSyncLockEvidence,
+    settlePendingForegroundRemoteSyncRequestIfCovered,
+    startManualSyncLockHeartbeat,
+    STARTUP_SYNC_LOCK_KEY,
+    stopManualSyncLockHeartbeat,
+    SYNC_LOCK_LOST_CODE,
+    SYNC_LOCK_MODE_MANUAL,
+    getSyncExecutionSettlementDepth,
+  } = syncLocksAndScheduler;
+  const {
+    applyAutoPullRefreshPolicy,
+    AUTO_SYNC_INDICATOR_OPERATION_PULL,
+    AUTO_SYNC_INDICATOR_OPERATION_PUSH,
+    AUTO_SYNC_INDICATOR_PHASE_CONFLICT,
+    AUTO_SYNC_INDICATOR_PHASE_FAILURE,
+    AUTO_SYNC_INDICATOR_PHASE_IDLE,
+    AUTO_SYNC_INDICATOR_PHASE_SUCCESS,
+    AUTO_SYNC_INDICATOR_SOURCE_MANUAL_SYNC,
+    createAutoPullRefreshMessages,
+    getDefaultManualSyncIntentCoordinatorRef,
+    setDefaultManualSyncIntentCoordinatorRef,
+    exportLocalData,
+    exportLocalDataObject,
+    getAutoSyncIndicatorOperationFromSyncAction,
+    getManualSyncRootCauseDescriptor,
+    handleForcePull,
+    handleForcePush,
+    importLocalData,
+    LOCAL_IMPORT_ORIGIN_USER_JSON,
+    MANUAL_SYNC_INTENT_PHASE_AWAITING_CONFIRMATION,
+    MANUAL_SYNC_INTENT_PHASE_QUEUED,
+    MANUAL_SYNC_INTENT_STALE_MS,
+    normalizeManualSyncIntent,
+    refreshAutoSyncIndicatorRuntimeDisplay,
+    setAutoSyncIndicatorPendingState,
+    setAutoSyncIndicatorResolvedPhase,
+  } = syncIndicatorAndManual;
+  const {
+    applyRemoteSnapshotToLocal,
+    buildImportedSyncBaselineState,
+    buildSyncBaselineStateForDataPair,
+    buildSyncNoticeHtml,
+    clearAutoSyncRuntimeQueue,
+    clearLocalAutoSyncSchedulingForManualOverride,
+    clearRemoteProbeState,
+    commitSyncedBaseline,
+    decideSyncActionByVersion,
+    emitSyncCompletionLog,
+    evaluateCleanupSyncShortcut,
+    fetchRemoteData,
+    getForceSyncInFlight,
+    getCleanupSyncMessageBundle,
+    getLocalSyncDeviceId,
+    getSyncBaselineState,
+    getSyncDiagnostics,
+    gmRequestWithTimeout,
+    isLanSyncTransportActive,
+    getManualSyncInFlightPromise,
+    setManualSyncInFlightPromise,
+    getManualSyncIntentBoundaryDeferred,
+    setManualSyncIntentBoundaryDeferred,
+    setManualSyncIntentBoundaryHandler,
+    setManualSyncPriorityGateEvaluator,
+    mergeSyncDiagnosticsContext,
+    migrateAndValidateRemoteData,
+    normalizeS1pSyncTokenExpiryDate,
+    normalizeSyncDiagnosticText,
+    pushRemoteData,
+    recordSuccessfulRemoteWriteIfNeeded,
+    recordSyncAttempt,
+    recordSyncConflict,
+    recordSyncFailure,
+    recordSyncSuccess,
+    recordSyncTraceEvent,
+    registerSyncLifecycleLocalMutationFinalizer,
+    REMOTE_SYNC_AUTH_REJECTED_CODE,
+    REMOTE_SYNC_REQUEST_TIMEOUT_MS,
+    REMOTE_VERSION_CONFLICT_CODE,
+    resetAutoSyncFailureState,
+    s1pFetchGistMirrorStatus,
+    s1pLanStartWaitLoop,
+    s1pLanStopWaitLoop,
+    s1pRunGistMirrorOnHub,
+    s1pSaveGistMirrorConfig,
+    getS1pSyncSystem,
+    saveSyncDiagnostics,
+    getSettingsModalCrossTabSyncController,
+    setSettingsModalCrossTabSyncController,
+    SYNC_BASELINE_STATE_KEY,
+    SYNC_PREEMPT_SCOPE_ALL,
+    SYNC_PREEMPT_SCOPE_AUTOMATIC_ONLY,
+    SYNC_REMOTE_APPLY_ORIGIN_MERGED_PAYLOAD,
+    SYNC_REMOTE_APPLY_ORIGIN_OVERWRITE,
+    SYNC_RUNTIME_SESSION_ID,
+    SYNC_TRIGGER_SOURCE_MANUAL_SYNC,
+    updateLastSyncTimeDisplay,
+  } = syncTransport;
+  const {
+    applyNuxSegmentedContrastFix,
+    applyNuxTransitionIsolationFix,
+    applyNuxVineTabToneFix,
+    getIsS1NuxEnabled,
+  } = themeAndNux;
+  const {
+    bindEscCloseForStyledModal,
+    buildFirstLevelGlassClassName,
+    buildModalCloseButtonHtml,
+    buildS1pDialogContentClassName,
+    buildS1pFullscreenModalClassName,
+    buildS1pModalSurfaceClassName,
+    closeS1pLayeredModalWithSequence,
+    closeS1pModalSurface,
+    createReadingProgressDetailModal,
+    createS1pModalBackdropClickGuard,
+    DEFAULT_GENERIC_TOOLTIP_BEHAVIOR,
+    DEFAULT_TOOLBAR_TOOLTIP_DELAY_MS,
+    GENERIC_TOOLTIP_ANCHOR_HEALTHCHECK_MS,
+    GENERIC_TOOLTIP_GAP_PX,
+    GENERIC_TOOLTIP_KIND_COMPACT,
+    GENERIC_TOOLTIP_KIND_DOC,
+    GENERIC_TOOLTIP_KIND_OVERFLOW,
+    GENERIC_TOOLTIP_POSITION_SIDE,
+    GENERIC_TOOLTIP_TARGET_SELECTOR,
+    GENERIC_TOOLTIP_TEMPLATE_WIDTH_CACHE_LIMIT,
+    GENERIC_TOOLTIP_VIEWPORT_PADDING_PX,
+    mountS1pModalSurface,
+    resolveS1pModalSurfaceContext,
+    runS1pLayeredModalOpenSequence,
+    S1P_DIALOG_CONTENT_CLASS,
+    sanitizeAdvancedModalHtml,
+    setCustomTooltip,
+    setTemplateTooltip,
+    setSettingsModalEscKeydownHandler,
+    unbindEscCloseForStyledModal,
+  } = tooltipsAndModals;
+  const {
+    getS1pUiTemplate,
+    S1P_STATIC_ICONS,
+    SVG_ICON_CHECK,
+    SVG_ICON_EXTERNAL_LINK,
+    SVG_ICON_EYE,
+    SVG_ICON_EYE_SLASH,
+    SVG_ICON_GRID,
+    SVG_ICON_HELP_CIRCLE,
+    SVG_ICON_KEBAB,
+    SVG_ICON_SEARCH,
+    SVG_ICON_X_CIRCLE,
+    TOOLBAR_ICONS,
+  } = iconsAndTemplates;
+  const {
+    collectNodesByScope,
+    escapeAttr,
+    escapeHTML,
+    getPostTableById,
+    getS1pLayoutViewportHeight,
+    getS1pLayoutViewportWidth,
+    hasComparableValueChanged,
+    highlightTextInNode,
+    isObjectRecord,
+    isS1pReducedMotionPreferred,
+    normalizeScopeRoots,
+    sanitizeRecordObject,
+    sanitizeSubtitleHtml,
+    setSanitizedIconHtml,
+  } = domAndSanitize;
+  const {
+    applyGlobalLinkBehavior,
+    applyImageSizeLimits,
+    applyInterfaceCustomizations,
+    applyUserThreadBlocklist,
+    initializeNavbar,
+    refreshDocumentTitle,
+    restoreManagedVisibilityAfterDataImport,
+    getS1pPageEnhancementProjection,
+  } = pageEffects;
+  const {
+    getIsAutoSignInFlight,
+    setIsAutoSignInFlight,
+    getReadProgressListRefreshTimer,
+    setReadProgressListRefreshTimer,
+    S1P_DEBUG_ENTRY_QUICK_ACCESS,
+    getS1pAutoSignRetryTimer,
+    setS1pAutoSignRetryTimer,
+    s1pNewDiagnosticOperation,
+    s1pRecordDiagnosticEvent,
+    getS1pVerboseUntil,
+    SCRIPT_RELEASE_DATE,
+    SCRIPT_VERSION,
+    shortHashForLog,
+    toggleDebugUnifiedPanel,
+    VERSION_HOVER_REVEAL_MS,
+    IS_S1P_TEST_MODE,
+  } = runtimeAndDiagnostics;
+
+  // --- UI 创建 ---
+  const {
+    formatDate,
+    getGlobalToastRoot,
+    showMessage,
+    dismissExistingConfirmModal,
+    createConfirmationModal,
+    s1pCreateManualSyncIntentCoordinator,
+    getDefaultManualSyncIntentCoordinator,
+    createInputModal,
+    buildConfirmationMarkup,
+    POPUP_SCOPE_POST_TOOLBAR,
+    applyPostToolbarPopupScope,
+    markAsPostToolbarPopup,
+    dismissToolbarSecondaryPopups,
+    createInlineConfirmMenu,
+    removeProgressJumpButtons,
+    removeBlockButtonsFromThreads,
+    refreshUserPostsOnPage,
+    moveTabSlider,
+    scheduleTabSliderSync,
+    syncS1pRangeInputProgress,
+    createDatePicker,
+    openTokenExpiryConfigModal,
+  } = createUiDialogsModule({
+    AUTO_SYNC_INDICATOR_OPERATION_PULL,
+    AUTO_SYNC_INDICATOR_OPERATION_PUSH,
+    AUTO_SYNC_INDICATOR_SOURCE_MANUAL_SYNC,
+    BACKGROUND_SYNC_LOCK_KEY,
+    FOREGROUND_FOLLOWUP_SYNC_LOCK_KEY,
+    GLOBAL_SYNC_LOCK_KEY,
+    MANUAL_SYNC_INTENT_PHASE_AWAITING_CONFIRMATION,
+    MANUAL_SYNC_INTENT_PHASE_QUEUED,
+    MANUAL_SYNC_INTENT_STALE_MS,
+    MANUAL_SYNC_LOCK_KEY,
+    S1P_DIALOG_CONTENT_CLASS,
+    S1P_SETTINGS_SECONDARY_GLASS_CLASS,
+    S1P_SETTINGS_SECONDARY_MODAL_DETACHED_CLASS,
+    STARTUP_SYNC_LOCK_KEY,
+    bindEscCloseForStyledModal,
+    buildModalCloseButtonHtml,
+    buildS1pDialogContentClassName,
+    buildS1pModalSurfaceClassName,
+    buildSettingsSecondaryModalClassName,
+    clearLocalAutoSyncSchedulingForManualOverride,
+    closeS1pModalSurface,
+    createAdvancedConfirmationModal: (...args) => createAdvancedConfirmationModal(...args),
+    createS1pModalBackdropClickGuard,
+    extractUidFromProfileHref,
+    getActiveSyncLockSnapshot,
+    getDefaultManualSyncIntentCoordinatorRef,
+    getManualSyncIntentBoundaryDeferred,
+    getS1pLayoutViewportWidth,
+    getS1pSyncSystem,
+    getSettings,
+    getSyncExecutionSettlementDepth,
+    handleForcePull,
+    handleForcePush,
+    hasAnyActiveSyncLock,
+    isManualSyncActionBusy,
+    isS1pReducedMotionPreferred,
+    isSettingsSecondaryGlassContext,
+    mountS1pModalSurface,
+    normalizeManualSyncIntent,
+    normalizeNumericId,
+    normalizeS1pSyncTokenExpiryDate,
+    recoverPendingAutoSyncIfNeeded,
+    refreshAutoSyncIndicatorRuntimeDisplay,
+    refreshSinglePostActions: (...args) => refreshSinglePostActions(...args),
+    resolveS1pModalSurfaceContext,
+    s1pNewDiagnosticOperation,
+    s1pObserveSyncLocks,
+    s1pReadSyncLockEvidence,
+    s1pRecordDiagnosticEvent,
+    sanitizeSubtitleHtml,
+    setAutoSyncIndicatorPendingState,
+    setCustomTooltip,
+    setDefaultManualSyncIntentCoordinatorRef,
+    setManualSyncIntentBoundaryDeferred,
+    setManualSyncIntentBoundaryHandler,
+    setManualSyncPriorityGateEvaluator,
+    setSanitizedIconHtml,
+    unbindEscCloseForStyledModal,
+  });
+
+
+  const {
+    createManagementModal,
+  } = createUiSettingsModalModule({
+    AUTO_SYNC_INDICATOR_PHASE_IDLE,
+    BOOKMARK_PANEL_PREVIEW_MAX_LENGTH,
+    IMAGE_PREVIEW_DEFAULT_HEIGHT,
+    IMAGE_PREVIEW_DEFAULT_WIDTH,
+    IMAGE_PREVIEW_LIMIT_MAX,
+    IMAGE_PREVIEW_LIMIT_MIN,
+    LINK_OPEN_MODE_HELP_TOOLTIP_CONFIG,
+    LINK_OPEN_MODE_HELP_TOOLTIP_TEXT,
+    LOCAL_IMPORT_ORIGIN_USER_JSON,
+    NARROW_SCREEN_MAX_WIDTH_PX,
+    NATIVE_BLACKLIST_VIEW_URL,
+    OPEN_IN_NEW_TAB_CONTROL_CONFIGS,
+    REMOTE_SYNC_AUTH_REJECTED_CODE,
+    S1P_DEBUG_ENTRY_QUICK_ACCESS,
+    S1P_FIRST_LEVEL_GLASS_SETTINGS_PRESET_CLASS,
+    S1P_IMAGE_VIEWER_DEFAULT_ZOOM_SCALE_DEFAULT_PERCENT,
+    S1P_IMAGE_VIEWER_DEFAULT_ZOOM_SCALE_MAX_PERCENT,
+    S1P_IMAGE_VIEWER_DEFAULT_ZOOM_SCALE_MIN_PERCENT,
+    S1P_IMAGE_VIEWER_WHEEL_MODE_SCROLL,
+    S1P_IMAGE_VIEWER_WHEEL_MODE_ZOOM,
+    S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_DEFAULT_PERCENT,
+    S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_MAX_PERCENT,
+    S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_MIN_PERCENT,
+    S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_DEFAULT_PERCENT,
+    S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_MAX_PERCENT,
+    S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_MIN_PERCENT,
+    SCRIPT_RELEASE_DATE,
+    SCRIPT_VERSION,
+    SVG_ICON_CHECK,
+    SVG_ICON_EXTERNAL_LINK,
+    SVG_ICON_EYE,
+    SVG_ICON_EYE_SLASH,
+    SVG_ICON_GRID,
+    SVG_ICON_HELP_CIRCLE,
+    SVG_ICON_SEARCH,
+    SVG_ICON_X_CIRCLE,
+    SYNC_AUTO_CHECK_MODE_HELP_TOOLTIP_CONFIG,
+    SYNC_AUTO_CHECK_MODE_HELP_TOOLTIP_TEXT,
+    SYNC_BASELINE_STATE_KEY,
+    VERSION_HOVER_REVEAL_MS,
+    addProgressJumpButtons: (...args) => addProgressJumpButtons(...args),
+    applyGlobalLinkBehavior,
+    applyImageSizeLimits,
+    applyInterfaceCustomizations,
+    applyNuxSegmentedContrastFix,
+    applyNuxSettingsScrollbarThemeFix,
+    applyNuxTransitionIsolationFix,
+    applyNuxVineTabToneFix,
+    applySettingsRuntimeEffectsForPaths,
+    applyUserThreadBlocklist,
+    bindEscCloseForStyledModal,
+    blockUser,
+    buildFirstLevelGlassClassName,
+    buildModalCloseButtonHtml,
+    buildS1pDialogContentClassName,
+    buildS1pFullscreenModalClassName,
+    buildS1pModalSurfaceClassName,
+    buildSettingsModalSearchHighlightRegex,
+    clearAutoSyncConflictPause,
+    clearAutoSyncRuntimeQueue,
+    clearPendingAutoSyncRequest,
+    clearPendingCleanupInfo,
+    clearRemoteProbeState,
+    clearSettingsModalEscKeydownHandler,
+    closeS1pLayeredModalWithSequence,
+    closeS1pModalSurface,
+    collectChangedSettingPaths,
+    createAdvancedConfirmationModal: (...args) => createAdvancedConfirmationModal(...args),
+    createConfirmationModal,
+    createInputModal,
+    createReadingProgressDetailModal,
+    createS1pModalBackdropClickGuard,
+    defaultSettings,
+    dismissExistingConfirmModal,
+    escapeAttr,
+    escapeHTML,
+    exportLocalData,
+    fetchRemoteData,
+    filterSettingsModalBlockedPostThreadGroups,
+    filterSettingsModalBlockedUserIds,
+    filterSettingsModalBookmarkItemsByKeywords,
+    filterSettingsModalManualThreadIds,
+    filterSettingsModalTagItems,
+    formatDate,
+    getActiveAutoSyncConflictPause,
+    getBlockedPosts,
+    getBlockedThreads,
+    getBlockedUsers,
+    getBookmarkedReplies,
+    getDynamicallyHiddenThreads,
+    getS1pPageEnhancementProjection,
+    getS1pSyncSystem,
+    getS1pTokenExpiryDaysLeft,
+    getS1pUiTemplate,
+    getSettings,
+    getSettingsForWrite,
+    getSettingsModalCrossTabSyncController,
+    getSettingsModalSearchKeywords,
+    getTitleFilterRules,
+    getUserTags,
+    gmRequestWithTimeout,
+    handleForcePull,
+    handleForcePush,
+    hasComparableValueChanged,
+    hasSyncedSettingsChanged,
+    hideBlockedPosts,
+    hideBlockedThreads,
+    hideBlockedUserNotifications,
+    hideBlockedUserQuotes,
+    hideBlockedUserRatings,
+    hideBlockedUsersPosts,
+    hideThreadsByTitleKeyword,
+    highlightSettingsModalSearchMatches,
+    highlightTextInNode,
+    importLocalData,
+    initializeNavbar,
+    isLanSyncTransportActive,
+    isObjectRecord,
+    isS1pReducedMotionPreferred,
+    mountS1pModalSurface,
+    moveTabSlider,
+    normalizeBoundedIntegerValue,
+    normalizeCustomNavLinks,
+    normalizeS1pImageViewerDefaultZoomScalePercent,
+    normalizeS1pImageViewerWheelMode,
+    normalizeS1pSyncTokenExpiryDate,
+    normalizeUsernameInput,
+    openTokenExpiryConfigModal,
+    refreshAllAuthiActions: (...args) => refreshAllAuthiActions(...args),
+    refreshDocumentTitle,
+    refreshSinglePostActions: (...args) => refreshSinglePostActions(...args),
+    refreshUserPostsOnPage,
+    removeProgressJumpButtons,
+    resetAutoSyncFailureState,
+    resolveBookmarkContentFields,
+    resolveS1pModalSurfaceContext,
+    resolveUidByUsername,
+    restoreManagedVisibilityAfterDataImport,
+    runS1pLayeredModalOpenSequence,
+    s1pFetchGistMirrorStatus,
+    s1pLanStartWaitLoop,
+    s1pLanStopWaitLoop,
+    s1pRunGistMirrorOnHub,
+    s1pSaveGistMirrorConfig,
+    s1pSettingsSemantics,
+    sanitizeRecordObject,
+    saveBlockedThreads,
+    saveBlockedUsers,
+    saveBookmarkedReplies,
+    saveReadProgress,
+    saveSettings,
+    saveTitleFilterRules,
+    saveUserTags,
+    scheduleTabSliderSync,
+    setAutoSyncIndicatorResolvedPhase,
+    setCustomTooltip,
+    setDynamicallyHiddenThreads,
+    setNestedValue,
+    setSanitizedIconHtml,
+    setSettingsModalCrossTabSyncController,
+    setSettingsModalEscKeydownHandler,
+    setTemplateTooltip,
+    showMessage,
+    showUserBlockResultMessage,
+    syncS1pRangeInputProgress,
+    toggleDebugUnifiedPanel,
+    unblockPost,
+    unblockThread,
+    unblockThreadsByUser,
+    unblockUser,
+    updateLastSyncTimeDisplay,
+  });
 
   const {
     getCurrentThreadId,
