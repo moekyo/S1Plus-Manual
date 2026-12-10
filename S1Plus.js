@@ -25,7 +25,8 @@
 // ==/UserScript==
 
 (function () {
-  "use strict";
+'use strict';
+
   // 记录脚本主体开始执行的时刻（performance.now 以 navigationStart 为原点）。
   // 只读内存时间，不触碰 DOM/GM 存储，保证验证页早退路径仍是零副作用。
   const s1pBootstrapStartedAtMs =
@@ -79,7 +80,7 @@
     return;
   }
 
-  const SCRIPT_VERSION = "7.2.6";
+const SCRIPT_VERSION = "7.2.6";
   const SCRIPT_RELEASE_DATE = "2026-12-02";
   // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区，一次点击即可打开；
   // 发布产物由 scripts/build-release-artifact.js 把这里翻成 false，回落到原来的
@@ -49227,4 +49228,5 @@
   if (!IS_S1P_TEST_MODE) {
     runS1PlusInitializer();
   }
+
 })();
