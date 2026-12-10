@@ -124,7 +124,7 @@ src/ui-lib/            8  settings-modal / dialogs / manual-sync / popovers
 | 1 | **真机观察期**（性能与稳定性） | 拆分后未在真实论坛跑过任何时长 | 按 `performance-and-modularization-plan.md` §2.5 观察期执行，重点看控制台 `S1 Plus: 初始化失败 (phase): …`（deps 缺项的唯一真机症状） |
 | 2 | **设置弹窗逐页签** | 需真实 DOM 与真实数据 | 通用/屏蔽/标签/书签/进度/同步/外观/关于，逐页签开一遍；同步页签的 token 过期日期选择器可开可回填 |
 | 3 | **浮层与瞬态 UI** | 同上 | 通用提示浮层、标签浮层、toast、楼层按钮、阅读进度跳转、浮动控件 |
-| 4 | **WAF 验证页行为** | 能否在发帖页稳定触发验证不可控 | 验证页 `s1p-` 节点必须为 0 且滑块可通过；**发帖页触发验证时 S1Plus 必须仍在运行**（这条从未覆盖） |
+| 4 | **WAF 验证页行为** | 能否在发帖页稳定触发验证不可控 | 验证页 `s1p-` 节点必须为 0 且滑块可通过；**发帖页触发验证时 S1Plus 必须仍在运行**（这条从未覆盖）。另：CDN 限流 403 页（`Denied by http_ratelimit`）现已由守卫跳过，真机尚未复验 |
 | 5 | **`@require` 真实链路** | `<LIB_ID>` 仍是占位符 | 建 Greasy Fork Library 拿数字 ID 后回填，确认 `@require` 能真拉到库 |
 | 6 | **Greasy Fork 审核** | 未发布 | 拿到 `<LIB_ID>` 后按 `userscript-release` skill 走一遍 |
 | 7 | **首屏性能基线（Phase 4/5 之后）** | Phase 3 之后未再取 `bootstrap_ready` | 从调试面板导出诊断，对比 `scriptStartMs` / `moduleLoadMs` / `tmInjectDelayMs` 是否仍在 Phase 2 的量级 |
@@ -163,6 +163,7 @@ npm run build:check          # 确认产物与 src/ 一致
 
 | 症状 | 根因 | 提交 |
 |---|---|---|
+| 连续硬刷新后论坛返回 `403 / Denied by http_ratelimit` | 阿里云 WAF 的 IP 限流，与脚本逻辑无关；但原守卫只认滑块验证页，脚本会在该页继续初始化（含 auto-sign 的论坛请求），可能延长封禁 | 已修：守卫增加限流/封禁页识别（仅在 `!hasForumShell` 前提下匹配正文标记或 403 标题），并补 4 条 `test-waf-challenge-skip.js` 用例 |
 | 点「设置」后 DevTools 停在 `setSettingsModalCrossTabSyncController` | `settingsModalCrossTabSyncController` 在 `src/main/core-data/settings.js` 是模块内 `let`，但模块把它**当值**返回；入口解构成 `const`，setter 赋值 → `TypeError: Assignment to constant variable`。Phase 4.4 引入，静态文本绊线与 70 个测试都看不见 | 已修：模块改为导出 `get`/`set` 访问器；新增 `scripts/check-module-mutability.js` 并接入 `test-src-artifact-sync.js` 与 `check-release-artifact.js` |
 
 > **教训**：模块出口凡是内部可变的 `let`，一律 `getX()` / `setX(v)`，**永远不要直接返回值**。

@@ -71,6 +71,17 @@
       if (title.includes("滑动验证")) {
         return true;
       }
+      // 论坛 CDN（阿里云 WAF）的限流/封禁页也是「非论坛内容的独立页面」：
+      // 它没有论坛外壳、没有滑块容器，若不在这里退出，脚本会继续在被封页面上初始化
+      // （其中 auto-sign 会向论坛发请求），可能延长封禁窗口。
+      // 安全性：走到这里已经确认 `!hasForumShell`，真实论坛页不会命中。
+      const blockedPageText = String(doc.body?.textContent || "").slice(0, 2000);
+      if (
+        /Denied by http_ratelimit|Sorry, you have been blocked/i.test(blockedPageText) ||
+        /^403\b/.test(title)
+      ) {
+        return true;
+      }
     } catch (error) {
       return false;
     }

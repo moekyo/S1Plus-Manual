@@ -249,12 +249,13 @@ const runTests = () => {
     selectors = [],
     title = "",
     bodyId = "",
+    bodyText = "",
   } = {}) => {
     const idSet = new Set(ids);
     const selectorSet = new Set(selectors);
     return {
       title,
-      body: { id: bodyId },
+      body: { id: bodyId, textContent: bodyText },
       getElementById: (id) => (idSet.has(id) ? { id } : null),
       querySelector: (sel) => {
         for (const candidate of selectorSet) {
@@ -318,6 +319,38 @@ const runTests = () => {
     "should detect standalone 滑动验证 title without forum shell"
   );
 
+  // Positive cases: CDN rate-limit / blocked standalone pages (Aliyun WAF 403)
+  assert.equal(
+    isS1pStandaloneVerificationPage(
+      makeMockDoc({
+        title: "STAGE1st",
+        bodyText:
+          "403\nSorry, you have been blocked\nDenied by http_ratelimit\nRequestID: abc\nRuleID: 23816383",
+      })
+    ),
+    true,
+    "should detect Aliyun http_ratelimit blocked page by body text"
+  );
+  assert.equal(
+    isS1pStandaloneVerificationPage(
+      makeMockDoc({
+        title: "STAGE1st",
+        bodyText: "Sorry, you have been blocked",
+      })
+    ),
+    true,
+    "should detect blocked page by the Sorry-you-have-been-blocked marker"
+  );
+  assert.equal(
+    isS1pStandaloneVerificationPage(
+      makeMockDoc({
+        title: "403 Forbidden",
+      })
+    ),
+    true,
+    "should detect blocked page by a 403 title without forum shell"
+  );
+
   // Negative cases: real Stage1st forum pages (must not be skipped)
   assert.equal(
     isS1pStandaloneVerificationPage(
@@ -333,6 +366,17 @@ const runTests = () => {
     ),
     false,
     "must not skip real forum page with body#nv_forum even when verification markers and title match"
+  );
+  assert.equal(
+    isS1pStandaloneVerificationPage(
+      makeMockDoc({
+        ids: ["hd"],
+        title: "STAGE1st",
+        bodyText: "Denied by http_ratelimit Sorry, you have been blocked",
+      })
+    ),
+    false,
+    "must not skip a page with forum shell even when body text looks like a rate-limit page"
   );
   assert.equal(
     isS1pStandaloneVerificationPage(
