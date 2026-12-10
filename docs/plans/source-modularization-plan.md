@@ -122,7 +122,7 @@ src/
 - **实测结果**：
   - `src/ui-lib/index.js` 从 14,626 行降至 **927 行**（净减 **13,699 行 / -93.7%**），收口为纯 12 组解构 + 8 模块装配入口；
   - 产物字符变化：`S1Plus-UI.lib.js` 为 **566,618 字符 / 587,071 字节**（较拆前 536,558 字符增 **+30,060 字符 / +5.60%**，距 `2,097,152` 上限余量 **1,530,534 字符 / 73.0%**）；`S1Plus.js` 维持 **1,753,547 字符 / 1,817,108 字节**（余量 **343,605 字符 / 16.4%**）；
-  - 校验全绿：`tests/test-ui-lib-contract.js`（A1–A4 / B1 全通过，对外严格 1 个顶层声明）、`scripts/check-module-boundaries.js`（**32 个已抽离模块 0 违规**）、`scripts/check-top-level-scope.js`、`scripts/check-release-artifact.js --check-libs-only`、`tests/check-sync-architectural-invariants.js`（INV-1..INV-5）、AST `TemplateElement` 双产物零差异（`S1Plus.js` 1,296/1,296、`S1Plus-UI.lib.js` 706/706）、`scripts/bench-hotspots.js`（speedup 2.83× / styleRecalcTriggers 1 / templateCreations 0）、**70 / 70** 全量测试通过。
+  - 校验全绿：`tests/test-ui-lib-contract.js`（A1–A4 / B1 全通过，对外严格 1 个顶层声明）、`scripts/check-module-boundaries.js`（**32 个已抽离模块 0 违规**）、`scripts/check-top-level-scope.js`、`scripts/check-release-artifact.js --check-libs-only`（完整发布门禁 `scripts/check-release-artifact.js` 已通过 `S1Plus-UI.lib.js` 首行元数据块与体积校验，仅在 `<LIB_ID>` 占位符处按设计停驻，拿到真实 `<LIB_ID>` 后可全量通过）、`tests/test-src-artifact-sync.js`（新增双产物首行 `==UserScript==` 元数据块与 UI 库 `@grant/@resource/@match` 禁令断言）、`tests/check-sync-architectural-invariants.js`（INV-1..INV-5）、AST `TemplateElement` 双产物零差异（`S1Plus.js` 1,296/1,296、`S1Plus-UI.lib.js` 706/706）、`scripts/bench-hotspots.js`（speedup ~2.7–2.8× / styleRecalcTriggers 1 / templateCreations 0）、**70 / 70** 全量测试通过。
 
 ### Phase 6（长期渐进，可选）：测试方式演进
 - 后续新增或改造模块时，优先直接 `import` `src/` 下的模块编写纯单元测试，不再往 `tests/s1plus-test-hooks.js` 新增字符串注入钩子。

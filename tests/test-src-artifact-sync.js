@@ -21,7 +21,7 @@ assert.equal(
   `scripts/build-src.mjs --check failed:\n${buildCheck.stderr || buildCheck.stdout}`
 );
 
-// 1b. Verify all extracted modules under src/shared/ and src/main/ declare or import every non-global identifier.
+// 1b. Verify all extracted modules under src/shared/, src/main/, and src/ui-lib/ declare or import every non-global identifier.
 const boundaryCheck = spawnSync(
   process.execPath,
   ["scripts/check-module-boundaries.js"],
@@ -32,6 +32,22 @@ assert.equal(
   0,
   `scripts/check-module-boundaries.js failed:\n${boundaryCheck.stderr || boundaryCheck.stdout}`
 );
+
+// 1c. Verify both generated artifacts start with // ==UserScript== metadata block on line 1,
+//     and S1Plus-UI.lib.js metadata contains no forbidden @grant/@resource/@match directives.
+const metadataBlockRe = /^\/\/ ==UserScript==[\s\S]*?\/\/ ==\/UserScript==\r?\n/;
+for (const artifactFile of ["S1Plus.js", "S1Plus-UI.lib.js"]) {
+  const content = fs.readFileSync(path.join(repoRoot, artifactFile), "utf8");
+  const match = content.match(metadataBlockRe);
+  assert.ok(match, `${artifactFile} 元数据块必须位于文件首行`);
+  if (artifactFile === "S1Plus-UI.lib.js") {
+    assert.doesNotMatch(
+      match[0],
+      /^\/\/ @(?:grant|resource|match)\b/m,
+      "S1Plus-UI.lib.js 元数据块禁止包含 @grant/@resource/@match"
+    );
+  }
+}
 
 // 2. Verify 4-way version lock across source-of-truth files:
 //    src/main/header.txt (@version + @require), src/ui-lib/header.txt (@version),

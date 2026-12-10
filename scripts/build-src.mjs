@@ -32,6 +32,9 @@ const createWatchExtraFilesPlugin = (extraRelPaths) => ({
   },
 });
 
+const USERSCRIPT_METADATA_BLOCK_RE =
+  /^\/\/ ==UserScript==[\s\S]*?\/\/ ==\/UserScript==\r?\n/;
+
 const createUiLibScopeWrapPlugin = () => ({
   name: "s1p-ui-lib-scope-wrap",
   renderChunk(code) {
@@ -45,12 +48,19 @@ const createUiLibScopeWrapPlugin = () => ({
     const headerDocAnchor = "/**\n * S1 Plus UI Library";
     const docIdx = code.indexOf(headerDocAnchor);
     const splitIdx = docIdx !== -1 && docIdx < fnIdx ? docIdx : fnIdx;
-    const hoisted = code.slice(0, splitIdx).trim();
-    if (!hoisted) return null;
+    const leading = code.slice(0, splitIdx);
+    const bannerMatch = USERSCRIPT_METADATA_BLOCK_RE.exec(leading);
+    const bannerBlock = bannerMatch ? bannerMatch[0] : "";
+    const hoistedBody = leading.slice(bannerBlock.length).trim();
+    if (!hoistedBody) return null;
     const docAndSig = code.slice(splitIdx, fnIdx + fnAnchor.length);
     const rest = code.slice(fnIdx + fnAnchor.length);
+    const wrapped = `${bannerBlock}${bannerBlock ? "\n" : ""}${docAndSig}\n${hoistedBody}\n\n${rest}`;
+    if (bannerBlock && !USERSCRIPT_METADATA_BLOCK_RE.test(wrapped)) {
+      throw new Error("S1Plus-UI.lib.js output missing leading userscript metadata block");
+    }
     return {
-      code: `${docAndSig}\n${hoisted}\n\n${rest}`,
+      code: wrapped,
       map: null,
     };
   },
@@ -117,6 +127,9 @@ const getBuildTargets = () => [
 ];
 
 const validateOutputCode = (name, code) => {
+  if (!USERSCRIPT_METADATA_BLOCK_RE.test(code)) {
+    throw new Error(`${name} must start with // ==UserScript== metadata block on line 1`);
+  }
   if (/sourceMappingURL|sourceURL/.test(code)) {
     throw new Error(`${name} contains forbidden sourceMappingURL/sourceURL directive`);
   }
