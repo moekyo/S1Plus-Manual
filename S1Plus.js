@@ -2236,6 +2236,43 @@ const createEditorPasteModule = ({
   };
 };
 
+// --- [新增] 悬浮控件管理器 ---
+const createFloatingControlsManager = ({
+  getSettings,
+  createCustomFloatingControls,
+  floatingControlsInteractionCleanupMap,
+}) => {
+  const manageFloatingControls = () => {
+    const settings = getSettings();
+    const shouldEnableEnhancedControls =
+      settings.enableGeneralSettings === true &&
+      settings.enhanceFloatingControls === true;
+    // 根据设置，切换body上的class，从而激活不同的CSS规则
+    document.body.classList.toggle(
+      "s1p-enhanced-controls-active",
+      shouldEnableEnhancedControls
+    );
+
+    if (shouldEnableEnhancedControls) {
+      // 如果设置为开启，则调用创建函数（它内部有防重复机制）
+      createCustomFloatingControls();
+    } else {
+      // 如果设置为关闭，则确保移除脚本创建的控件
+      const existingWrapper = document.getElementById("s1p-floating-controls-wrapper");
+      if (existingWrapper instanceof HTMLElement) {
+        const cleanupInteraction =
+          floatingControlsInteractionCleanupMap.get(existingWrapper);
+        if (typeof cleanupInteraction === "function") {
+          cleanupInteraction();
+        }
+        existingWrapper.remove();
+      }
+    }
+  };
+
+  return { manageFloatingControls };
+};
+
 const SCRIPT_VERSION = "7.2.6";
   const SCRIPT_RELEASE_DATE = "2026-12-02";
   // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区，一次点击即可打开；
@@ -46985,34 +47022,11 @@ const SCRIPT_VERSION = "7.2.6";
     createCustomFloatingControls,
   } = s1pUiModule;
   /*__S1P_TEST_HOOK_11__*/
-  // --- [新增] 悬浮控件管理器 ---
-  const manageFloatingControls = () => {
-    const settings = getSettings();
-    const shouldEnableEnhancedControls =
-      settings.enableGeneralSettings === true &&
-      settings.enhanceFloatingControls === true;
-    // 根据设置，切换body上的class，从而激活不同的CSS规则
-    document.body.classList.toggle(
-      "s1p-enhanced-controls-active",
-      shouldEnableEnhancedControls
-    );
-
-    if (shouldEnableEnhancedControls) {
-      // 如果设置为开启，则调用创建函数（它内部有防重复机制）
-      createCustomFloatingControls();
-    } else {
-      // 如果设置为关闭，则确保移除脚本创建的控件
-      const existingWrapper = document.getElementById("s1p-floating-controls-wrapper");
-      if (existingWrapper instanceof HTMLElement) {
-        const cleanupInteraction =
-          floatingControlsInteractionCleanupMap.get(existingWrapper);
-        if (typeof cleanupInteraction === "function") {
-          cleanupInteraction();
-        }
-        existingWrapper.remove();
-      }
-    }
-  };
+  const { manageFloatingControls } = createFloatingControlsManager({
+    getSettings,
+    createCustomFloatingControls,
+    floatingControlsInteractionCleanupMap,
+  });
 
   const cleanupOldReadProgress = async () => {
     const settings = getSettings();
