@@ -11,7 +11,22 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { rollup, watch } from "rollup";
+
+// `rollup` 是 devDependency，且 `node_modules/` 已被 gitignore。新克隆或刚切分支时
+// 没装依赖会报一条 15 行的 ESM 堆栈；这里先拦住它，直接告诉人该怎么办。
+const loadRollup = async () => {
+  try {
+    return await import("rollup");
+  } catch (error) {
+    console.error(
+      "[build-src] 缺少构建依赖 rollup。请在仓库根目录运行 `npm install` 后重试。"
+    );
+    console.error(`[build-src] 原始错误：${error.message}`);
+    process.exit(1);
+  }
+};
+
+const { rollup, watch } = await loadRollup();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

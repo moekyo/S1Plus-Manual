@@ -40,6 +40,7 @@ Do not preload every document below. Pick the smallest relevant source after ins
 ## Common Commands
 
 ```bash
+npm install            # 首次克隆/切分支后缺 rollup 时先跑这个（node_modules 已 gitignore）
 npm run build
 npm run build:check
 node tests/test-src-artifact-sync.js

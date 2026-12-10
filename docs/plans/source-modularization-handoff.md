@@ -144,8 +144,12 @@ src/ui-lib/            8  settings-modal / dialogs / manual-sync / popovers
 
 ```bash
 git switch refactor/source-modularization
-npm run build:check          # 先确认产物与 src/ 一致
+npm install                  # node_modules 已 gitignore；报「缺少 rollup」就跑这条
+npm run build:check          # 确认产物与 src/ 一致
 ```
+
+> `rollup` 是唯一 devDependency。`build-src.mjs` 与 `check-module-boundaries.js` 在缺依赖时会直接提示
+> 「请运行 `npm install`」，而不是抛 ESM 堆栈。
 
 然后在 Tampermonkey 里：
 

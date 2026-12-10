@@ -255,7 +255,16 @@ const findFreeIdentifiers = (ast, source) => {
 };
 
 const main = async () => {
-  const { parseAst } = await import("rollup/parseAst");
+  let parseAst;
+  try {
+    ({ parseAst } = await import("rollup/parseAst"));
+  } catch (error) {
+    console.error(
+      "[check-module-boundaries] 缺少构建依赖 rollup。请在仓库根目录运行 `npm install` 后重试。"
+    );
+    console.error(`[check-module-boundaries] 原始错误：${error.message}`);
+    process.exit(1);
+  }
   const targets = [
     ...collectJsFiles(path.join(repoRoot, "src/shared")),
     ...collectJsFiles(path.join(repoRoot, "src/main")).filter(
