@@ -114,11 +114,26 @@ const testSaveIsAfterCandidateValidation = () => {
   );
 };
 
+const extractArrowBlock = (source, anchor) => {
+  const start = source.indexOf(anchor);
+  if (start === -1) return "";
+  const openBrace = source.indexOf("{", start);
+  let depth = 0;
+  for (let i = openBrace; i < source.length; i++) {
+    if (source[i] === "{") depth += 1;
+    else if (source[i] === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(start, i + 2);
+    }
+  }
+  return "";
+};
+
 const testReminderActionsAreTruthful = () => {
-  const reminderBlock =
-    sourceCode.match(
-      /const checkTokenExpiry = \(\) => \{[\s\S]*?\n  \};\n\n  const S1P_INITIALIZATION_ERROR_LABEL_FIELD/
-    )?.[0] || "";
+  const reminderBlock = extractArrowBlock(
+    sourceCode,
+    "const checkTokenExpiry = () => {"
+  );
   assert.ok(reminderBlock, "Missing Token expiry reminder implementation.");
   assert.match(
     reminderBlock,

@@ -1,7 +1,7 @@
 # S1 Plus 源码层模块化拆分与 Rollup 可读构建方案
 
 - **日期**：2026-12-09
-- **状态**：**Phase 1 + Phase 2 已完成（`refactor/source-modularization` 分支），待进入 Phase 3**
+- **状态**：**Phase 1 + Phase 2 + Phase 3 已完成（`refactor/source-modularization` 分支），待进入 Phase 4**
 - **关联文档**：`docs/plans/performance-and-modularization-plan.md`、`docs/plans/p2-ui-lib-deps-inventory.md`
 - **适用范围**：`src/`（新增源码目录）、`S1Plus.js`、`S1Plus-UI.lib.js`、`package.json`、`scripts/build-src.mjs`、`scripts/check-release-artifact.js`、`tests/`
 
@@ -92,9 +92,10 @@ src/
 - 实际拆离：`src/shared/`（4 模块）→ `src/main/editor-paste/`（1,894 行）→ `src/main/floating-controls/`（36 行；悬浮控件主体 UI 已在 P2 迁入 `S1Plus-UI.lib.js`，主脚本仅剩 `manageFloatingControls` 调度入口）→ `src/main/theme/`（1,122 行）。
 - **实测结果**：`src/main/index.js` 从 49,148 行降至 45,952 行（净减 3,196 行，整文件相对拆前 49,231 行净减 3,279 行），全量测试（70/70，含新增 `test-src-artifact-sync.js`）与 `scripts/verify-pure-move.js` 纯搬迁校验通过。
 
-### Phase 3（2–3 天）：抽离中大型业务子系统
-- 拆离顺序：`src/main/debug/` → `src/main/navbar/` → `src/main/image-viewer/` → `src/main/page-effects/` → `src/main/init/`。
-- **原则**：纯搬迁与显式依赖导入，不在搬迁提交中夹带业务逻辑改写。
+### Phase 3（2–3 天）：抽离中大型业务子系统（✅ 已完成）
+- 实际拆离：`src/main/debug/index.js`（2,477 行）→ `src/main/navbar/index.js`（1,392 行）→ `src/main/image-viewer/index.js`（3,795 行）→ `src/main/page-effects/{scroll-guard,dom-effects,settings-semantics,projection}.js`（4 文件，共 2,262 行）→ `src/main/init/index.js`（1,059 行）。
+- **实测结果**：`src/main/index.js` 从 45,952 行降至 35,595 行（Phase 3 净减 10,357 行，累计相对拆前 49,231 行净减 13,636 行）；`S1Plus.js` 1,720,733 字符 / 1,784,294 字节（距 2,097,152 上限仍有 376,419 字符 / 17.9% 余量）；`S1Plus-UI.lib.js` 仍与拆前逐字节一致；AST `TemplateElement` 1,296/1,296 零差异；70/70 全量测试与 `scripts/bench-hotspots.js` 全绿。
+- **原则**：纯搬迁与显式依赖导入，不在搬迁提交中夹带业务逻辑改写（同步将 3 处依赖相邻函数名作切片终点的静态正则测试升级为平衡括号块提取，零断言削弱）。
 
 ### Phase 4（3–4 天）：抽离核心数据与同步引擎（高不变量区）
 - 拆出 `src/main/core-data/` 与 `src/main/sync/`（锁、心跳、生命周期围栏、基线与派生需求、传输层、调度器、引擎与 Facade）。
