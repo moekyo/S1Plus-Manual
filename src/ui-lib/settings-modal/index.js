@@ -1,12 +1,11 @@
 export const createUiSettingsModalModule = ({
+  getS1pStaticIcon,
   AUTO_SYNC_INDICATOR_PHASE_IDLE,
-  BOOKMARK_PANEL_PREVIEW_MAX_LENGTH,
   IMAGE_PREVIEW_DEFAULT_HEIGHT,
   IMAGE_PREVIEW_DEFAULT_WIDTH,
   IMAGE_PREVIEW_LIMIT_MAX,
   IMAGE_PREVIEW_LIMIT_MIN,
   LINK_OPEN_MODE_HELP_TOOLTIP_CONFIG,
-  LINK_OPEN_MODE_HELP_TOOLTIP_TEXT,
   LOCAL_IMPORT_ORIGIN_USER_JSON,
   NARROW_SCREEN_MAX_WIDTH_PX,
   NATIVE_BLACKLIST_VIEW_URL,
@@ -28,13 +27,8 @@ export const createUiSettingsModalModule = ({
   SCRIPT_RELEASE_DATE,
   SCRIPT_VERSION,
   SVG_ICON_CHECK,
-  SVG_ICON_EXTERNAL_LINK,
   SVG_ICON_EYE,
   SVG_ICON_EYE_SLASH,
-  SVG_ICON_GRID,
-  SVG_ICON_HELP_CIRCLE,
-  SVG_ICON_SEARCH,
-  SVG_ICON_X_CIRCLE,
   SYNC_AUTO_CHECK_MODE_HELP_TOOLTIP_CONFIG,
   SYNC_AUTO_CHECK_MODE_HELP_TOOLTIP_TEXT,
   SYNC_BASELINE_STATE_KEY,
@@ -171,6 +165,13 @@ export const createUiSettingsModalModule = ({
   unblockUser,
   updateLastSyncTimeDisplay,
 }) => {
+  const BOOKMARK_PANEL_PREVIEW_MAX_LENGTH = 150;
+  const LINK_OPEN_MODE_HELP_TOOLTIP_TEXT = "查看各分类的适用范围";
+  const SVG_ICON_HELP_CIRCLE = getS1pStaticIcon("SVG_ICON_HELP_CIRCLE");
+  const SVG_ICON_EXTERNAL_LINK = getS1pStaticIcon("SVG_ICON_EXTERNAL_LINK");
+  const SVG_ICON_SEARCH = getS1pStaticIcon("SVG_ICON_SEARCH");
+  const SVG_ICON_X_CIRCLE = getS1pStaticIcon("SVG_ICON_X_CIRCLE");
+  const SVG_ICON_GRID = getS1pStaticIcon("SVG_ICON_GRID");
   const createManagementModal = () => {
     const settingsModalTabDefinitions = [
       { key: "general-settings", label: "通用设置" },

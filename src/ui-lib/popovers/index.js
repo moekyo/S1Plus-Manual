@@ -1,19 +1,8 @@
 export const createUiPopoversModule = ({
-  DEFAULT_GENERIC_TOOLTIP_BEHAVIOR,
   DEFAULT_TOOLBAR_TOOLTIP_DELAY_MS,
-  GENERIC_TOOLTIP_ANCHOR_HEALTHCHECK_MS,
-  GENERIC_TOOLTIP_GAP_PX,
-  GENERIC_TOOLTIP_KIND_COMPACT,
-  GENERIC_TOOLTIP_KIND_DOC,
-  GENERIC_TOOLTIP_KIND_OVERFLOW,
-  GENERIC_TOOLTIP_POSITION_SIDE,
   GENERIC_TOOLTIP_TARGET_SELECTOR,
-  GENERIC_TOOLTIP_TEMPLATE_WIDTH_CACHE_LIMIT,
-  GENERIC_TOOLTIP_VIEWPORT_PADDING_PX,
-  LINK_OPEN_MODE_TOOLTIP_TEMPLATE,
   LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
   SVG_ICON_CHECK,
-  SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE,
   SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID,
   applyPostToolbarPopupScope,
   getS1pLayoutViewportHeight,
@@ -25,6 +14,104 @@ export const createUiPopoversModule = ({
   setSanitizedIconHtml,
   showMessage,
 }) => {
+  const GENERIC_TOOLTIP_VIEWPORT_PADDING_PX = 10;
+  const GENERIC_TOOLTIP_GAP_PX = 8;
+  const GENERIC_TOOLTIP_KIND_COMPACT = "compact";
+  const GENERIC_TOOLTIP_KIND_OVERFLOW = "overflow";
+  const GENERIC_TOOLTIP_KIND_DOC = "doc";
+  const GENERIC_TOOLTIP_POSITION_FLOATING = "floating";
+  const GENERIC_TOOLTIP_POSITION_SIDE = "side";
+  const GENERIC_TOOLTIP_TEMPLATE_WIDTH_CACHE_LIMIT = 24;
+  const GENERIC_TOOLTIP_ANCHOR_HEALTHCHECK_MS = 160;
+  const DEFAULT_GENERIC_TOOLTIP_BEHAVIOR = Object.freeze({
+    position: GENERIC_TOOLTIP_POSITION_FLOATING,
+    waitForFonts: false,
+    preserveOnPopoverHover: false,
+    constrainHeight: false,
+    measureWidth: false,
+    hideOnPointerEventsNone: false,
+  });
+  const LINK_OPEN_MODE_TOOLTIP_TEMPLATE = [
+    {
+      title: "打开行为",
+      items: [
+        {
+          label: "关闭",
+          body: "当前页打开。",
+        },
+        {
+          label: "自动切换",
+          body: "新标签页打开并立即切换。",
+        },
+        {
+          label: "后台打开",
+          body: "新标签页打开但不切换。",
+        },
+      ],
+    },
+    {
+      title: "分类范围",
+      items: [
+        {
+          index: "1.",
+          label: "帖子/消息链接",
+          body: "帖子列表、消息提醒区域。",
+        },
+        {
+          index: "2.",
+          label: "阅读进度跳转",
+          body: "帖子列表里的阅读进度按钮。",
+        },
+        {
+          index: "3.",
+          label: "顶部导航/菜单链接",
+          body: "顶部导航、下拉菜单、用户栏。",
+        },
+        {
+          index: "4.",
+          label: "帖子详情页链接（含自动补链）",
+          body: "详情页楼层列表中的作者信息、正文、引用、自动补链等常规链接。",
+        },
+        {
+          index: "5.",
+          label: "其他论坛链接",
+          body: "其余未命中前述分类的论坛链接，如设置页侧栏。",
+        },
+      ],
+    },
+  ];
+  const SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE = [
+    {
+      title: "检查时机",
+      items: [
+        {
+          label: "关闭",
+          body: "关闭额外自动拉取检查；每日首次同步、手动同步和自动推送仍按各自开关运行。",
+        },
+        {
+          label: "每次加载",
+          body: "每次打开论坛页面时执行一次安全同步检查，响应最快，但检查频率也最高。",
+        },
+        {
+          label: "回到前台",
+          body: "页面首次可见、标签页回到前台或从后退缓存恢复时，先轻量探测云端；只有确认有更新才继续安全同步。",
+        },
+      ],
+    },
+    {
+      title: "区别说明",
+      items: [
+        {
+          label: "每次加载",
+          body: "适合希望打开页面就立刻校验云端状态的场景。",
+        },
+        {
+          label: "回到前台",
+          body: "更适合跨设备切换；持续可见页面的低频复查由同组子开关控制。",
+        },
+      ],
+    },
+  ];
   const initializeTaggingPopover = () => {
     let popover = document.getElementById("s1p-tag-popover-main");
     if (!popover) {

@@ -20,7 +20,6 @@ export const createUiDebugModule = ({
   isManualSyncActionBusy,
   BACKGROUND_SYNC_OWNER_ID,
   GLOBAL_SYNC_LOCK_KEY,
-  SVG_ICON_RESIZE_DIAGONAL,
   S1P_LAYERED_MODAL_BACKDROP_OPEN_CLASS,
   resetSyncDiagnostics,
   s1pFlushSyncTrace,
@@ -67,6 +66,7 @@ export const createUiDebugModule = ({
   createDatePicker,
   openTokenExpiryConfigModal,
 }) => {
+  const SVG_ICON_RESIZE_DIAGONAL = getS1pStaticIcon("SVG_ICON_RESIZE_DIAGONAL");
   // --- 全局调试控制台 ---
   const DEBUG_MODE = false;
   const DEBUG_UNIFIED_PANEL_ID = "s1p-debug-unified-panel";

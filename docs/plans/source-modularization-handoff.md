@@ -1,9 +1,9 @@
-# S1 Plus 源码模块化重构（Phase 1–5.7）交接总结
+# S1 Plus 源码模块化重构（Phase 1–6.1）交接总结
 
 - **日期**：2026-12-10
 - **分支**：`refactor/source-modularization`
-- **提交范围**：`bf9ea55`（拆分前基线）→ Phase 5.7 反向迁移提交
-- **状态**：Phase 1–5.7 代码全部完成，全部门禁绿；**未合入 `main`、未发布、未做真机观察**
+- **提交范围**：`bf9ea55`（拆分前基线）→ Phase 6.1 宽工厂瘦身提交
+- **状态**：Phase 1–6.1 代码全部完成，全部门禁绿；**未合入 `main`、未发布、未做真机观察**
 - **关联文档**：`docs/plans/source-modularization-plan.md`（实施方案与逐阶段数据）、`docs/plans/performance-and-modularization-plan.md` §2.5（观察期与合并门槛）
 
 ---
@@ -18,21 +18,21 @@
 
 ### 2.1 源码瘦身
 
-| 文件 | 拆分前 | 现在（Phase 5.7 后） | 变化 |
+| 文件 | 拆分前 | 现在（Phase 6.1 后） | 变化 |
 |---|---:|---:|---:|
-| `S1Plus.js`（产物） | 1,681,390 字符 | **1,402,335 字符** | **-279,055 / -16.60%** |
-| `S1Plus-UI.lib.js`（产物） | 536,558 字符 | **958,693 字符** | +422,135 / +78.67% |
-| `src/main/index.js`（真源） | 49,148 行 | **29,345 行** | **-19,803 / -40.3%** |
-| `src/ui-lib/index.js`（真源） | 14,625 行 | **1,286 行** | **-13,339 / -91.2%** |
+| `S1Plus.js`（产物） | 1,681,390 字符 | **1,393,642 字符** | **-287,748 / -17.11%** |
+| `S1Plus-UI.lib.js`（产物） | 536,558 字符 | **957,787 字符** | +421,229 / +78.51% |
+| `src/main/index.js`（真源） | 49,148 行 | **29,105 行** | **-20,043 / -40.8%** |
+| `src/ui-lib/index.js`（真源） | 14,625 行 | **1,168 行** | **-13,457 / -92.0%** |
 
-> Phase 1–5 拆分使主产物因装配脚手架略涨至 1,754,273 字符；Phase 5.5–5.7 陆续将 `editor-paste`、`navbar`、`image-viewer`、`debug` 四个模块反向迁入 `S1Plus-UI.lib.js`，主产物总计回收 **351,938 字符 / 353.9 KiB**，两份产物均位于 2 MiB 上限的 70% 与 48% 以内。
+> Phase 1–5 拆分使主产物因装配脚手架略涨至 1,754,273 字符；Phase 5.5–5.7 反向迁入 4 个模块、Phase 6.1 再做宽工厂瘦身（68 个仅库内使用的常量与图标直接内聚至库内），主产物总计回收 **360,631 字符**，且两份产物在 Phase 6.1 同步缩小，均位于 2 MiB 上限的 69% 与 48% 以内。
 
 ### 2.2 合规余量
 
 | 文件 | 字符 | 字节 | 字符余量（占比） | 字节余量（占比） |
 |---|---:|---:|---:|---:|
-| `S1Plus.js` | 1,402,335 | 1,455,750 | **694,817（33.1%）** | **641,402（30.6% / 626.4 KiB）** |
-| `S1Plus-UI.lib.js` | 958,693 | 989,610 | **1,138,459（54.3%）** | **1,107,542（52.8% / 1,081.6 KiB）** |
+| `S1Plus.js` | 1,393,642 | 1,446,273 | **703,510（33.5%）** | **650,879（31.0% / 635.6 KiB）** |
+| `S1Plus-UI.lib.js` | 957,787 | 989,466 | **1,139,365（54.3%）** | **1,107,686（52.8% / 1,081.7 KiB）** |
 
 **体积红线**：每阶段结束必须记录 `S1Plus.js` 余量；**余量跌破 250,000 字符时，暂停「纯搬迁 + 宽工厂」策略**，转为直接 ES 导出或真正的结构减重（已写入 `source-modularization-plan.md` Phase 4 硬门禁）。
 
@@ -50,17 +50,19 @@
 | 5.5 | `94317ca` | `editor-paste` + `navbar` 反向迁入 ui-lib + 库 AST 安全缩进 | **1,643,970**（-110,303） | **708,503** | **29,406** |
 | 5.6 | `a6611bb` | `image-viewer` 及弹窗原语反向迁入 ui-lib | **1,504,340**（-139,630） | **852,000** | **29,349** |
 | 5.7 | `66019e5` | `debug` 整块反向迁入 ui-lib（零拆分纯搬迁） | **1,402,335**（-102,005） | **958,693** | **29,345** |
+| — | `b0f454f` | 修复 A3 空扫门禁并补齐反向注入契约文档 | 1,402,335 | 958,693 | 29,345 |
+| 6.1 | 本次提交 | 宽工厂瘦身：68 个仅 ui-lib 使用的常量与图标内聚进库 | **1,393,642**（-8,693） | **957,787**（-906） | **29,105** |
 
-#### Phase 5.5–5.7 反向迁移说明与显式契约
-- **目标**：将稀缺的主产物额度挪向宽松的 `S1Plus-UI.lib.js`，三轮累计回收主产物 **351,938 字符 / 353.9 KiB**，主产物字节余量从 272.5 KiB 提升至 **626.4 KiB**。
+#### Phase 5.5–6.1 反向迁移与宽工厂瘦身说明
+- **目标**：将稀缺的主产物额度挪向宽松的 `S1Plus-UI.lib.js`，并在 Phase 6.1 清除冗余的跨产物透传，主产物字节余量从 272.5 KiB 提升至 **635.6 KiB**。
 - **导航栏反向回调契约（刻意分工 1）**：`lib/navbar` → `main.updateNavbarSyncButton` → `lib.requestNavbarLayoutReconcile` 存在一处调用期反向回调。`updateNavbarSyncButton` 强依赖留在主脚本的同步子系统 UI（`renderNavbarAutoSyncIndicator`、`renderNavbarPersistentSyncAlert`），因此刻意将「导航栏布局与溢出」放库、「导航栏同步按钮」留主脚本，并通过 `pageEffects.updateNavbarSyncButton` 注入（定义在 `createS1pUiModule` 调用前，无初始化期 TDZ）。后续若迁移同步按钮需先解耦同步状态指示器，切勿直接将两者同时搬迁导致隐式环。
 - **Modal 类名与关闭按钮构造契约（刻意分工 2）**：`buildModalCloseButtonHtml`、`buildS1pFullscreenModalClassName`、`buildSettingsSecondaryModalClassName`、`buildS1pDialogContentClassName` 刻意留在主脚本，并通过 `tooltipsAndModals` 注入给库内 `settings-modal` / `dialogs` / `image-viewer` 使用。原因是三个类名构造函数依赖主脚本启动期插值 `s1p-base-css` 的类名常量且被主脚本 `core-data/reading-progress.js` 共用，而 `buildModalCloseButtonHtml` 依赖主脚本的 `setCustomTooltip` 与 `setSanitizedIconHtml`。后续若要消除这组反向注入，需先抽离共享 CSS 类名常量并连同 `reading-progress` 弹窗一起收敛。
 - **跨产物与库内惰性包装通用规则**：主脚本中任何在 `createS1pUiModule(...)` 调用**之前**构造、又需要调用库导出符号的模块或对象（如 `dom-effects` 中的 `isPrimaryUnmodifiedClick`），以及库内先初始化模块回调后初始化模块（如 `settings-modal` 回调 `initializeNavbar`），一律使用 `(...args) => target(...args)` 惰性包装以规避初始化期 TDZ，不可擅自去掉。
 - **库产物缩进修复**：`scripts/build-src.mjs` 的 `createUiLibScopeWrapPlugin` 现通过 `rollup/parseAst` 对提升到 `createS1pUiModule` 内的模块声明补齐 2 空格缩进并跳过所有 `TemplateElement` 区间，保证 AST 模板字面量变更严格为 0，同时消除了函数体内的零缩进代码行。
-- **体积构成（避免误读成本）**：Phase 5.5 库产物 `566,618 → 708,503`（**+141,885 字符**）包含代码搬入 `+105,367` 与 AST 缩进 `+36,518`（纯格式）；主产物对应 `−110,303`。随后 Phase 5.6（`image-viewer`）与 Phase 5.7（`debug`）继续回收主产物 241,635 字符，主产物字符余量现已达 **33.1%**（694,817 字符 / 626.4 KiB）。
+- **体积构成（避免误读成本）**：Phase 5.5 库产物 `566,618 → 708,503`（**+141,885 字符**）包含代码搬入 `+105,367` 与 AST 缩进 `+36,518`（纯格式）；主产物对应 `−110,303`。随后 Phase 5.6（`image-viewer`）、Phase 5.7（`debug`）与 Phase 6.1（宽工厂瘦身）持续回收主产物，主产物字符余量现已达 **33.5%**（703,510 字符 / 635.6 KiB）。
 - **图片查看器与弹窗原语（Phase 5.6）**：`image-viewer` 内含的 8 个弹窗基础原语（`mountS1pModalSurface`、`closeS1pModalSurface`、`runS1pLayeredModalOpenSequence` 等）一并迁入库内首位置初始化，消除了原先从 main 传入 ui-lib 的 8 项依赖；`createDomEffectsModule` 对 `isPrimaryUnmodifiedClick` 采用延迟包装避免初始化期 TDZ。
 - **调试与诊断模块（Phase 5.7）**：原 `createDebugModule` 本身就在 `createS1pUiModule` 紧前位置调用且期间无导出被同步执行，因此实现了**零拆分整块纯搬迁**至 `src/ui-lib/debug/index.js`，同时移除了原先由 main 传入 ui-lib 的 5 项诊断依赖，并显式注入 `isS1pStandaloneVerificationPage` 满足 Hook 0。
-- **Phase 6 待办（宽工厂瘦身）**：`ui-lib/image-viewer`（62 依赖）与 `ui-lib/debug`（67 依赖）中约有 45 项在 `src/main/index.js` 仅定义一次并透传一次的纯常量/纯辅助（约 31 项 `S1P_IMAGE_VIEWER_*` 缩放与滚动常量，约 14 项 `S1P_UI_SHOWCASE_DATA`、`resetSyncDiagnostics`、`buildSyncDiagnosticsSummary` 等）。当前体积余量充裕，记入 Phase 6 顺手搬入库内，可再省约 135 行 / 5–6 KB plumbing，不单独开轮。
+- **宽工厂瘦身（Phase 6.1，已完成）**：将经核验仅由 `ui-lib` 消费的 **68 个纯常量与 `SVG_ICON_*`**（36 项 `image-viewer`、12 项 `popovers`、8 项 `reading-progress`、7 项 `settings-modal`、1 项 `debug`、4 项库内多模块共用常量/图标）直接迁入库内与对应叶子模块，复用已注入的 `getS1pStaticIcon`。结果：`createS1pUiModule` 注入键 A1 从 **394 → 327（-67）**，`image-viewer` 依赖 **62 → 27**，`popovers` **25 → 14**，`reading-progress` **38 → 30**，`settings-modal` **171 → 165**，`debug` **67 → 66**；主产物再减 **8,693 字符 / 9,477 B**，库产物亦因消除双层透传同步缩小 **906 字符 / 144 B**。被测试引用的 5 项（`SVG_ICON_EYE`、`SVG_ICON_EYE_SLASH`、`SYNC_AUTO_CHECK_MODE_HELP_TOOLTIP_*`、`SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID`）与插值到 `S1P_BASE_CSS_TOKEN_VALUES` 的 6 项动画/弹窗常量、`S1P_UI_SHOWCASE_DATA`（包装 `S1P_STATIC_DATA`）刻意留在 `main`。
 
 ### 2.4 模块清单（32 个已抽离模块）
 
@@ -100,7 +102,7 @@ src/ui-lib/           12  settings-modal / dialogs / manual-sync / popovers
 | `node scripts/check-module-boundaries.js` | **32 个模块**的自由标识符 ⊆ 本地声明 ∪ import ∪ 164 项全局白名单 | 出现隐式跨模块引用（Rollup scope hoisting 会静默放行） |
 | `node scripts/check-release-artifact.js` | 完整发布门禁（元数据块、`@version` 一致、`<LIB_ID>`、禁 minify 特征、体积、顶层声明） | 当前**按设计**停在 `<LIB_ID>` 占位符 |
 | `node scripts/check-release-artifact.js --check-libs-only` | 跳过 `<LIB_ID>` 与主脚本发布约束，只查库契约与语法 | 库结构被破坏 |
-| `node tests/test-ui-lib-contract.js` | A1（394 项）/ A2（95）/ A3（12，含非空断言）/ A4（3329）/ B1（19） | 库对外接口契约漂移 |
+| `node tests/test-ui-lib-contract.js` | A1（327 项）/ A2（95）/ A3（16，含非空断言）/ A4（3332）/ B1（19） | 库对外接口契约漂移 |
 | `node tests/test-src-artifact-sync.js` | build:check + 边界门禁 + **5 点版本锁** + 首行元数据块 + 主题图标接线 | `src/` 与产物漂移、版本不一致、元数据块位置错、`SVG_ICON_DELETE_HOVER` 接线被删 |
 | `node tests/check-sync-architectural-invariants.js` | INV-1..INV-5 静态契约 | 同步架构不变量被绕过 |
 | `node scripts/verify-pure-move.js <base> --strict --max-delta N` | 两份产物去缩进/去 import 后的**行多重集**差异 | 搬迁提交里夹带了逻辑改写 |
@@ -217,8 +219,8 @@ npm run build:check          # 确认产物与 src/ 一致
 跨文件**不能**共享 `let`（两个物理文件的词法作用域是隔离的；单文件内拆模块虽经 Rollup 拍平，但依赖注入让边界可校验）。因此 19 个可变绑定必须走 `getX()`/`setX(v)`，每个模块出口走 `return { … }` + 入口解构。
 
 - 收益：边界显式、可被 `check-module-boundaries.js` 静态校验、`let` 可变性不漏。
-- 代价：Phase 1–5 拆分为主产物带来约 +72k 字符脚手架，Phase 5.5–5.7 反向迁移 `editor-paste`、`navbar`、`image-viewer`、`debug` 后主产物相对拆分前净减 **279,055 字符（-16.6%）**。
-- 停止条件：余量 <250,000 字符时改用直接 ES 导出。当前主产物字符余量 **694,817**（字节余量 **641,402 / 626.4 KiB**），空间十分充裕。
+- 代价：Phase 1–5 拆分为主产物带来约 +72k 字符脚手架，Phase 5.5–6.1 反向迁移与宽工厂瘦身后主产物相对拆分前净减 **287,748 字符（-17.1%）**。
+- 停止条件：余量 <250,000 字符时改用直接 ES 导出。当前主产物字符余量 **703,510**（字节余量 **650,879 / 635.6 KiB**），空间十分充裕。
 
 ### 取舍 2：不变量锚点留在入口，不搬
 

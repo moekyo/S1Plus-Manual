@@ -12562,22 +12562,15 @@
   const OBSERVER_INCREMENTAL_RATINGS_SCOPE_LIMIT = 80;
   const OBSERVER_INCREMENTAL_NOTIFICATION_SCOPE_LIMIT = 80;
   // 帖子列表页阅读进度刷新防抖，避免跨标签高频更新导致频繁重绘。
-  const READ_PROGRESS_LIST_REFRESH_DEBOUNCE_MS = 120;
   // 帖内工具栏图标默认悬浮提示延迟，避免扫过时频繁闪现。
   const DEFAULT_TOOLBAR_TOOLTIP_DELAY_MS = 350;
   const GENERIC_TOOLTIP_TARGET_SELECTOR =
     ".s1p-user-tag-display, .s1p-user-remark-display, .s1p-history-tag-item, .s1p-has-tooltip";
-  const GENERIC_TOOLTIP_VIEWPORT_PADDING_PX = 10;
-  const GENERIC_TOOLTIP_GAP_PX = 8;
   // 与 NUX 窄屏规则保持一致的断点。
   const NARROW_SCREEN_MAX_WIDTH_PX = 909;
   // 列表页阅读按钮悬停超过该时长后显示删除入口。
-  const READ_PROGRESS_DELETE_REVEAL_DELAY_MS = 1 * 1000;
   // 线程页至少稳定停留这么久，才把当前可见楼层视作真实阅读。
-  const READ_PROGRESS_CONFIRM_VISIBLE_MS = 1500;
   // 帖子页阅读进度持久化防抖：以内存批量累积为主，隐藏/卸载前仅提交已确认阅读会话的待写入。
-  const READ_PROGRESS_PERSIST_DEBOUNCE_MS = 5 * 1000;
-  const READ_PROGRESS_PERSIST_DEBOUNCE_LAN_MS = 1000;
   // 阅读进度是唯一随“读过的帖子数”线性增长的业务数据。整表写入会让每次翻页
   // 落盘 O(总条数) 字节；按 threadId 分片后，单次只写其中一片（约总条数的 1/32），
   // 读路径仍是一次合并（32 次取值，整体走既有 1s 缓存）。
@@ -12592,42 +12585,11 @@
   const SYNC_TRACE_EVENT_LIMIT = 30;
   // 调试开关：开启后输出阅读进度楼层解析与兜底链路日志。
   const READ_PROGRESS_PARSE_DEBUG = false;
-  const READ_PROGRESS_INTERACTION_CONFIRM_KEYS = new Set([
-    "ArrowDown",
-    "ArrowUp",
-    "PageDown",
-    "PageUp",
-    "Home",
-    "End",
-    " ",
-    "Spacebar",
-  ]);
-  const GENERIC_TOOLTIP_KIND_COMPACT = "compact";
-  const GENERIC_TOOLTIP_KIND_OVERFLOW = "overflow";
-  const GENERIC_TOOLTIP_KIND_DOC = "doc";
-  const GENERIC_TOOLTIP_POSITION_FLOATING = "floating";
-  const GENERIC_TOOLTIP_POSITION_SIDE = "side";
-  const GENERIC_TOOLTIP_TEMPLATE_WIDTH_CACHE_LIMIT = 24;
-  const GENERIC_TOOLTIP_ANCHOR_HEALTHCHECK_MS = 160;
   const GENERIC_TOOLTIP_DATASET_CONFIG_KEYS = {
     delay: "s1pTooltipDelay",
     maxWidth: "s1pTooltipMaxWidth",
     templateId: "s1pTooltipTemplate",
   };
-  const DEFAULT_GENERIC_TOOLTIP_BEHAVIOR = Object.freeze({
-    position: GENERIC_TOOLTIP_POSITION_FLOATING,
-    waitForFonts: false,
-    preserveOnPopoverHover: false,
-    constrainHeight: false,
-    measureWidth: false,
-    hideOnPointerEventsNone: false,
-  });
-  const LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID = "link-open-mode-help";
-  const LINK_OPEN_MODE_HELP_TOOLTIP_CONFIG = Object.freeze({
-    delay: "120",
-    maxWidth: "min(560px, calc(100vw - 20px))",
-    templateId: LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
-  });
   const SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID = "sync-auto-check-mode-help";
   const SYNC_AUTO_CHECK_MODE_HELP_TOOLTIP_CONFIG = Object.freeze({
     delay: "120",
@@ -12660,88 +12622,6 @@
       backgroundKey: "threadDetailInBackground",
     },
   };
-  const LINK_OPEN_MODE_TOOLTIP_TEMPLATE = [
-    {
-      title: "打开行为",
-      items: [
-        {
-          label: "关闭",
-          body: "当前页打开。",
-        },
-        {
-          label: "自动切换",
-          body: "新标签页打开并立即切换。",
-        },
-        {
-          label: "后台打开",
-          body: "新标签页打开但不切换。",
-        },
-      ],
-    },
-    {
-      title: "分类范围",
-      items: [
-        {
-          index: "1.",
-          label: "帖子/消息链接",
-          body: "帖子列表、消息提醒区域。",
-        },
-        {
-          index: "2.",
-          label: "阅读进度跳转",
-          body: "帖子列表里的阅读进度按钮。",
-        },
-        {
-          index: "3.",
-          label: "顶部导航/菜单链接",
-          body: "顶部导航、下拉菜单、用户栏。",
-        },
-        {
-          index: "4.",
-          label: "帖子详情页链接（含自动补链）",
-          body: "详情页楼层列表中的作者信息、正文、引用、自动补链等常规链接。",
-        },
-        {
-          index: "5.",
-          label: "其他论坛链接",
-          body: "其余未命中前述分类的论坛链接，如设置页侧栏。",
-        },
-      ],
-    },
-  ];
-  const LINK_OPEN_MODE_HELP_TOOLTIP_TEXT = "查看各分类的适用范围";
-  const SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE = [
-    {
-      title: "检查时机",
-      items: [
-        {
-          label: "关闭",
-          body: "关闭额外自动拉取检查；每日首次同步、手动同步和自动推送仍按各自开关运行。",
-        },
-        {
-          label: "每次加载",
-          body: "每次打开论坛页面时执行一次安全同步检查，响应最快，但检查频率也最高。",
-        },
-        {
-          label: "回到前台",
-          body: "页面首次可见、标签页回到前台或从后退缓存恢复时，先轻量探测云端；只有确认有更新才继续安全同步。",
-        },
-      ],
-    },
-    {
-      title: "区别说明",
-      items: [
-        {
-          label: "每次加载",
-          body: "适合希望打开页面就立刻校验云端状态的场景。",
-        },
-        {
-          label: "回到前台",
-          body: "更适合跨设备切换；持续可见页面的低频复查由同组子开关控制。",
-        },
-      ],
-    },
-  ];
   const SYNC_AUTO_CHECK_MODE_HELP_TOOLTIP_TEXT = "查看检查策略说明";
   const applyTooltipDatasetConfig = (element, config = {}) => {
     if (!(element instanceof Element)) {
@@ -12833,11 +12713,8 @@
   const NATIVE_BLACKLIST_IMPORTED_BADGE_ICON = getS1pStaticIcon("NATIVE_BLACKLIST_IMPORTED_BADGE_ICON");
   const NATIVE_BLACKLIST_IMPORTED_BADGE_TITLE = "已在 S1 Plus 屏蔽列表";
   // 阅读位置标识的正文留白与右侧安全间距。
-  const READ_INDICATOR_CONTENT_GAP_PX = 8;
-  const READ_INDICATOR_RIGHT_SAFE_GAP_PX = 14;
   // 收藏内容在“压缩同步”模式下会截断为短预览（完整同步模式不受此限制）。
   const BOOKMARK_SYNC_PREVIEW_MAX_LENGTH = 280;
-  const BOOKMARK_PANEL_PREVIEW_MAX_LENGTH = 150;
   const SUPPORTS_CSS_HAS_SELECTOR = (() => {
     try {
       return Boolean(
@@ -12855,12 +12732,8 @@
   const IMAGE_PREVIEW_DEFAULT_HEIGHT = 1200;
   const IMAGE_PREVIEW_LIMIT_ROOT_CLASS = "s1p-limit-images-by-size-enabled";
   const IMAGE_PREVIEW_LIMIT_IMAGE_CLASS = "s1p-size-limited-image";
-  const S1P_IMAGE_VIEWER_IMAGE_SELECTOR = "img.zoom, img[id^='aimg_']";
   const IMAGE_PREVIEW_TITLE_DATA_KEY = "s1pOriginalTitle";
   const IMAGE_PREVIEW_TITLE_HINT = "\u70b9\u51fb\u67e5\u770b\u539f\u56fe";
-  const S1P_IMAGE_VIEWER_MIN_SCALE = 0.08;
-  const S1P_IMAGE_VIEWER_MAX_SCALE = 8;
-  const S1P_IMAGE_VIEWER_ZOOM_STEP = 0.16;
   const S1P_IMAGE_VIEWER_DEFAULT_ZOOM_SCALE_DEFAULT_PERCENT = 100;
   const S1P_IMAGE_VIEWER_DEFAULT_ZOOM_SCALE_MIN_PERCENT = 60;
   const S1P_IMAGE_VIEWER_DEFAULT_ZOOM_SCALE_MAX_PERCENT = 100;
@@ -12872,36 +12745,9 @@
   const S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_DEFAULT_PERCENT = 6;
   const S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_MIN_PERCENT = 1;
   const S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_MAX_PERCENT = 16;
-  const S1P_IMAGE_VIEWER_WHEEL_DELTA_REFERENCE_PX = 100;
-  const S1P_IMAGE_VIEWER_WHEEL_DELTA_MAX_UNITS = 4;
-  const S1P_IMAGE_VIEWER_SCROLL_STEP_RATIO = 0.24;
-  const S1P_IMAGE_VIEWER_SCROLL_STEP_MIN_PX = 56;
-  const S1P_IMAGE_VIEWER_SCROLL_STEP_MAX_PX = 360;
-  const S1P_IMAGE_VIEWER_BUTTON_ZOOM_ANIMATION_MS = 160;
-  const S1P_IMAGE_VIEWER_BUTTON_SCROLL_ANIMATION_MS = 220;
-  const S1P_IMAGE_VIEWER_BUTTON_HOLD_DELAY_MS = 260;
-  const S1P_IMAGE_VIEWER_BUTTON_ZOOM_REPEAT_INTERVAL_MS =
-    S1P_IMAGE_VIEWER_BUTTON_ZOOM_ANIMATION_MS;
-  const S1P_IMAGE_VIEWER_BUTTON_SCROLL_REPEAT_INTERVAL_MS =
-    S1P_IMAGE_VIEWER_BUTTON_SCROLL_ANIMATION_MS;
   const S1P_IMAGE_VIEWER_OPEN_CLOSE_ANIMATION_MS = 180;
-  const S1P_IMAGE_VIEWER_OPEN_PANEL_DELAY_MS =
-    S1P_IMAGE_VIEWER_OPEN_CLOSE_ANIMATION_MS;
-  const S1P_IMAGE_VIEWER_CLOSE_OVERLAY_DELAY_MS =
-    S1P_IMAGE_VIEWER_OPEN_CLOSE_ANIMATION_MS;
   const S1P_IMAGE_VIEWER_SWITCH_ANIMATION_MS = 220;
   const S1P_IMAGE_VIEWER_SWITCH_OFFSET_PX = 36;
-  const S1P_IMAGE_VIEWER_SWITCH_LOAD_TIMEOUT_MS = 6500;
-  const S1P_IMAGE_VIEWER_SWITCH_LOAD_TIMEOUT_MIN_MS = 2200;
-  const S1P_IMAGE_VIEWER_SWITCH_LOAD_TIMEOUT_MAX_MS = 15000;
-  const S1P_IMAGE_VIEWER_SWITCH_LOAD_TIMEOUT_EWMA_FACTOR = 3.4;
-  const S1P_IMAGE_VIEWER_SWITCH_RETRY_MAX = 2;
-  const S1P_IMAGE_VIEWER_SWITCH_RETRY_BASE_DELAY_MS = 260;
-  const S1P_IMAGE_DOWNLOAD_RETRY_MAX = 2;
-  const S1P_IMAGE_DOWNLOAD_RETRY_BASE_DELAY_MS = 360;
-  const S1P_IMAGE_VIEWER_NAV_AUTO_HIDE_MS = 1400;
-  const S1P_IMAGE_VIEWER_NAV_LEAVE_HIDE_MS = 220;
-  const S1P_IMAGE_VIEWER_NAV_MOVE_THROTTLE_MS = 120;
   const normalizeImagePreviewLimitValue = (value, fallback) => {
     const parsed = Number(value);
     if (!Number.isFinite(parsed)) {
@@ -13008,10 +12854,8 @@
   const SVG_ICON_DELETE_DEFAULT = getS1pStaticIcon("SVG_ICON_DELETE_DEFAULT");
   const SVG_ICON_DELETE_HOVER = getS1pStaticIcon("SVG_ICON_DELETE_HOVER");
   const SVG_ICON_ARROW_MASK = getS1pStaticIcon("SVG_ICON_ARROW_MASK");
-  const SVG_ICON_HELP_CIRCLE = getS1pStaticIcon("SVG_ICON_HELP_CIRCLE");
   const SVG_ICON_EYE = getS1pStaticIcon("SVG_ICON_EYE");
   const SVG_ICON_EYE_SLASH = getS1pStaticIcon("SVG_ICON_EYE_SLASH");
-  const SVG_ICON_EXTERNAL_LINK = getS1pStaticIcon("SVG_ICON_EXTERNAL_LINK");
 
   // --- 帖子楼层工具栏图标 ---
   const TOOLBAR_ICONS =
@@ -13019,37 +12863,19 @@
       ? S1P_STATIC_ICONS.toolbar
       : {};
 
-  // --- 图片查看器图标 ---
-  const SVG_ICON_ZOOM_OUT = getS1pStaticIcon("SVG_ICON_ZOOM_OUT");
-  const SVG_ICON_ZOOM_IN = getS1pStaticIcon("SVG_ICON_ZOOM_IN");
-  const SVG_ICON_CHEVRON_UP = getS1pStaticIcon("SVG_ICON_CHEVRON_UP");
-  const SVG_ICON_CHEVRON_DOWN = getS1pStaticIcon("SVG_ICON_CHEVRON_DOWN");
-  const SVG_ICON_CHEVRON_LEFT = getS1pStaticIcon("SVG_ICON_CHEVRON_LEFT");
-  const SVG_ICON_CHEVRON_RIGHT = getS1pStaticIcon("SVG_ICON_CHEVRON_RIGHT");
-
   // --- 同步状态图标 ---
   const SVG_ICON_SYNC_SUCCESS = getS1pStaticIcon("SVG_ICON_SYNC_SUCCESS");
   const SVG_ICON_SYNC_FAILURE = getS1pStaticIcon("SVG_ICON_SYNC_FAILURE");
   const SVG_ICON_SYNC_IDLE = getS1pStaticIcon("SVG_ICON_SYNC_IDLE");
   const SVG_ICON_SYNC_REFRESH = getS1pStaticIcon("SVG_ICON_SYNC_REFRESH");
 
-  // --- 通用 UI 图标 ---
-  const SVG_ICON_RESIZE_DIAGONAL = getS1pStaticIcon("SVG_ICON_RESIZE_DIAGONAL");
-  const SVG_ICON_SEARCH = getS1pStaticIcon("SVG_ICON_SEARCH");
-  const SVG_ICON_X_CIRCLE = getS1pStaticIcon("SVG_ICON_X_CIRCLE");
-  const SVG_ICON_GRID = getS1pStaticIcon("SVG_ICON_GRID");
-  const SVG_ICON_KEBAB = getS1pStaticIcon("SVG_ICON_KEBAB");
-  const SVG_ICON_CHECK = getS1pStaticIcon("SVG_ICON_CHECK");
   const S1P_FULLSCREEN_MODAL_CLASS = "s1p-fullscreen-modal";
   const S1P_LAYERED_MODAL_BACKDROP_OPEN_CLASS =
     "s1p-layered-modal-backdrop-open";
   const S1P_LAYERED_MODAL_CONTENT_OPEN_CLASS =
     "s1p-layered-modal-content-open";
-  const S1P_LAYERED_MODAL_OPENING_CLASS = "s1p-modal-opening";
-  const S1P_LAYERED_MODAL_CLOSING_CLASS = "s1p-modal-closing";
   const S1P_LAYERED_MODAL_BACKDROP_ANIMATION_MS = 160;
   const S1P_LAYERED_MODAL_CONTENT_ENTER_DELAY_MS = 170;
-  const S1P_LAYERED_MODAL_ANIMATION_FALLBACK_GAP_MS = 60;
   const S1P_SETTINGS_SECONDARY_GLASS_CLASS = "s1p-settings-secondary-glass";
   const S1P_SETTINGS_SECONDARY_MODAL_CLASS = "s1p-settings-secondary-modal";
   const S1P_SETTINGS_SECONDARY_MODAL_DETACHED_CLASS =
@@ -39957,35 +39783,8 @@
       S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_DEFAULT_PERCENT,
       S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_MAX_PERCENT,
       S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_MIN_PERCENT,
-      S1P_IMAGE_VIEWER_IMAGE_SELECTOR,
-      S1P_IMAGE_VIEWER_MIN_SCALE,
-      S1P_IMAGE_VIEWER_MAX_SCALE,
-      S1P_IMAGE_VIEWER_ZOOM_STEP,
-      S1P_IMAGE_VIEWER_WHEEL_DELTA_REFERENCE_PX,
-      S1P_IMAGE_VIEWER_WHEEL_DELTA_MAX_UNITS,
-      S1P_IMAGE_VIEWER_SCROLL_STEP_RATIO,
-      S1P_IMAGE_VIEWER_SCROLL_STEP_MIN_PX,
-      S1P_IMAGE_VIEWER_SCROLL_STEP_MAX_PX,
-      S1P_IMAGE_VIEWER_BUTTON_ZOOM_ANIMATION_MS,
-      S1P_IMAGE_VIEWER_BUTTON_SCROLL_ANIMATION_MS,
-      S1P_IMAGE_VIEWER_BUTTON_HOLD_DELAY_MS,
-      S1P_IMAGE_VIEWER_BUTTON_ZOOM_REPEAT_INTERVAL_MS,
-      S1P_IMAGE_VIEWER_BUTTON_SCROLL_REPEAT_INTERVAL_MS,
       S1P_IMAGE_VIEWER_OPEN_CLOSE_ANIMATION_MS,
-      S1P_IMAGE_VIEWER_OPEN_PANEL_DELAY_MS,
-      S1P_IMAGE_VIEWER_CLOSE_OVERLAY_DELAY_MS,
       S1P_IMAGE_VIEWER_SWITCH_ANIMATION_MS,
-      S1P_IMAGE_VIEWER_SWITCH_LOAD_TIMEOUT_MS,
-      S1P_IMAGE_VIEWER_SWITCH_LOAD_TIMEOUT_MIN_MS,
-      S1P_IMAGE_VIEWER_SWITCH_LOAD_TIMEOUT_MAX_MS,
-      S1P_IMAGE_VIEWER_SWITCH_LOAD_TIMEOUT_EWMA_FACTOR,
-      S1P_IMAGE_VIEWER_SWITCH_RETRY_MAX,
-      S1P_IMAGE_VIEWER_SWITCH_RETRY_BASE_DELAY_MS,
-      S1P_IMAGE_DOWNLOAD_RETRY_MAX,
-      S1P_IMAGE_DOWNLOAD_RETRY_BASE_DELAY_MS,
-      S1P_IMAGE_VIEWER_NAV_AUTO_HIDE_MS,
-      S1P_IMAGE_VIEWER_NAV_LEAVE_HIDE_MS,
-      S1P_IMAGE_VIEWER_NAV_MOVE_THROTTLE_MS,
     },
     settings: {
       applyNuxSettingsScrollbarThemeFix,
@@ -40007,10 +39806,6 @@
       hasSyncedSettingsChanged,
       highlightSettingsModalSearchMatches,
       isSettingsSecondaryGlassContext,
-      LINK_OPEN_MODE_HELP_TOOLTIP_CONFIG,
-      LINK_OPEN_MODE_HELP_TOOLTIP_TEXT,
-      LINK_OPEN_MODE_TOOLTIP_TEMPLATE,
-      LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
       NARROW_SCREEN_MAX_WIDTH_PX,
       normalizeBoundedIntegerValue,
       normalizeCustomNavLinks,
@@ -40024,14 +39819,12 @@
       SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID,
       SYNC_AUTO_CHECK_MODE_HELP_TOOLTIP_CONFIG,
       SYNC_AUTO_CHECK_MODE_HELP_TOOLTIP_TEXT,
-      SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE,
       SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID,
     },
     coreData: {
       blockPost,
       blockThread,
       blockUser,
-      BOOKMARK_PANEL_PREVIEW_MAX_LENGTH,
       buildBookmarkContentPreview,
       buildMergedReadProgressPayload,
       buildReadProgressProvenance,
@@ -40067,15 +39860,7 @@
       setPendingReadProgressDataForRefresh: (value) => {
         pendingReadProgressDataForRefresh = value;
       },
-      READ_INDICATOR_CONTENT_GAP_PX,
-      READ_INDICATOR_RIGHT_SAFE_GAP_PX,
-      READ_PROGRESS_CONFIRM_VISIBLE_MS,
-      READ_PROGRESS_DELETE_REVEAL_DELAY_MS,
-      READ_PROGRESS_INTERACTION_CONFIRM_KEYS,
-      READ_PROGRESS_LIST_REFRESH_DEBOUNCE_MS,
       READ_PROGRESS_PARSE_DEBUG,
-      READ_PROGRESS_PERSIST_DEBOUNCE_LAN_MS,
-      READ_PROGRESS_PERSIST_DEBOUNCE_MS,
       recordReadProgressDebugEvent,
       resolveBookmarkContentFields,
       resolveUidByUsername,
@@ -40241,25 +40026,13 @@
       buildS1pDialogContentClassName,
       buildS1pFullscreenModalClassName,
       createReadingProgressDetailModal: (...args) => createReadingProgressDetailModal(...args),
-      DEFAULT_GENERIC_TOOLTIP_BEHAVIOR,
       DEFAULT_TOOLBAR_TOOLTIP_DELAY_MS,
-      GENERIC_TOOLTIP_ANCHOR_HEALTHCHECK_MS,
-      GENERIC_TOOLTIP_GAP_PX,
-      GENERIC_TOOLTIP_KIND_COMPACT,
-      GENERIC_TOOLTIP_KIND_DOC,
-      GENERIC_TOOLTIP_KIND_OVERFLOW,
-      GENERIC_TOOLTIP_POSITION_SIDE,
       GENERIC_TOOLTIP_TARGET_SELECTOR,
-      GENERIC_TOOLTIP_TEMPLATE_WIDTH_CACHE_LIMIT,
-      GENERIC_TOOLTIP_VIEWPORT_PADDING_PX,
       S1P_DIALOG_CONTENT_CLASS,
       S1P_LAYERED_MODAL_BACKDROP_OPEN_CLASS,
       S1P_LAYERED_MODAL_CONTENT_OPEN_CLASS,
-      S1P_LAYERED_MODAL_OPENING_CLASS,
-      S1P_LAYERED_MODAL_CLOSING_CLASS,
       S1P_LAYERED_MODAL_BACKDROP_ANIMATION_MS,
       S1P_LAYERED_MODAL_CONTENT_ENTER_DELAY_MS,
-      S1P_LAYERED_MODAL_ANIMATION_FALLBACK_GAP_MS,
       S1P_SETTINGS_SECONDARY_MODAL_BACKDROP_ANIMATION_MS,
       sanitizeAdvancedModalHtml,
       setCustomTooltip,
@@ -40274,22 +40047,8 @@
       getS1pUiTemplate,
       S1P_STATIC_ICONS,
       S1P_UI_SHOWCASE_DATA,
-      SVG_ICON_CHECK,
-      SVG_ICON_CHEVRON_DOWN,
-      SVG_ICON_CHEVRON_LEFT,
-      SVG_ICON_CHEVRON_RIGHT,
-      SVG_ICON_CHEVRON_UP,
-      SVG_ICON_EXTERNAL_LINK,
       SVG_ICON_EYE,
       SVG_ICON_EYE_SLASH,
-      SVG_ICON_GRID,
-      SVG_ICON_HELP_CIRCLE,
-      SVG_ICON_KEBAB,
-      SVG_ICON_RESIZE_DIAGONAL,
-      SVG_ICON_SEARCH,
-      SVG_ICON_X_CIRCLE,
-      SVG_ICON_ZOOM_IN,
-      SVG_ICON_ZOOM_OUT,
       TOOLBAR_ICONS,
     },
     domAndSanitize: {

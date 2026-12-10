@@ -1,13 +1,5 @@
 export const createUiReadingProgressModule = ({
-  READ_INDICATOR_CONTENT_GAP_PX,
-  READ_INDICATOR_RIGHT_SAFE_GAP_PX,
-  READ_PROGRESS_CONFIRM_VISIBLE_MS,
-  READ_PROGRESS_DELETE_REVEAL_DELAY_MS,
-  READ_PROGRESS_INTERACTION_CONFIRM_KEYS,
-  READ_PROGRESS_LIST_REFRESH_DEBOUNCE_MS,
   READ_PROGRESS_PARSE_DEBUG,
-  READ_PROGRESS_PERSIST_DEBOUNCE_LAN_MS,
-  READ_PROGRESS_PERSIST_DEBOUNCE_MS,
   SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID,
   buildReadProgressProvenance,
   collectNodesByScope,
@@ -38,6 +30,23 @@ export const createUiReadingProgressModule = ({
   shouldAdvanceThreadProgress,
   showMessage,
 }) => {
+  const READ_PROGRESS_LIST_REFRESH_DEBOUNCE_MS = 120;
+  const READ_PROGRESS_DELETE_REVEAL_DELAY_MS = 1 * 1000;
+  const READ_PROGRESS_CONFIRM_VISIBLE_MS = 1500;
+  const READ_PROGRESS_PERSIST_DEBOUNCE_MS = 5 * 1000;
+  const READ_PROGRESS_PERSIST_DEBOUNCE_LAN_MS = 1000;
+  const READ_PROGRESS_INTERACTION_CONFIRM_KEYS = new Set([
+    "ArrowDown",
+    "ArrowUp",
+    "PageDown",
+    "PageUp",
+    "Home",
+    "End",
+    " ",
+    "Spacebar",
+  ]);
+  const READ_INDICATOR_CONTENT_GAP_PX = 8;
+  const READ_INDICATOR_RIGHT_SAFE_GAP_PX = 14;
   const getTimeBasedColor = (hours) => {
     if (hours <= 1) return "var(--s1p-progress-hot)";
     if (hours <= 24)
