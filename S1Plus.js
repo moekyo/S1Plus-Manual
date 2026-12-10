@@ -49165,6 +49165,17 @@
       typeof performance.now === "function"
         ? performance.now()
         : 0;
+    // 用 Navigation Timing 把「页面自身加载」与「脚本管理器注入 + 脚本解析」分开：
+    // scriptStartMs 以 navigationStart 为原点，单看它无法区分论坛慢还是 S1Plus 慢。
+    // 无 Navigation Timing（旧内核/测试环境）时保留 -1，不要编造 0。
+    const navigationEntry =
+      typeof performance !== "undefined" &&
+      typeof performance.getEntriesByType === "function"
+        ? performance.getEntriesByType("navigation")?.[0] || null
+        : null;
+    const domContentLoadedMs = navigationEntry
+      ? Math.round(navigationEntry.domContentLoadedEventEnd)
+      : -1;
     s1pRecordDiagnosticEvent("initialization.bootstrap_ready", {
       module: "initialization",
       status: "success",
@@ -49173,6 +49184,11 @@
         scriptStartMs: Math.round(s1pBootstrapStartedAtMs),
         initStartMs: Math.round(initStartedAtMs),
         moduleLoadMs: Math.round(initStartedAtMs - s1pBootstrapStartedAtMs),
+        domContentLoadedMs,
+        tmInjectDelayMs:
+          domContentLoadedMs >= 0
+            ? Math.round(s1pBootstrapStartedAtMs - domContentLoadedMs)
+            : -1,
       },
     });
     initializeReloadScrollRestorationGuard();
