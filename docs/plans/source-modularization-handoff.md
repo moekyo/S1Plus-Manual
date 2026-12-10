@@ -54,6 +54,12 @@
 - **导航栏反向回调契约（刻意分工）**：`lib/navbar` → `main.updateNavbarSyncButton` → `lib.requestNavbarLayoutReconcile` 存在一处调用期反向回调。`updateNavbarSyncButton` 强依赖留在主脚本的同步子系统 UI（`renderNavbarAutoSyncIndicator`、`renderNavbarPersistentSyncAlert`），因此刻意将「导航栏布局与溢出」放库、「导航栏同步按钮」留主脚本，并通过 `pageEffects.updateNavbarSyncButton` 注入（定义在 `createS1pUiModule` 调用前，无初始化期 TDZ）。后续若迁移同步按钮需先解耦同步状态指示器，切勿直接将两者同时搬迁导致隐式环。
 - **库内互调 TDZ 包装**：`src/ui-lib/index.js` 中 `settings-modal`（先初始化，调用 `initializeNavbar`）与 `navbar`（后初始化，调用 `createManagementModal`）存在互调，`initializeNavbar: (...args) => initializeNavbar(...args)` 为必要的 TDZ 延迟包装（与同处的 `addProgressJumpButtons` 等 4 项一致），不可去掉。
 - **库产物缩进修复**：`scripts/build-src.mjs` 的 `createUiLibScopeWrapPlugin` 现通过 `rollup/parseAst` 对提升到 `createS1pUiModule` 内的模块声明补齐 2 空格缩进并跳过所有 `TemplateElement` 区间，保证 AST 模板字面量变更严格为 0，同时消除了函数体内的零缩进代码行。
+- **体积构成（避免误读成本）**：库产物 `566,618 → 708,503`（**+141,885 字符**）不是搬迁本身的开销，而是两笔账：
+  - **代码搬入 +105,367**：editor-paste + navbar 整体换了文件，这笔只是位移，不是新增；
+  - **AST 缩进 +36,518**（纯格式，约占从主产物回收量的 **33%**）。
+  - 主产物侧对应为 `−110,303 = −105,367（搬走）+ −4,936（换工厂前缀 + 去掉 3 处 `(...args)` 包装）`。
+  - 两产物合计：`2,320,891 → 2,352,473`（**+31,582 = −4,936 + 36,518**）。受约束的是主产物（迁移前字节余量仅 343,605），库余量 1.36 MB 充裕，所以用库空间换缩进可读性是合算的。
+  - **反向迁移是预算工具**：主产物字符余量已回到 **21.6%**，高于拆分前基线的 19.8%。Phase 6 若仍需额度，优先考虑继续反向迁移叶子模块，而不是裁剪功能。
 
 ### 2.4 模块清单（32 个已抽离模块）
 
