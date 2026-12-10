@@ -11030,62 +11030,6 @@
     };
   };
 
-  const SCRIPT_VERSION = "7.2.6";
-  const SCRIPT_RELEASE_DATE = "2026-12-02";
-  // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区，一次点击即可打开；
-  // 发布产物由 scripts/build-release-artifact.js 把这里翻成 false，回落到原来的
-  // 「页脚悬停 5 秒出现小圆点，再点击」入口。
-  const S1P_DEBUG_ENTRY_QUICK_ACCESS = true;
-
-  const S1P_STATIC_DATA_RESOURCE_NAME = "s1p-static-data";
-  const loadS1pStaticData = () => {
-    if (typeof GM_getResourceText !== "function") {
-      return {};
-    }
-    try {
-      const parsed = JSON.parse(
-        GM_getResourceText(S1P_STATIC_DATA_RESOURCE_NAME)
-      );
-      return parsed && typeof parsed === "object" ? parsed : {};
-    } catch (error) {
-      return {};
-    }
-  };
-  const S1P_STATIC_DATA = loadS1pStaticData();
-  const S1P_STATIC_ICONS =
-    S1P_STATIC_DATA.icons && typeof S1P_STATIC_DATA.icons === "object"
-      ? S1P_STATIC_DATA.icons
-      : {};
-  const S1P_NAMED_STATIC_ICONS =
-    S1P_STATIC_ICONS.named && typeof S1P_STATIC_ICONS.named === "object"
-      ? S1P_STATIC_ICONS.named
-      : {};
-  const S1P_UI_SHOWCASE_DATA =
-    S1P_STATIC_DATA.uiShowcase &&
-    typeof S1P_STATIC_DATA.uiShowcase === "object"
-      ? S1P_STATIC_DATA.uiShowcase
-      : {};
-  const getS1pStaticIcon = (name) =>
-    typeof S1P_NAMED_STATIC_ICONS[name] === "string"
-      ? S1P_NAMED_STATIC_ICONS[name]
-      : "";
-  const S1P_UI_TEMPLATES =
-    S1P_STATIC_DATA.templates &&
-    typeof S1P_STATIC_DATA.templates === "object"
-      ? S1P_STATIC_DATA.templates
-      : {};
-  const getS1pUiTemplate = (name, replacements = {}) => {
-    let template =
-      typeof S1P_UI_TEMPLATES[name] === "string" ? S1P_UI_TEMPLATES[name] : "";
-    if (!template) {
-      return '<div class="s1p-settings-group">设置模板资源未加载，请更新 S1 Plus。</div>';
-    }
-    for (const [key, value] of Object.entries(replacements)) {
-      template = template.replaceAll(`{{${key}}}`, () => String(value));
-    }
-    return template;
-  };
-
   // Keep reloads from restoring a stale near-bottom scroll position when
   // the previous page left from the top.
   const RELOAD_SCROLL_GUARD_INITIAL_ACTIVE_MS = 8 * 1000;
@@ -11099,54 +11043,6 @@
   const POST_HASH_ANCHOR_BOTTOM_GAP_PX = 80;
   const POST_HASH_ANCHOR_TOP_OBSTRUCTION_SCAN_PX = 180;
   const POST_HASH_ANCHOR_TOP_OBSTRUCTION_MIN_WIDTH_PX = 240;
-  let s1pDiagnosticConsoleWrite = false;
-  let s1pPendingSyncTrace = null;
-  let s1pSyncTraceFlushTimer = null;
-  // A page lifecycle transition must fence the short lock-acquisition window.
-  // Running transactions keep their lease until their normal settlement/TTL.
-  let s1pSyncPageLifecycleUnloading = false;
-  let s1pSyncPageLifecycleGeneration = 0;
-  let s1pCancelPendingSyncLockAcquisitions = () => ({
-    status: "skipped",
-    reason: "lock_cancellation_not_ready",
-  });
-  const s1pIsSyncPageLifecycleUnloading = () =>
-    s1pSyncPageLifecycleUnloading === true;
-  const s1pSetSyncPageLifecycleUnloading = (
-    value,
-    reason = "",
-    { forceGeneration = false } = {}
-  ) => {
-    const unloading = value === true;
-    const stateChanged = s1pSyncPageLifecycleUnloading !== unloading;
-    s1pSyncPageLifecycleUnloading = unloading;
-    const generation =
-      stateChanged || forceGeneration
-        ? ++s1pSyncPageLifecycleGeneration
-        : s1pSyncPageLifecycleGeneration;
-    if (!unloading) {
-      return { status: "ready", reason: reason || "lifecycle_recovered", generation };
-    }
-    let cancellation = { status: "skipped", reason: "no_provisional_acquisition" };
-    try {
-      cancellation = s1pCancelPendingSyncLockAcquisitions({ reason, generation });
-    } catch (error) {
-      cancellation = { status: "failure", reason: "lock_cancellation_failed" };
-      try {
-        s1pRecordDiagnosticEvent("lock.acquisition_cancellation_failed", {
-          module: "sync.lock",
-          level: "error",
-          status: "failure",
-          reason: "lock_cancellation_failed",
-          message: "页面生命周期切换时取消临时锁失败",
-          details: { lifecycleReason: reason, lifecycleGeneration: generation, error },
-        });
-      } catch (_) {
-        // Diagnostics must never prevent the lifecycle fence from being set.
-      }
-    }
-    return { status: "unloading", reason: reason || "lifecycle_unload", generation, cancellation };
-  };
 
   const getS1pLayoutViewportWidth = () =>
     document.documentElement?.clientWidth || window.innerWidth || 0;
@@ -11709,9 +11605,6 @@
     schedulePostHashTargetAlignment();
   };
 
-
-
-
   const getPostTableById = (postId) => {
     const normalizedPostId = normalizeNumericId(postId);
     return normalizedPostId ? document.getElementById(`pid${normalizedPostId}`) : null;
@@ -11899,6 +11792,1614 @@
       return false;
     }
   };
+
+  const createDomEffectsModule = ({
+    setSanitizedIconHtml,
+    OPEN_IN_NEW_TAB_RULE_BY_LINK_TYPE,
+    TOOLBAR_ICONS,
+    registerBackgroundOpenThreadHintForUrl,
+    updatePostImageButtonState,
+    isPrimaryUnmodifiedClick,
+    getSettings,
+  }) => {
+    const renameAuthorLinks = (scopeRoots = null) => {
+      const roots = Array.isArray(scopeRoots)
+        ? scopeRoots.filter((root) => root instanceof Element)
+        : scopeRoots instanceof Element
+          ? [scopeRoots]
+          : [];
+      const forEachScopedMatch = (selector, callback) => {
+        if (roots.length === 0) {
+          document.querySelectorAll(selector).forEach(callback);
+          return;
+        }
+        const visited = new Set();
+        roots.forEach((root) => {
+          if (root.matches(selector) && !visited.has(root)) {
+            visited.add(root);
+            callback(root);
+          }
+          root.querySelectorAll(selector).forEach((node) => {
+            if (visited.has(node)) return;
+            visited.add(node);
+            callback(node);
+          });
+        });
+      };
+
+      forEachScopedMatch("div.authi a, .s1p-authi-actions-wrapper a", (link) => {
+        if (link.classList.contains("s1p-toolbar-icon-btn")) return; // 已处理过
+        const linkText = link.textContent.trim();
+        if (
+          (linkText === "只看该作者" || linkText === "只看该用户") &&
+          String(link.getAttribute("href") || "").includes("authorid=")
+        ) {
+          link.classList.add("s1p-toolbar-icon-btn", "s1p-has-tooltip");
+          setSanitizedIconHtml(link, TOOLBAR_ICONS.viewAuthor);
+          link.dataset.fullTag = "只看该用户";
+          link.removeAttribute("title");
+        } else if (linkText === "显示全部楼层") {
+          link.classList.add("s1p-toolbar-icon-btn", "s1p-has-tooltip");
+          setSanitizedIconHtml(link, TOOLBAR_ICONS.showAll);
+          link.dataset.fullTag = "显示全部楼层";
+          link.removeAttribute("title");
+        } else if (linkText.includes("倒序")) {
+          link.classList.add("s1p-toolbar-icon-btn", "s1p-has-tooltip");
+          setSanitizedIconHtml(link, TOOLBAR_ICONS.sortDesc);
+          link.dataset.fullTag = linkText;
+          link.removeAttribute("title");
+        } else if (linkText.includes("正序")) {
+          link.classList.add("s1p-toolbar-icon-btn", "s1p-has-tooltip");
+          setSanitizedIconHtml(link, TOOLBAR_ICONS.sortAsc);
+          link.dataset.fullTag = linkText;
+          link.removeAttribute("title");
+        }
+      });
+    };
+
+    // 论坛 lazyload 先把占位 div 插在 img 前面，图片 onload 时用
+    // img.previousSibling 把它删掉。如果 S1Plus 先包装了 img（占位 div 已经插好），
+    // 论坛删到的就会变成「显示图片」按钮，占位 div 则永远留在页面上。
+    const S1P_FORUM_LAZYLOAD_PLACEHOLDER_STYLE_HINT = "loading.gif";
+    const moveForumLazyloadPlaceholderIntoContainer = (container, targetElement) => {
+      const candidate = container.previousElementSibling;
+      if (
+        !candidate ||
+        candidate.nodeName !== "DIV" ||
+        String(candidate.getAttribute("style") || "").indexOf(
+          S1P_FORUM_LAZYLOAD_PLACEHOLDER_STYLE_HINT
+        ) < 0
+      ) {
+        return false;
+      }
+      container.insertBefore(candidate, targetElement);
+      return true;
+    };
+
+    // 取消「默认隐藏帖子图片」时，把容器里的占位 div 放回图片前面，
+    // 让论坛 onload 的 removeChild(img.previousSibling) 仍然删到占位 div。
+    const restoreForumLazyloadPlaceholderOnTeardown = (
+      container,
+      originalElement
+    ) => {
+      const forumPlaceholder = container.querySelector(
+        `div[style*="${S1P_FORUM_LAZYLOAD_PLACEHOLDER_STYLE_HINT}"]`
+      );
+      if (!forumPlaceholder || forumPlaceholder.parentNode !== container) {
+        return false;
+      }
+      container.parentNode.insertBefore(forumPlaceholder, originalElement);
+      return true;
+    };
+
+    /*__S1P_TEST_HOOK_22__*/
+
+    // [MODIFIED] 图片隐藏功能的核心逻辑 (支持实时切换)
+    const applyImageHiding = (postTables = null) => {
+      const settings = getSettings();
+      const shouldHideImagesByDefault =
+        settings.enableGeneralSettings === true &&
+        settings.hideImagesByDefault === true;
+      const targetPostTables = Array.isArray(postTables)
+        ? postTables.filter((table) => table instanceof Element)
+        : null;
+      const collectBySelector = (selector) => {
+        if (!targetPostTables) {
+          return Array.from(document.querySelectorAll(selector));
+        }
+        const nodes = [];
+        targetPostTables.forEach((table) => {
+          if (table.matches(selector)) {
+            nodes.push(table);
+          }
+          nodes.push(...table.querySelectorAll(selector));
+        });
+        return nodes;
+      };
+
+      // 如果功能未开启，则移除所有包装和占位符
+      if (!shouldHideImagesByDefault) {
+        collectBySelector(".s1p-image-container").forEach((container) => {
+          const originalElement =
+            container.querySelector("img.zoom")?.closest("a") ||
+            container.querySelector("img.zoom");
+          if (originalElement) {
+            container.parentNode.insertBefore(originalElement, container);
+            // 容器里可能还停着论坛的 lazyload 占位 div（见上方迁移）。取消隐藏时要把它
+            // 放回图片前面，否则论坛 onload 的 removeChild(previousSibling) 会删错节点。
+            restoreForumLazyloadPlaceholderOnTeardown(container, originalElement);
+          }
+          container.remove();
+        });
+        return;
+      }
+
+      // 步骤 1: 遍历所有帖子图片，确保它们都被容器包裹并绑定切换事件
+      collectBySelector("div.t_fsz img.zoom").forEach((img) => {
+        if (img.closest(".s1p-image-container")) return; // 如果已被包裹，则跳过
+
+        const targetElement = img.closest("a") || img;
+        const container = document.createElement("div");
+        container.className = "s1p-image-container";
+
+        const placeholder = document.createElement("span");
+        placeholder.className = "s1p-image-placeholder";
+        // 初始文本不重要，会在步骤2中被正确设置
+        placeholder.textContent = "图片处理中...";
+
+        targetElement.parentNode.insertBefore(container, targetElement);
+        container.appendChild(placeholder);
+        container.appendChild(targetElement);
+        moveForumLazyloadPlaceholderIntoContainer(container, targetElement);
+
+        placeholder.addEventListener("click", (e) => {
+          e.preventDefault();
+          const isHidden = container.classList.toggle("hidden");
+
+          if (isHidden) {
+            placeholder.textContent = "显示图片";
+            delete container.dataset.manualShow;
+          } else {
+            placeholder.textContent = "隐藏图片";
+            container.dataset.manualShow = "true";
+          }
+
+          const postContainer = container.closest("table.plhin");
+          if (postContainer) {
+            updatePostImageButtonState(postContainer);
+          }
+        });
+      });
+
+      // 步骤 2: 根据当前设置和图片状态，同步所有容器的 class 和占位符文本
+      collectBySelector(".s1p-image-container").forEach((container) => {
+        const placeholder = container.querySelector(".s1p-image-placeholder");
+        if (!placeholder) return;
+
+        const shouldBeHidden =
+          shouldHideImagesByDefault && container.dataset.manualShow !== "true";
+
+        container.classList.toggle("hidden", shouldBeHidden);
+
+        if (shouldBeHidden) {
+          placeholder.textContent = "显示图片";
+        } else {
+          placeholder.textContent = "隐藏图片";
+        }
+      });
+    };
+
+    const trimTrailingPunctuationFromPlainUrl = (rawUrlText) => {
+      let urlText = String(rawUrlText || "");
+      let trailingText = "";
+      while (urlText && PLAIN_URL_TRAILING_PUNCTUATION_REGEX.test(urlText.slice(-1))) {
+        trailingText = urlText.slice(-1) + trailingText;
+        urlText = urlText.slice(0, -1);
+      }
+      return { urlText, trailingText };
+    };
+
+    const normalizePlainUrlAutolinkHref = (urlText) => {
+      const normalizedInput = String(urlText || "").trim();
+      if (!normalizedInput) {
+        return null;
+      }
+      const hrefCandidate = /^www\./i.test(normalizedInput)
+        ? `https://${normalizedInput}`
+        : normalizedInput;
+      try {
+        const parsedUrl = new URL(hrefCandidate, window.location.origin);
+        if (parsedUrl.protocol === "http:" || parsedUrl.protocol === "https:") {
+          return parsedUrl.href;
+        }
+        return null;
+      } catch (e) {
+        return null;
+      }
+    };
+
+    const resolvePlainUrlAutolinkRoots = (scopeRoots = null) => {
+      const normalizedRoots = Array.isArray(scopeRoots)
+        ? scopeRoots.filter((root) => root instanceof Element && root.isConnected)
+        : [];
+      if (normalizedRoots.length > 0) {
+        return normalizedRoots;
+      }
+
+      const fallbackRoots = [];
+      PLAIN_URL_AUTOLINK_FALLBACK_ROOT_IDS.forEach((rootId) => {
+        const root = document.getElementById(rootId);
+        if (!(root instanceof Element) || !root.isConnected) {
+          return;
+        }
+        if (!fallbackRoots.includes(root)) {
+          fallbackRoots.push(root);
+        }
+      });
+      if (fallbackRoots.length === 0 && document.body instanceof Element) {
+        fallbackRoots.push(document.body);
+      }
+      return fallbackRoots;
+    };
+
+    const S1P_PLAIN_URL_AUTOLINK_SKIP_TAGS = new Set([
+      "A",
+      "SCRIPT",
+      "STYLE",
+      "TEXTAREA",
+      "INPUT",
+      "BUTTON",
+      "SELECT",
+      "OPTION",
+      "CODE",
+      "PRE",
+    ]);
+    const collectPlainUrlAutolinkCandidateTextNodes = (root) => {
+      if (
+        !(root instanceof Element) ||
+        S1P_PLAIN_URL_AUTOLINK_SKIP_TAGS.has(root.tagName) ||
+        root.matches?.(PLAIN_URL_AUTOLINK_SKIP_SELECTOR) ||
+        root.closest?.(PLAIN_URL_AUTOLINK_SKIP_SELECTOR)
+      ) {
+        return [];
+      }
+      const textWalker = document.createTreeWalker(
+        root,
+        NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+        {
+          acceptNode(node) {
+            if (node.nodeType === 1) {
+              if (
+                S1P_PLAIN_URL_AUTOLINK_SKIP_TAGS.has(node.tagName) ||
+                node.matches?.(PLAIN_URL_AUTOLINK_SKIP_SELECTOR)
+              ) {
+                return NodeFilter.FILTER_REJECT;
+              }
+              return NodeFilter.FILTER_SKIP;
+            }
+            const textContent = node.nodeValue || "";
+            if (textContent.length < 4 || !URL_DETECTOR_REGEX.test(textContent)) {
+              return NodeFilter.FILTER_REJECT;
+            }
+            const parentElement = node.parentElement;
+            if (!parentElement) {
+              return NodeFilter.FILTER_REJECT;
+            }
+            return NodeFilter.FILTER_ACCEPT;
+          },
+        }
+      );
+      const candidateTextNodes = [];
+      while (textWalker.nextNode()) {
+        candidateTextNodes.push(textWalker.currentNode);
+      }
+      return candidateTextNodes;
+    };
+
+    const buildPlainUrlAutolinkFragment = (textContent) => {
+      if (!URL_DETECTOR_REGEX.test(textContent)) {
+        return null;
+      }
+
+      PLAIN_URL_REGEX.lastIndex = 0;
+      let hasValidMatch = false;
+      let previousIndex = 0;
+      const fragment = document.createDocumentFragment();
+      let match = PLAIN_URL_REGEX.exec(textContent);
+
+      while (match) {
+        const rawMatchedText = String(match[0] || "");
+        const matchIndex = Number(match.index) || 0;
+
+        if (matchIndex > previousIndex) {
+          fragment.appendChild(
+            document.createTextNode(textContent.slice(previousIndex, matchIndex))
+          );
+        }
+
+        const { urlText, trailingText } =
+          trimTrailingPunctuationFromPlainUrl(rawMatchedText);
+        const safeHref = normalizePlainUrlAutolinkHref(urlText);
+        if (urlText && safeHref) {
+          const anchor = document.createElement("a");
+          anchor.href = safeHref;
+          anchor.textContent = urlText;
+          anchor.className = PLAIN_URL_AUTOLINK_CLASS_NAME;
+          anchor.dataset.s1pAutolink = PLAIN_URL_AUTOLINK_DATA_VALUE;
+          fragment.appendChild(anchor);
+          if (trailingText) {
+            fragment.appendChild(document.createTextNode(trailingText));
+          }
+          hasValidMatch = true;
+        } else {
+          fragment.appendChild(document.createTextNode(rawMatchedText));
+        }
+
+        previousIndex = matchIndex + rawMatchedText.length;
+        match = PLAIN_URL_REGEX.exec(textContent);
+      }
+
+      if (!hasValidMatch) {
+        return null;
+      }
+
+      if (previousIndex < textContent.length) {
+        fragment.appendChild(
+          document.createTextNode(textContent.slice(previousIndex))
+        );
+      }
+      return fragment;
+    };
+
+    const restorePlainTextUrlAutolinks = (scopeRoots = null) => {
+      const rootsToScan = resolvePlainUrlAutolinkRoots(scopeRoots);
+      if (rootsToScan.length === 0) {
+        return;
+      }
+
+      rootsToScan.forEach((root) => {
+        if (!(root instanceof Element)) {
+          return;
+        }
+        root.querySelectorAll(AUTO_LINKED_URL_ANCHOR_SELECTOR).forEach((anchor) => {
+          if (!(anchor instanceof HTMLAnchorElement)) {
+            return;
+          }
+          anchor.replaceWith(document.createTextNode(anchor.textContent || ""));
+        });
+      });
+    };
+
+    const applyPlainTextUrlAutolinks = (scopeRoots = null) => {
+      const settings = getSettings();
+      if (
+        settings.enableGeneralSettings !== true ||
+        settings.autoLinkPlainTextUrls !== true
+      ) {
+        restorePlainTextUrlAutolinks(scopeRoots);
+        return;
+      }
+
+      const rootsToScan = resolvePlainUrlAutolinkRoots(scopeRoots);
+
+      if (rootsToScan.length === 0) {
+        return;
+      }
+
+      rootsToScan.forEach((root) => {
+        const candidateTextNodes = collectPlainUrlAutolinkCandidateTextNodes(root);
+
+        candidateTextNodes.forEach((textNode) => {
+          if (!(textNode instanceof Text) || !textNode.isConnected) {
+            return;
+          }
+          const textContent = String(textNode.textContent || "");
+          if (!textContent) {
+            return;
+          }
+          const linkifiedFragment = buildPlainUrlAutolinkFragment(textContent);
+          if (linkifiedFragment) {
+            textNode.replaceWith(linkifiedFragment);
+          }
+        });
+      });
+    };
+
+    const globalLinkClickHandler = (e) => {
+      if (!isPrimaryUnmodifiedClick(e)) return;
+
+      const settings = getSettings();
+      const openTabSettings = settings.openInNewTab;
+
+      if (settings.enableGeneralSettings !== true) return;
+      if (!isObjectRecord(openTabSettings)) return;
+
+      const eventTarget = e.target;
+      if (!(eventTarget instanceof Element)) return;
+      const anchor = eventTarget.closest("a[href]");
+      if (!anchor) return;
+
+      const href = String(anchor.getAttribute("href") || "");
+      const normalizedHref = href.trim().toLowerCase();
+      if (!href || normalizedHref.startsWith("#")) return;
+      if (isLikelyDownloadLink(anchor, href)) return;
+      const isPlainTextAutoLinkedAnchor = anchor.matches(
+        AUTO_LINKED_URL_ANCHOR_SELECTOR
+      );
+      const isSafeForManagedOpen =
+        isSafeUrlAttributeValue(href) ||
+        (isPlainTextAutoLinkedAnchor && /^https?:\/\//i.test(normalizedHref));
+      if (
+        normalizedHref.startsWith("javascript:") ||
+        normalizedHref.startsWith("vbscript:") ||
+        normalizedHref.startsWith("data:text/html") ||
+        isLikelyLogoutLink(anchor, href) ||
+        !isSafeForManagedOpen ||
+        anchor.closest(OPEN_IN_NEW_TAB_EXCLUDED_SCOPE_SELECTOR)
+      ) {
+        return;
+      }
+
+      const getLinkType = (targetAnchor) =>
+        OPEN_IN_NEW_TAB_LINK_TYPE_PRIORITY.find(({ matches }) => matches(targetAnchor))
+          ?.type || "sitewide_link";
+
+      const linkType = getLinkType(anchor);
+      const openRule = OPEN_IN_NEW_TAB_RULE_BY_LINK_TYPE[linkType];
+      if (!openRule) {
+        return;
+      }
+
+      let open = false;
+      let background = false;
+      let settingApplied = false;
+
+      if (openTabSettings[openRule.openKey] === true) {
+        open = true;
+        background = openTabSettings[openRule.backgroundKey] === true;
+        settingApplied = true;
+      }
+
+      if (open && settingApplied) {
+        e.preventDefault();
+        if (background) {
+          registerBackgroundOpenThreadHintForUrl(anchor.href);
+        }
+        GM_openInTab(anchor.href, { active: !background });
+      }
+    };
+
+    let isGlobalLinkBehaviorBound = false;
+    let globalLinkBehaviorBoundTarget = null;
+    const hasAnyOpenInNewTabRuleEnabled = (openInNewTabSettings) => {
+      if (!openInNewTabSettings || typeof openInNewTabSettings !== "object") {
+        return false;
+      }
+      return OPEN_IN_NEW_TAB_PRIMARY_KEYS.some(
+        (key) => openInNewTabSettings[key] === true
+      );
+    };
+
+    const applyGlobalLinkBehavior = () => {
+      const settings = getSettings();
+      const shouldBind =
+        settings.enableGeneralSettings === true &&
+        hasAnyOpenInNewTabRuleEnabled(settings.openInNewTab);
+      const target = document.body;
+
+      if (
+        isGlobalLinkBehaviorBound &&
+        (!shouldBind || globalLinkBehaviorBoundTarget !== target)
+      ) {
+        if (globalLinkBehaviorBoundTarget) {
+          globalLinkBehaviorBoundTarget.removeEventListener(
+            "click",
+            globalLinkClickHandler
+          );
+        }
+        isGlobalLinkBehaviorBound = false;
+        globalLinkBehaviorBoundTarget = null;
+      }
+
+      if (!shouldBind || !target || isGlobalLinkBehaviorBound) {
+        return;
+      }
+
+      target.addEventListener("click", globalLinkClickHandler);
+      isGlobalLinkBehaviorBound = true;
+      globalLinkBehaviorBoundTarget = target;
+    };
+
+    return {
+      renameAuthorLinks,
+      applyImageHiding,
+      applyPlainTextUrlAutolinks,
+      applyGlobalLinkBehavior,
+    };
+  };
+
+  const createSettingsSemanticsModule = ({
+    IMAGE_PREVIEW_DEFAULT_WIDTH,
+    IMAGE_PREVIEW_DEFAULT_HEIGHT,
+    S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_DEFAULT_PERCENT,
+    S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_MIN_PERCENT,
+    S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_MAX_PERCENT,
+    S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_DEFAULT_PERCENT,
+    S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_MIN_PERCENT,
+    S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_MAX_PERCENT,
+    normalizeImagePreviewLimitValue,
+    normalizeBoundedIntegerValue,
+    normalizeS1pImageViewerWheelMode,
+    normalizeS1pImageViewerDefaultZoomScalePercent,
+    normalizeBooleanWithDefault,
+    normalizeS1pSyncTokenExpiryDate,
+  }) => {
+    const s1pCreateSettingsSemantics = ({ defaults }) => {
+      const freezeDefinition = ({
+        effectClass = "passive",
+        runtimeIntents = [],
+        modalTabs = [],
+      } = {}) =>
+        Object.freeze({
+          effectClass,
+          runtimeIntents: Object.freeze([...runtimeIntents]),
+          modalTabs: Object.freeze([...modalTabs]),
+        });
+      const definitions = Object.freeze({
+        enablePostBlocking: freezeDefinition({
+          effectClass: "full",
+          modalTabs: ["threads"],
+        }),
+        enableGeneralSettings: freezeDefinition({
+          effectClass: "full",
+          modalTabs: ["general-settings"],
+        }),
+        enableUserBlocking: freezeDefinition({
+          effectClass: "full",
+          modalTabs: ["users"],
+        }),
+        enableUserTagging: freezeDefinition({
+          effectClass: "full",
+          modalTabs: ["tags"],
+        }),
+        enableReadProgress: freezeDefinition({
+          effectClass: "full",
+          modalTabs: ["general-settings"],
+        }),
+        enableBookmarkReplies: freezeDefinition({
+          effectClass: "full",
+          modalTabs: ["bookmarks"],
+        }),
+        readingProgressCleanupDays: freezeDefinition({
+          modalTabs: ["general-settings"],
+        }),
+        cleanupMode: freezeDefinition({ modalTabs: ["general-settings"] }),
+        openInNewTab: freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["global_link_behavior"],
+          modalTabs: ["general-settings"],
+        }),
+        "openInNewTab.progress": freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["progress_buttons"],
+          modalTabs: ["general-settings"],
+        }),
+        "openInNewTab.progressInBackground": freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["progress_buttons"],
+          modalTabs: ["general-settings"],
+        }),
+        showReadIndicator: freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["read_indicator"],
+          modalTabs: ["general-settings"],
+        }),
+        autoLinkPlainTextUrls: freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["plain_text_autolinks"],
+          modalTabs: ["general-settings"],
+        }),
+        hideImagesByDefault: freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: [
+            "image_hiding",
+            "image_toggle_buttons",
+            "image_viewer_behavior",
+          ],
+          modalTabs: ["general-settings"],
+        }),
+        limitImagesBySize: freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["image_size_limits", "image_viewer_behavior"],
+          modalTabs: ["general-settings"],
+        }),
+        useS1PlusImageViewer: freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["image_viewer_behavior"],
+          modalTabs: ["general-settings"],
+        }),
+        imageViewerDefaultFullDisplay: freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["image_viewer_transform"],
+          modalTabs: ["general-settings"],
+        }),
+        imageViewerDefaultZoomScalePercent: freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["image_viewer_transform"],
+          modalTabs: ["general-settings"],
+        }),
+        imageViewerWheelMode: freezeDefinition({
+          effectClass: "lightweight",
+          modalTabs: ["general-settings"],
+        }),
+        imageViewerWheelZoomStepPercent: freezeDefinition({
+          effectClass: "lightweight",
+          modalTabs: ["general-settings"],
+        }),
+        imageViewerWheelScrollStepPercent: freezeDefinition({
+          effectClass: "lightweight",
+          modalTabs: ["general-settings"],
+        }),
+        imagePreviewMaxWidth: freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["image_size_limits", "image_viewer_behavior"],
+          modalTabs: ["general-settings"],
+        }),
+        imagePreviewMaxHeight: freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["image_size_limits", "image_viewer_behavior"],
+          modalTabs: ["general-settings"],
+        }),
+        hideSystemBlockedPosts: freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["hide_system_blocked_posts"],
+          modalTabs: ["general-settings"],
+        }),
+        recommendS1Nux: freezeDefinition({ modalTabs: ["general-settings"] }),
+        enhanceFloatingControls: freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["floating_controls"],
+          modalTabs: ["general-settings"],
+        }),
+        changeLogoLink: freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["interface_customizations"],
+          modalTabs: ["general-settings"],
+        }),
+        hideBlacklistTip: freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["interface_customizations"],
+          modalTabs: ["general-settings"],
+        }),
+        customTitleSuffix: freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["interface_customizations"],
+          modalTabs: ["general-settings"],
+        }),
+        blockThreadsOnUserBlock: freezeDefinition({ modalTabs: ["threads"] }),
+        syncWithNativeBlacklist: freezeDefinition({
+          modalTabs: ["threads", "users"],
+        }),
+        showBlockedByKeywordList: freezeDefinition({ modalTabs: ["threads"] }),
+        showManuallyBlockedList: freezeDefinition({ modalTabs: ["threads"] }),
+        enableNavCustomization: freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["navbar_initialize"],
+          modalTabs: ["nav-settings"],
+        }),
+        customNavLinks: freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["navbar_initialize"],
+          modalTabs: ["nav-settings"],
+        }),
+        syncRemoteEnabled: freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["navbar_initialize", "title_sync_status"],
+          modalTabs: ["sync"],
+        }),
+        syncRemoteGistId: freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["navbar_sync_button"],
+          modalTabs: ["sync"],
+        }),
+        syncRemotePat: freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["navbar_sync_button"],
+          modalTabs: ["sync"],
+        }),
+        syncLanEnabled: freezeDefinition({ modalTabs: ["sync"] }),
+        syncLanUrl: freezeDefinition({ modalTabs: ["sync"] }),
+        syncLanToken: freezeDefinition({ modalTabs: ["sync"] }),
+        syncDailyFirstLoad: freezeDefinition({
+          runtimeIntents: ["navbar_initialize"],
+          modalTabs: ["sync"],
+        }),
+        syncPerLoadCheckEnabled: freezeDefinition({
+          runtimeIntents: ["navbar_initialize"],
+          modalTabs: ["sync"],
+        }),
+        syncAutoEnabled: freezeDefinition({
+          runtimeIntents: ["navbar_initialize"],
+          modalTabs: ["sync"],
+        }),
+        syncCheckOnReturnToForeground: freezeDefinition({
+          runtimeIntents: ["navbar_initialize"],
+          modalTabs: ["sync"],
+        }),
+        syncVisibleRemotePollingEnabled: freezeDefinition({ modalTabs: ["sync"] }),
+        syncShowAutoSyncIndicator: freezeDefinition({
+          runtimeIntents: ["navbar_initialize"],
+          modalTabs: ["sync"],
+        }),
+        syncShowTitleSyncStatus: freezeDefinition({
+          runtimeIntents: ["navbar_initialize", "title_sync_status"],
+          modalTabs: ["sync"],
+        }),
+        syncForcePullOnStartup: freezeDefinition({ modalTabs: ["sync"] }),
+        syncBookmarkFullContent: freezeDefinition({ modalTabs: ["sync"] }),
+        syncDeviceId: freezeDefinition({ modalTabs: ["sync"] }),
+        syncTokenExpiryEnabled: freezeDefinition({ modalTabs: ["sync"] }),
+        syncTokenExpiryDate: freezeDefinition({ modalTabs: ["sync"] }),
+      });
+      const effectClassPriority = Object.freeze({
+        passive: 0,
+        lightweight: 1,
+        full: 2,
+      });
+      const isPathMatched = (changedPath, targetPath) =>
+        changedPath === targetPath ||
+        changedPath.startsWith(`${targetPath}.`) ||
+        targetPath.startsWith(`${changedPath}.`);
+      const resolveChangedPaths = (changedPaths = []) => {
+        const normalizedPaths = Array.from(
+          new Set(
+            Array.from(changedPaths || [])
+              .map((path) => String(path || "").trim())
+              .filter(Boolean)
+          )
+        );
+        let effectClass = "passive";
+        const runtimeIntents = [];
+        const modalTabs = [];
+        const appendUnique = (target, values) => {
+          values.forEach((value) => {
+            if (!target.includes(value)) {
+              target.push(value);
+            }
+          });
+        };
+
+        normalizedPaths.forEach((changedPath) => {
+          const matches = Object.entries(definitions).filter(([targetPath]) =>
+            isPathMatched(changedPath, targetPath)
+          );
+          if (matches.length === 0) {
+            effectClass = "full";
+            return;
+          }
+          matches.forEach(([, definition]) => {
+            if (
+              effectClassPriority[definition.effectClass] >
+              effectClassPriority[effectClass]
+            ) {
+              effectClass = definition.effectClass;
+            }
+            appendUnique(runtimeIntents, definition.runtimeIntents);
+            appendUnique(modalTabs, definition.modalTabs);
+          });
+        });
+
+        return Object.freeze({
+          effectClass,
+          runtimeIntents: Object.freeze(runtimeIntents),
+          modalTabs: Object.freeze(modalTabs),
+        });
+      };
+      const projectSyncModal = (settingsSnapshot = {}) => {
+        const settings = { ...defaults, ...sanitizeRecordObject(settingsSnapshot) };
+        const autoCheckMode =
+          settings.syncPerLoadCheckEnabled === true
+            ? "per_load"
+            : settings.syncCheckOnReturnToForeground === true
+              ? "foreground"
+              : "off";
+        return Object.freeze({
+          remoteEnabled: settings.syncRemoteEnabled === true,
+          dailyFirstLoad: settings.syncDailyFirstLoad === true,
+          autoCheckMode,
+          autoEnabled: settings.syncAutoEnabled === true,
+          visibleRemotePollingEnabled:
+            settings.syncVisibleRemotePollingEnabled === true,
+          showAutoSyncIndicator: settings.syncShowAutoSyncIndicator !== false,
+          showTitleSyncStatus: settings.syncShowTitleSyncStatus === true,
+          forcePullOnStartup: settings.syncForcePullOnStartup === true,
+          bookmarkFullContent: settings.syncBookmarkFullContent === true,
+          deviceId: String(settings.syncDeviceId || "").trim(),
+          remoteGistId: String(settings.syncRemoteGistId || "").trim(),
+          remotePat: String(settings.syncRemotePat || "").trim(),
+          tokenExpiryEnabled: settings.syncTokenExpiryEnabled === true,
+          tokenExpiryDate: normalizeS1pSyncTokenExpiryDate(
+            settings.syncTokenExpiryDate
+          ),
+        });
+      };
+      const buildSyncSettingsPatch = (modalValues = {}) => {
+        const values = sanitizeRecordObject(modalValues);
+        const normalizedMode = String(values.autoCheckMode || "").trim();
+        const dailyFirstLoad = values.dailyFirstLoad === true;
+        return Object.freeze({
+          syncRemoteEnabled: values.remoteEnabled === true,
+          syncDailyFirstLoad: dailyFirstLoad,
+          syncPerLoadCheckEnabled: normalizedMode === "per_load",
+          syncCheckOnReturnToForeground: normalizedMode === "foreground",
+          syncAutoEnabled: values.autoEnabled === true,
+          syncVisibleRemotePollingEnabled:
+            values.visibleRemotePollingEnabled === true,
+          syncShowAutoSyncIndicator: values.showAutoSyncIndicator !== false,
+          syncShowTitleSyncStatus: values.showTitleSyncStatus === true,
+          syncForcePullOnStartup:
+            dailyFirstLoad && values.forcePullOnStartup === true,
+          syncBookmarkFullContent: values.bookmarkFullContent === true,
+          syncDeviceId: String(values.deviceId || "").trim(),
+          syncRemoteGistId: String(values.remoteGistId || "").trim(),
+          syncRemotePat: String(values.remotePat || "").trim(),
+          syncTokenExpiryEnabled: values.tokenExpiryEnabled === true,
+          syncTokenExpiryDate: normalizeS1pSyncTokenExpiryDate(
+            values.tokenExpiryDate
+          ),
+        });
+      };
+      const normalizeImageSettings = (settingsSnapshot = {}) => {
+        const settings = { ...defaults, ...sanitizeRecordObject(settingsSnapshot) };
+        const values = {};
+        const migrationReasons = [];
+        const normalize = (key, normalizedValue, migrationReason) => {
+          values[key] = normalizedValue;
+          if (!Object.is(settings[key], normalizedValue)) {
+            migrationReasons.push(migrationReason);
+          }
+        };
+        normalize(
+          "limitImagesBySize",
+          normalizeBooleanWithDefault(settings.limitImagesBySize, true),
+          "limit_images_by_size_normalized"
+        );
+        normalize(
+          "useS1PlusImageViewer",
+          normalizeBooleanWithDefault(settings.useS1PlusImageViewer, true),
+          "use_s1plus_image_viewer_normalized"
+        );
+        normalize(
+          "imageViewerDefaultFullDisplay",
+          normalizeBooleanWithDefault(
+            settings.imageViewerDefaultFullDisplay,
+            defaults.imageViewerDefaultFullDisplay
+          ),
+          "image_viewer_default_full_display_normalized"
+        );
+        normalize(
+          "imageViewerDefaultZoomScalePercent",
+          normalizeS1pImageViewerDefaultZoomScalePercent(
+            settings.imageViewerDefaultZoomScalePercent
+          ),
+          "image_viewer_default_zoom_scale_percent_normalized"
+        );
+        normalize(
+          "imageViewerWheelMode",
+          normalizeS1pImageViewerWheelMode(settings.imageViewerWheelMode),
+          "image_viewer_wheel_mode_normalized"
+        );
+        normalize(
+          "imageViewerWheelZoomStepPercent",
+          normalizeBoundedIntegerValue(
+            settings.imageViewerWheelZoomStepPercent,
+            S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_DEFAULT_PERCENT,
+            S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_MIN_PERCENT,
+            S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_MAX_PERCENT
+          ),
+          "image_viewer_wheel_zoom_step_percent_normalized"
+        );
+        normalize(
+          "imageViewerWheelScrollStepPercent",
+          normalizeBoundedIntegerValue(
+            settings.imageViewerWheelScrollStepPercent,
+            S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_DEFAULT_PERCENT,
+            S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_MIN_PERCENT,
+            S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_MAX_PERCENT
+          ),
+          "image_viewer_wheel_scroll_step_percent_normalized"
+        );
+        normalize(
+          "imagePreviewMaxWidth",
+          normalizeImagePreviewLimitValue(
+            settings.imagePreviewMaxWidth,
+            IMAGE_PREVIEW_DEFAULT_WIDTH
+          ),
+          "image_preview_max_width_normalized"
+        );
+        normalize(
+          "imagePreviewMaxHeight",
+          normalizeImagePreviewLimitValue(
+            settings.imagePreviewMaxHeight,
+            IMAGE_PREVIEW_DEFAULT_HEIGHT
+          ),
+          "image_preview_max_height_normalized"
+        );
+        return Object.freeze({
+          values: Object.freeze(values),
+          migrationReasons: Object.freeze(migrationReasons),
+        });
+      };
+
+      return Object.freeze({
+        resolveChangedPaths,
+        projectSyncModal,
+        buildSyncSettingsPatch,
+        normalizeImageSettings,
+      });
+    };
+
+    return {
+      s1pCreateSettingsSemantics,
+    };
+  };
+
+  const createPageEnhancementProjectionModule = ({
+    s1pNewDiagnosticOperation,
+    s1pRecordDiagnosticEvent,
+  }) => {
+    const s1pCreatePageEnhancementProjection = ({
+      settingsSemantics,
+      effects = {},
+      scopeLimits = {},
+    } = {}) => {
+      const call = (effectName, ...args) => {
+        const effect = effects?.[effectName];
+        if (typeof effect !== "function") {
+          throw new TypeError(
+            `S1 Plus: Page Enhancement effect is unavailable: ${effectName}`
+          );
+        }
+        return effect(...args);
+      };
+      const outcome = (type, mode) => Object.freeze({ type, mode });
+      const isEnabled = (settings, key) => settings?.[key] === true;
+      const shouldEnableReadProgress = (settings) =>
+        isEnabled(settings, "enableGeneralSettings") &&
+        isEnabled(settings, "enableReadProgress");
+      const clearKeywordHiddenThreads = () =>
+        call("clearKeywordHiddenThreads");
+
+      const projectFull = (settings) => {
+        const shouldEnablePostBlocking = isEnabled(
+          settings,
+          "enablePostBlocking"
+        );
+        const shouldEnableUserBlocking = isEnabled(
+          settings,
+          "enableUserBlocking"
+        );
+        let hasRestoredManagedVisibility = false;
+        const ensureManagedVisibilityRestored = () => {
+          if (hasRestoredManagedVisibility) {
+            return;
+          }
+          call("restoreManagedVisibility", settings);
+          hasRestoredManagedVisibility = true;
+        };
+
+        call("manageFloatingControls");
+        if (shouldEnablePostBlocking) {
+          call("hideBlockedThreads");
+          call("hideThreadsByTitleKeyword");
+          call("addBlockButtonsToThreads");
+          call("applyUserThreadBlocklist");
+          call("hideBlockedPosts");
+        } else {
+          ensureManagedVisibilityRestored();
+          call("removeBlockButtonsFromThreads");
+          clearKeywordHiddenThreads();
+        }
+
+        if (shouldEnableUserBlocking) {
+          call("hideBlockedUsersPosts");
+        } else {
+          ensureManagedVisibilityRestored();
+        }
+        call("hideBlockedUserQuotes");
+        call("hideBlockedUserRatings");
+        call("hideBlockedUserNotifications");
+        call("hideSystemBlockedPosts");
+        call("refreshPostActions");
+        if (call("addProfileHeaderBlockButton") !== true) {
+          call("scheduleProfileHeaderBlockButtonRefresh", 900);
+        }
+        call("renameAuthorLinks");
+        if (isEnabled(settings, "enableUserTagging")) {
+          call("initializeTaggingPopover");
+        }
+        if (shouldEnableReadProgress(settings)) {
+          call("addProgressJumpButtons");
+        } else {
+          call("removeProgressJumpButtons");
+          call("clearReadIndicator");
+        }
+        call("applyInterfaceCustomizations");
+        call("applyImageHiding");
+        call("manageImageToggleAllButtons");
+        call("applyImageSizeLimits");
+        call("applyImageViewerBehavior");
+        call("applyNuxDarkTextContrastFix");
+        call("applyPlainTextUrlAutolinks");
+        call("applyGlobalLinkBehavior");
+        if (
+          call("addNativeBlacklistImportButton") !== true &&
+          call("isNativeBlacklistPage") === true
+        ) {
+          call("scheduleNativeBlacklistImportButtonRefresh", 700);
+        }
+        call("ensureMyThreadsQuickLink");
+        call("attachReadingProgress");
+        call("markRuntimeSnapshot", settings);
+        try {
+          call("autoSign");
+        } catch (error) {
+          call("logAutoSignError", error);
+        }
+      };
+
+      const getConnectedScope = (nodes) =>
+        Array.from(nodes || []).filter((node) =>
+          call("isConnectedElement", node)
+        );
+      const canUseScope = (nodes, limit, requiresFull) =>
+        !requiresFull &&
+        nodes.length > 0 &&
+        nodes.length <= Math.max(0, Number(limit) || 0);
+
+      const projectMutation = (event, settings) => {
+        const refresh = event.refresh || {};
+        if (refresh.navbar === true) {
+          call("logNavbarReset");
+          call("initializeNavbar");
+        }
+        if (event.forceFull === true) {
+          projectFull(settings);
+          return outcome("mutation", "full");
+        }
+
+        const scopeSafety = event.scopeSafety || {};
+        const scopes = event.scopes || {};
+        const threadRows = getConnectedScope(scopes.threadRows);
+        const postTables = getConnectedScope(scopes.postTables);
+        const quoteScopes = getConnectedScope(scopes.quoteScopes);
+        const ratingsScopes = getConnectedScope(scopes.ratingsScopes);
+        const notificationScopes = getConnectedScope(scopes.notificationScopes);
+        const canUseThreadScope = canUseScope(
+          threadRows,
+          scopeLimits.threadRows,
+          scopeSafety.threadRequiresFull === true
+        );
+        const canUsePostScope = canUseScope(
+          postTables,
+          scopeLimits.postTables,
+          scopeSafety.postRequiresFull === true
+        );
+        const canUseQuoteScope = canUseScope(
+          quoteScopes,
+          scopeLimits.quoteScopes,
+          scopeSafety.quoteOverflow === true
+        );
+        const canUseRatingsScope = canUseScope(
+          ratingsScopes,
+          scopeLimits.ratingsScopes,
+          scopeSafety.ratingsOverflow === true
+        );
+        const canUseNotificationScope = canUseScope(
+          notificationScopes,
+          scopeLimits.notificationScopes,
+          scopeSafety.notificationOverflow === true
+        );
+        let usedScopedFallback = false;
+        let usedFullFallback = false;
+        let shouldRefreshGlobalLinkBehavior = false;
+
+        if (refresh.threads === true) {
+          if (isEnabled(settings, "enablePostBlocking")) {
+            if (canUseThreadScope) {
+              call("addBlockButtonsToThreadRows", threadRows);
+              call("applyBlockedThreadVisibilityForRows", threadRows);
+              call("applyKeywordThreadHidingForRows", threadRows, {
+                rebuildHiddenState: false,
+              });
+              call("applyUserThreadBlocklistForRows", threadRows);
+            } else {
+              usedFullFallback = true;
+              call("hideBlockedThreads");
+              call("hideThreadsByTitleKeyword");
+              call("addBlockButtonsToThreads");
+              call("applyUserThreadBlocklist");
+            }
+          }
+          if (shouldEnableReadProgress(settings)) {
+            if (canUseThreadScope) {
+              call("addProgressJumpButtonsForRows", threadRows);
+            } else {
+              usedFullFallback = true;
+              call("addProgressJumpButtons");
+            }
+          }
+          shouldRefreshGlobalLinkBehavior = true;
+        }
+
+        if (refresh.posts === true) {
+          if (!canUsePostScope) {
+            usedFullFallback = true;
+          }
+          if (isEnabled(settings, "enableUserBlocking")) {
+            if (canUsePostScope) {
+              call("hideBlockedUsersPostsInTables", postTables);
+            } else {
+              usedFullFallback = true;
+              call("hideBlockedUsersPosts");
+            }
+            if (refresh.quotes === true) {
+              const quoteRoots = canUseQuoteScope
+                ? quoteScopes
+                : canUsePostScope
+                  ? postTables
+                  : null;
+              if (!canUseQuoteScope) {
+                if (canUsePostScope) {
+                  usedScopedFallback = true;
+                } else {
+                  usedFullFallback = true;
+                }
+              }
+              call("hideBlockedUserQuotes", quoteRoots);
+            }
+            if (refresh.ratings === true) {
+              const ratingsRoots = canUseRatingsScope
+                ? ratingsScopes
+                : canUsePostScope
+                  ? postTables
+                  : null;
+              if (!canUseRatingsScope) {
+                if (canUsePostScope) {
+                  usedScopedFallback = true;
+                } else {
+                  usedFullFallback = true;
+                }
+              }
+              call("hideBlockedUserRatings", ratingsRoots);
+            }
+            if (refresh.notifications === true) {
+              const notificationRoots = canUseNotificationScope
+                ? notificationScopes
+                : null;
+              if (!canUseNotificationScope) {
+                usedFullFallback = true;
+              }
+              call("hideBlockedUserNotifications", notificationRoots);
+            }
+          }
+          if (isEnabled(settings, "enablePostBlocking")) {
+            if (canUsePostScope) {
+              call("hideBlockedPostsInTables", postTables);
+            } else {
+              usedFullFallback = true;
+              call("hideBlockedPosts");
+            }
+          }
+          if (isEnabled(settings, "hideSystemBlockedPosts")) {
+            call("hideSystemBlockedPosts");
+          }
+          if (
+            isEnabled(settings, "enableUserBlocking") ||
+            isEnabled(settings, "enableUserTagging") ||
+            isEnabled(settings, "enableBookmarkReplies") ||
+            isEnabled(settings, "enablePostBlocking")
+          ) {
+            if (canUsePostScope) {
+              postTables.forEach((postTable) =>
+                call("addActionsToSinglePost", postTable)
+              );
+            } else {
+              usedFullFallback = true;
+              call("addActionsToPostFooter");
+            }
+          }
+          call("addProfileHeaderBlockButton");
+          call("renameAuthorLinks", canUsePostScope ? postTables : null);
+          if (isEnabled(settings, "enableUserTagging")) {
+            call("initializeTaggingPopover");
+          }
+          const postScope = canUsePostScope ? postTables : undefined;
+          call("applyImageHiding", postScope);
+          call("manageImageToggleAllButtons", postScope);
+          call("applyImageSizeLimits", postScope);
+          call("applyImageViewerBehavior", postScope);
+          call("applyNuxDarkTextContrastFix", postScope);
+          call("applyPlainTextUrlAutolinks", postScope);
+          shouldRefreshGlobalLinkBehavior = true;
+          call("attachReadingProgress", canUsePostScope ? postTables : null);
+        }
+        if (shouldRefreshGlobalLinkBehavior) {
+          call("applyGlobalLinkBehavior");
+        }
+        call("ensureMyThreadsQuickLink");
+        const mode = usedFullFallback
+          ? "fallback-full"
+          : usedScopedFallback
+            ? "fallback-scoped"
+            : "scoped";
+        return outcome("mutation", mode);
+      };
+
+      const projectSettingsFeature = (changedPaths, settings) => {
+        if (changedPaths.length !== 1) {
+          return false;
+        }
+        const featureKey = changedPaths[0];
+        const enabled = isEnabled(settings, featureKey);
+        switch (featureKey) {
+          case "enableGeneralSettings":
+            call("applyInterfaceCustomizations");
+            call("applyGlobalLinkBehavior");
+            call("applyImageHiding");
+            call("manageImageToggleAllButtons");
+            call("applyImageSizeLimits");
+            call("applyImageViewerBehavior");
+            if (enabled) {
+              call("addProgressJumpButtons");
+            } else {
+              call("removeProgressJumpButtons");
+              call("clearReadIndicator");
+            }
+            return true;
+          case "enablePostBlocking":
+            call(
+              enabled
+                ? "addBlockButtonsToThreads"
+                : "removeBlockButtonsFromThreads"
+            );
+            call("refreshPostActions");
+            call(enabled ? "hideBlockedPosts" : "showBlockedPosts");
+            return true;
+          case "enableUserBlocking":
+            call("refreshPostActions");
+            call(enabled ? "hideBlockedUsersPosts" : "showBlockedUsers");
+            call("hideBlockedUserQuotes");
+            call("hideBlockedUserRatings");
+            call("hideBlockedUserNotifications");
+            return true;
+          case "enableUserTagging":
+          case "enableBookmarkReplies":
+            call("refreshPostActions");
+            return true;
+          case "enableReadProgress":
+            if (enabled) {
+              call("addProgressJumpButtons");
+              call("attachReadingProgress");
+            } else {
+              call("removeProgressJumpButtons");
+              call("clearReadIndicator");
+              call("resetReadingProgress");
+            }
+            return true;
+          case "enableNavCustomization":
+            call("initializeNavbar");
+            return true;
+          default:
+            return false;
+        }
+      };
+
+      const projectSettingsIntents = (runtimeIntents, settings, origin) => {
+        const intents = new Set(runtimeIntents || []);
+        if (intents.has("navbar_initialize")) {
+          call("initializeNavbar");
+        } else if (intents.has("navbar_sync_button")) {
+          call("updateNavbarSyncButton");
+        }
+        if (intents.has("interface_customizations")) {
+          call("applyInterfaceCustomizations");
+        }
+        if (intents.has("title_sync_status")) {
+          call(
+            "refreshTitleSyncStatus",
+            origin === "settings_modal" ? "settings_saved" : "settings_changed"
+          );
+        }
+        if (intents.has("floating_controls")) {
+          call("manageFloatingControls");
+        }
+        if (intents.has("image_hiding")) {
+          call("applyImageHiding");
+        }
+        if (intents.has("image_toggle_buttons")) {
+          call("manageImageToggleAllButtons");
+        }
+        if (intents.has("image_size_limits")) {
+          call("applyImageSizeLimits");
+        }
+        if (intents.has("image_viewer_behavior")) {
+          call("applyImageViewerBehavior");
+        }
+        if (intents.has("image_viewer_transform")) {
+          call("imageViewerDefaultTransform");
+        }
+        if (intents.has("global_link_behavior")) {
+          call("applyGlobalLinkBehavior");
+        }
+        if (intents.has("plain_text_autolinks")) {
+          call("applyPlainTextUrlAutolinks");
+        }
+        if (intents.has("progress_buttons")) {
+          const shouldShowProgressButtons = shouldEnableReadProgress(settings);
+          if (origin === "settings_modal") {
+            call("removeProgressJumpButtons");
+            if (shouldShowProgressButtons) {
+              call("addProgressJumpButtons");
+            }
+          } else if (
+            shouldShowProgressButtons &&
+            call("isThreadListPage") === true
+          ) {
+            call("scheduleProgressJumpButtonsRefresh");
+          }
+        }
+        if (intents.has("read_indicator")) {
+          if (!isEnabled(settings, "showReadIndicator")) {
+            call("clearReadIndicator");
+          } else if (shouldEnableReadProgress(settings)) {
+            call("attachReadingProgress");
+          }
+        }
+        if (intents.has("hide_system_blocked_posts")) {
+          call("hideSystemBlockedPosts");
+        }
+      };
+
+      const projectSettings = (event, settings) => {
+        const changedPaths = Array.from(event.changedPaths || [])
+          .map((path) => String(path || "").trim())
+          .filter(Boolean);
+        const semantics = settingsSemantics.resolveChangedPaths(changedPaths);
+        if (
+          event.origin === "settings_modal" &&
+          semantics.effectClass === "full" &&
+          projectSettingsFeature(changedPaths, settings)
+        ) {
+          call("markRuntimeSnapshot", settings);
+          return outcome("settings", "targeted-feature");
+        }
+        if (
+          event.forceFull === true ||
+          changedPaths.length === 0 ||
+          semantics.effectClass === "full"
+        ) {
+          call("initializeNavbar");
+          projectFull(settings);
+          return outcome("settings", "full");
+        }
+        projectSettingsIntents(semantics.runtimeIntents, settings, event.origin);
+        if (event.origin === "settings_modal") {
+          call("markRuntimeSnapshot", settings);
+        }
+        return outcome("settings", "targeted");
+      };
+
+      const projectCoreData = (event, settings) => {
+        const intents = new Set(Array.from(event.intents || []));
+        if (intents.has("blocked_threads")) {
+          if (isEnabled(settings, "enablePostBlocking")) {
+            call("hideBlockedThreads");
+            call("applyUserThreadBlocklist");
+            call("hideThreadsByTitleKeyword");
+          } else {
+            call("restoreManagedVisibility", settings);
+            clearKeywordHiddenThreads();
+          }
+        }
+        if (intents.has("blocked_users")) {
+          call("restoreManagedVisibility", settings);
+          if (isEnabled(settings, "enableUserBlocking")) {
+            call("hideBlockedUsersPosts");
+          }
+          call("hideBlockedUserQuotes");
+          call("hideBlockedUserRatings");
+          call("hideBlockedUserNotifications");
+          if (isEnabled(settings, "enablePostBlocking")) {
+            call("applyUserThreadBlocklist");
+          }
+        }
+        if (intents.has("blocked_posts")) {
+          call("restoreManagedVisibility", settings);
+          if (isEnabled(settings, "enablePostBlocking")) {
+            call("hideBlockedPosts");
+          }
+        }
+        if (
+          intents.has("read_progress") &&
+          shouldEnableReadProgress(settings)
+        ) {
+          if (call("isThreadListPage") === true) {
+            call("scheduleProgressJumpButtonsRefresh");
+          } else if (call("hasPostTables") === true) {
+            call("attachReadingProgress");
+            if (isEnabled(settings, "showReadIndicator")) {
+              call("refreshReadIndicatorFromProgress");
+            }
+          }
+        }
+        if (intents.has("title_filter_rules")) {
+          if (isEnabled(settings, "enablePostBlocking")) {
+            call("hideThreadsByTitleKeyword");
+          } else {
+            clearKeywordHiddenThreads();
+          }
+        }
+        if (
+          intents.has("thread_actions") &&
+          (isEnabled(settings, "enableUserTagging") ||
+            isEnabled(settings, "enableBookmarkReplies") ||
+            isEnabled(settings, "enablePostBlocking")) &&
+          call("hasPostTables") === true
+        ) {
+          call("refreshPostActions");
+        }
+        return outcome("core-data", "targeted");
+      };
+
+      const project = (event = {}) => {
+        const type = String(event?.type || "full");
+        const settings = event?.settings || {};
+        switch (type) {
+          case "mutation":
+            return projectMutation(event, settings);
+          case "settings":
+            return projectSettings(event, settings);
+          case "core-data":
+            return projectCoreData(event, settings);
+          case "full":
+          default:
+            projectFull(settings);
+            return outcome("full", "full");
+        }
+      };
+
+      return Object.freeze({ project: (event = {}) => {
+        const operationId = s1pNewDiagnosticOperation("projection");
+        const startedAt = Date.now();
+        try {
+          const result = project(event);
+          s1pRecordDiagnosticEvent("projection.completed", { module: "page", operationId,
+            status: "success", message: "页面功能投影已完成", verbose: event.type === "mutation",
+            details: { type: event.type || "full", result, durationMs: Date.now() - startedAt } });
+          return result;
+        } catch (error) {
+          s1pRecordDiagnosticEvent("projection.failed", { module: "page", operationId, level: "error",
+            status: "failure", message: "页面功能投影失败", details: { type: event.type || "full", error } });
+          throw error;
+        }
+      } });
+    };
+
+    return {
+      s1pCreatePageEnhancementProjection,
+    };
+  };
+
+  const SCRIPT_VERSION = "7.2.6";
+  const SCRIPT_RELEASE_DATE = "2026-12-02";
+  // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区，一次点击即可打开；
+  // 发布产物由 scripts/build-release-artifact.js 把这里翻成 false，回落到原来的
+  // 「页脚悬停 5 秒出现小圆点，再点击」入口。
+  const S1P_DEBUG_ENTRY_QUICK_ACCESS = true;
+
+  const S1P_STATIC_DATA_RESOURCE_NAME = "s1p-static-data";
+  const loadS1pStaticData = () => {
+    if (typeof GM_getResourceText !== "function") {
+      return {};
+    }
+    try {
+      const parsed = JSON.parse(
+        GM_getResourceText(S1P_STATIC_DATA_RESOURCE_NAME)
+      );
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (error) {
+      return {};
+    }
+  };
+  const S1P_STATIC_DATA = loadS1pStaticData();
+  const S1P_STATIC_ICONS =
+    S1P_STATIC_DATA.icons && typeof S1P_STATIC_DATA.icons === "object"
+      ? S1P_STATIC_DATA.icons
+      : {};
+  const S1P_NAMED_STATIC_ICONS =
+    S1P_STATIC_ICONS.named && typeof S1P_STATIC_ICONS.named === "object"
+      ? S1P_STATIC_ICONS.named
+      : {};
+  const S1P_UI_SHOWCASE_DATA =
+    S1P_STATIC_DATA.uiShowcase &&
+    typeof S1P_STATIC_DATA.uiShowcase === "object"
+      ? S1P_STATIC_DATA.uiShowcase
+      : {};
+  const getS1pStaticIcon = (name) =>
+    typeof S1P_NAMED_STATIC_ICONS[name] === "string"
+      ? S1P_NAMED_STATIC_ICONS[name]
+      : "";
+  const S1P_UI_TEMPLATES =
+    S1P_STATIC_DATA.templates &&
+    typeof S1P_STATIC_DATA.templates === "object"
+      ? S1P_STATIC_DATA.templates
+      : {};
+  const getS1pUiTemplate = (name, replacements = {}) => {
+    let template =
+      typeof S1P_UI_TEMPLATES[name] === "string" ? S1P_UI_TEMPLATES[name] : "";
+    if (!template) {
+      return '<div class="s1p-settings-group">设置模板资源未加载，请更新 S1 Plus。</div>';
+    }
+    for (const [key, value] of Object.entries(replacements)) {
+      template = template.replaceAll(`{{${key}}}`, () => String(value));
+    }
+    return template;
+  };
+
+  let s1pDiagnosticConsoleWrite = false;
+  let s1pPendingSyncTrace = null;
+  let s1pSyncTraceFlushTimer = null;
+  // A page lifecycle transition must fence the short lock-acquisition window.
+  // Running transactions keep their lease until their normal settlement/TTL.
+  let s1pSyncPageLifecycleUnloading = false;
+  let s1pSyncPageLifecycleGeneration = 0;
+  let s1pCancelPendingSyncLockAcquisitions = () => ({
+    status: "skipped",
+    reason: "lock_cancellation_not_ready",
+  });
+  const s1pIsSyncPageLifecycleUnloading = () =>
+    s1pSyncPageLifecycleUnloading === true;
+  const s1pSetSyncPageLifecycleUnloading = (
+    value,
+    reason = "",
+    { forceGeneration = false } = {}
+  ) => {
+    const unloading = value === true;
+    const stateChanged = s1pSyncPageLifecycleUnloading !== unloading;
+    s1pSyncPageLifecycleUnloading = unloading;
+    const generation =
+      stateChanged || forceGeneration
+        ? ++s1pSyncPageLifecycleGeneration
+        : s1pSyncPageLifecycleGeneration;
+    if (!unloading) {
+      return { status: "ready", reason: reason || "lifecycle_recovered", generation };
+    }
+    let cancellation = { status: "skipped", reason: "no_provisional_acquisition" };
+    try {
+      cancellation = s1pCancelPendingSyncLockAcquisitions({ reason, generation });
+    } catch (error) {
+      cancellation = { status: "failure", reason: "lock_cancellation_failed" };
+      try {
+        s1pRecordDiagnosticEvent("lock.acquisition_cancellation_failed", {
+          module: "sync.lock",
+          level: "error",
+          status: "failure",
+          reason: "lock_cancellation_failed",
+          message: "页面生命周期切换时取消临时锁失败",
+          details: { lifecycleReason: reason, lifecycleGeneration: generation, error },
+        });
+      } catch (_) {
+        // Diagnostics must never prevent the lifecycle fence from being set.
+      }
+    }
+    return { status: "unloading", reason: reason || "lifecycle_unload", generation, cancellation };
+  };
+
+
+
+
+
 
   /**
    * 对受限场景中的 HTML 片段进行白名单清洗。
@@ -32221,513 +33722,20 @@
     showMessage: (...args) => showMessage(...args),
   });
 
-  const renameAuthorLinks = (scopeRoots = null) => {
-    const roots = Array.isArray(scopeRoots)
-      ? scopeRoots.filter((root) => root instanceof Element)
-      : scopeRoots instanceof Element
-        ? [scopeRoots]
-        : [];
-    const forEachScopedMatch = (selector, callback) => {
-      if (roots.length === 0) {
-        document.querySelectorAll(selector).forEach(callback);
-        return;
-      }
-      const visited = new Set();
-      roots.forEach((root) => {
-        if (root.matches(selector) && !visited.has(root)) {
-          visited.add(root);
-          callback(root);
-        }
-        root.querySelectorAll(selector).forEach((node) => {
-          if (visited.has(node)) return;
-          visited.add(node);
-          callback(node);
-        });
-      });
-    };
-
-    forEachScopedMatch("div.authi a, .s1p-authi-actions-wrapper a", (link) => {
-      if (link.classList.contains("s1p-toolbar-icon-btn")) return; // 已处理过
-      const linkText = link.textContent.trim();
-      if (
-        (linkText === "只看该作者" || linkText === "只看该用户") &&
-        String(link.getAttribute("href") || "").includes("authorid=")
-      ) {
-        link.classList.add("s1p-toolbar-icon-btn", "s1p-has-tooltip");
-        setSanitizedIconHtml(link, TOOLBAR_ICONS.viewAuthor);
-        link.dataset.fullTag = "只看该用户";
-        link.removeAttribute("title");
-      } else if (linkText === "显示全部楼层") {
-        link.classList.add("s1p-toolbar-icon-btn", "s1p-has-tooltip");
-        setSanitizedIconHtml(link, TOOLBAR_ICONS.showAll);
-        link.dataset.fullTag = "显示全部楼层";
-        link.removeAttribute("title");
-      } else if (linkText.includes("倒序")) {
-        link.classList.add("s1p-toolbar-icon-btn", "s1p-has-tooltip");
-        setSanitizedIconHtml(link, TOOLBAR_ICONS.sortDesc);
-        link.dataset.fullTag = linkText;
-        link.removeAttribute("title");
-      } else if (linkText.includes("正序")) {
-        link.classList.add("s1p-toolbar-icon-btn", "s1p-has-tooltip");
-        setSanitizedIconHtml(link, TOOLBAR_ICONS.sortAsc);
-        link.dataset.fullTag = linkText;
-        link.removeAttribute("title");
-      }
-    });
-  };
-
-  // 论坛 lazyload 先把占位 div 插在 img 前面，图片 onload 时用
-  // img.previousSibling 把它删掉。如果 S1Plus 先包装了 img（占位 div 已经插好），
-  // 论坛删到的就会变成「显示图片」按钮，占位 div 则永远留在页面上。
-  const S1P_FORUM_LAZYLOAD_PLACEHOLDER_STYLE_HINT = "loading.gif";
-  const moveForumLazyloadPlaceholderIntoContainer = (container, targetElement) => {
-    const candidate = container.previousElementSibling;
-    if (
-      !candidate ||
-      candidate.nodeName !== "DIV" ||
-      String(candidate.getAttribute("style") || "").indexOf(
-        S1P_FORUM_LAZYLOAD_PLACEHOLDER_STYLE_HINT
-      ) < 0
-    ) {
-      return false;
-    }
-    container.insertBefore(candidate, targetElement);
-    return true;
-  };
-
-  // 取消「默认隐藏帖子图片」时，把容器里的占位 div 放回图片前面，
-  // 让论坛 onload 的 removeChild(img.previousSibling) 仍然删到占位 div。
-  const restoreForumLazyloadPlaceholderOnTeardown = (
-    container,
-    originalElement
-  ) => {
-    const forumPlaceholder = container.querySelector(
-      `div[style*="${S1P_FORUM_LAZYLOAD_PLACEHOLDER_STYLE_HINT}"]`
-    );
-    if (!forumPlaceholder || forumPlaceholder.parentNode !== container) {
-      return false;
-    }
-    container.parentNode.insertBefore(forumPlaceholder, originalElement);
-    return true;
-  };
-
-  /*__S1P_TEST_HOOK_22__*/
-
-  // [MODIFIED] 图片隐藏功能的核心逻辑 (支持实时切换)
-  const applyImageHiding = (postTables = null) => {
-    const settings = getSettings();
-    const shouldHideImagesByDefault =
-      settings.enableGeneralSettings === true &&
-      settings.hideImagesByDefault === true;
-    const targetPostTables = Array.isArray(postTables)
-      ? postTables.filter((table) => table instanceof Element)
-      : null;
-    const collectBySelector = (selector) => {
-      if (!targetPostTables) {
-        return Array.from(document.querySelectorAll(selector));
-      }
-      const nodes = [];
-      targetPostTables.forEach((table) => {
-        if (table.matches(selector)) {
-          nodes.push(table);
-        }
-        nodes.push(...table.querySelectorAll(selector));
-      });
-      return nodes;
-    };
-
-    // 如果功能未开启，则移除所有包装和占位符
-    if (!shouldHideImagesByDefault) {
-      collectBySelector(".s1p-image-container").forEach((container) => {
-        const originalElement =
-          container.querySelector("img.zoom")?.closest("a") ||
-          container.querySelector("img.zoom");
-        if (originalElement) {
-          container.parentNode.insertBefore(originalElement, container);
-          // 容器里可能还停着论坛的 lazyload 占位 div（见上方迁移）。取消隐藏时要把它
-          // 放回图片前面，否则论坛 onload 的 removeChild(previousSibling) 会删错节点。
-          restoreForumLazyloadPlaceholderOnTeardown(container, originalElement);
-        }
-        container.remove();
-      });
-      return;
-    }
-
-    // 步骤 1: 遍历所有帖子图片，确保它们都被容器包裹并绑定切换事件
-    collectBySelector("div.t_fsz img.zoom").forEach((img) => {
-      if (img.closest(".s1p-image-container")) return; // 如果已被包裹，则跳过
-
-      const targetElement = img.closest("a") || img;
-      const container = document.createElement("div");
-      container.className = "s1p-image-container";
-
-      const placeholder = document.createElement("span");
-      placeholder.className = "s1p-image-placeholder";
-      // 初始文本不重要，会在步骤2中被正确设置
-      placeholder.textContent = "图片处理中...";
-
-      targetElement.parentNode.insertBefore(container, targetElement);
-      container.appendChild(placeholder);
-      container.appendChild(targetElement);
-      moveForumLazyloadPlaceholderIntoContainer(container, targetElement);
-
-      placeholder.addEventListener("click", (e) => {
-        e.preventDefault();
-        const isHidden = container.classList.toggle("hidden");
-
-        if (isHidden) {
-          placeholder.textContent = "显示图片";
-          delete container.dataset.manualShow;
-        } else {
-          placeholder.textContent = "隐藏图片";
-          container.dataset.manualShow = "true";
-        }
-
-        const postContainer = container.closest("table.plhin");
-        if (postContainer) {
-          updatePostImageButtonState(postContainer);
-        }
-      });
-    });
-
-    // 步骤 2: 根据当前设置和图片状态，同步所有容器的 class 和占位符文本
-    collectBySelector(".s1p-image-container").forEach((container) => {
-      const placeholder = container.querySelector(".s1p-image-placeholder");
-      if (!placeholder) return;
-
-      const shouldBeHidden =
-        shouldHideImagesByDefault && container.dataset.manualShow !== "true";
-
-      container.classList.toggle("hidden", shouldBeHidden);
-
-      if (shouldBeHidden) {
-        placeholder.textContent = "显示图片";
-      } else {
-        placeholder.textContent = "隐藏图片";
-      }
-    });
-  };
-
-  const trimTrailingPunctuationFromPlainUrl = (rawUrlText) => {
-    let urlText = String(rawUrlText || "");
-    let trailingText = "";
-    while (urlText && PLAIN_URL_TRAILING_PUNCTUATION_REGEX.test(urlText.slice(-1))) {
-      trailingText = urlText.slice(-1) + trailingText;
-      urlText = urlText.slice(0, -1);
-    }
-    return { urlText, trailingText };
-  };
-
-  const normalizePlainUrlAutolinkHref = (urlText) => {
-    const normalizedInput = String(urlText || "").trim();
-    if (!normalizedInput) {
-      return null;
-    }
-    const hrefCandidate = /^www\./i.test(normalizedInput)
-      ? `https://${normalizedInput}`
-      : normalizedInput;
-    try {
-      const parsedUrl = new URL(hrefCandidate, window.location.origin);
-      if (parsedUrl.protocol === "http:" || parsedUrl.protocol === "https:") {
-        return parsedUrl.href;
-      }
-      return null;
-    } catch (e) {
-      return null;
-    }
-  };
-
-  const resolvePlainUrlAutolinkRoots = (scopeRoots = null) => {
-    const normalizedRoots = Array.isArray(scopeRoots)
-      ? scopeRoots.filter((root) => root instanceof Element && root.isConnected)
-      : [];
-    if (normalizedRoots.length > 0) {
-      return normalizedRoots;
-    }
-
-    const fallbackRoots = [];
-    PLAIN_URL_AUTOLINK_FALLBACK_ROOT_IDS.forEach((rootId) => {
-      const root = document.getElementById(rootId);
-      if (!(root instanceof Element) || !root.isConnected) {
-        return;
-      }
-      if (!fallbackRoots.includes(root)) {
-        fallbackRoots.push(root);
-      }
-    });
-    if (fallbackRoots.length === 0 && document.body instanceof Element) {
-      fallbackRoots.push(document.body);
-    }
-    return fallbackRoots;
-  };
-
-  const S1P_PLAIN_URL_AUTOLINK_SKIP_TAGS = new Set([
-    "A",
-    "SCRIPT",
-    "STYLE",
-    "TEXTAREA",
-    "INPUT",
-    "BUTTON",
-    "SELECT",
-    "OPTION",
-    "CODE",
-    "PRE",
-  ]);
-  const collectPlainUrlAutolinkCandidateTextNodes = (root) => {
-    if (
-      !(root instanceof Element) ||
-      S1P_PLAIN_URL_AUTOLINK_SKIP_TAGS.has(root.tagName) ||
-      root.matches?.(PLAIN_URL_AUTOLINK_SKIP_SELECTOR) ||
-      root.closest?.(PLAIN_URL_AUTOLINK_SKIP_SELECTOR)
-    ) {
-      return [];
-    }
-    const textWalker = document.createTreeWalker(
-      root,
-      NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
-      {
-        acceptNode(node) {
-          if (node.nodeType === 1) {
-            if (
-              S1P_PLAIN_URL_AUTOLINK_SKIP_TAGS.has(node.tagName) ||
-              node.matches?.(PLAIN_URL_AUTOLINK_SKIP_SELECTOR)
-            ) {
-              return NodeFilter.FILTER_REJECT;
-            }
-            return NodeFilter.FILTER_SKIP;
-          }
-          const textContent = node.nodeValue || "";
-          if (textContent.length < 4 || !URL_DETECTOR_REGEX.test(textContent)) {
-            return NodeFilter.FILTER_REJECT;
-          }
-          const parentElement = node.parentElement;
-          if (!parentElement) {
-            return NodeFilter.FILTER_REJECT;
-          }
-          return NodeFilter.FILTER_ACCEPT;
-        },
-      }
-    );
-    const candidateTextNodes = [];
-    while (textWalker.nextNode()) {
-      candidateTextNodes.push(textWalker.currentNode);
-    }
-    return candidateTextNodes;
-  };
-
-  const buildPlainUrlAutolinkFragment = (textContent) => {
-    if (!URL_DETECTOR_REGEX.test(textContent)) {
-      return null;
-    }
-
-    PLAIN_URL_REGEX.lastIndex = 0;
-    let hasValidMatch = false;
-    let previousIndex = 0;
-    const fragment = document.createDocumentFragment();
-    let match = PLAIN_URL_REGEX.exec(textContent);
-
-    while (match) {
-      const rawMatchedText = String(match[0] || "");
-      const matchIndex = Number(match.index) || 0;
-
-      if (matchIndex > previousIndex) {
-        fragment.appendChild(
-          document.createTextNode(textContent.slice(previousIndex, matchIndex))
-        );
-      }
-
-      const { urlText, trailingText } =
-        trimTrailingPunctuationFromPlainUrl(rawMatchedText);
-      const safeHref = normalizePlainUrlAutolinkHref(urlText);
-      if (urlText && safeHref) {
-        const anchor = document.createElement("a");
-        anchor.href = safeHref;
-        anchor.textContent = urlText;
-        anchor.className = PLAIN_URL_AUTOLINK_CLASS_NAME;
-        anchor.dataset.s1pAutolink = PLAIN_URL_AUTOLINK_DATA_VALUE;
-        fragment.appendChild(anchor);
-        if (trailingText) {
-          fragment.appendChild(document.createTextNode(trailingText));
-        }
-        hasValidMatch = true;
-      } else {
-        fragment.appendChild(document.createTextNode(rawMatchedText));
-      }
-
-      previousIndex = matchIndex + rawMatchedText.length;
-      match = PLAIN_URL_REGEX.exec(textContent);
-    }
-
-    if (!hasValidMatch) {
-      return null;
-    }
-
-    if (previousIndex < textContent.length) {
-      fragment.appendChild(
-        document.createTextNode(textContent.slice(previousIndex))
-      );
-    }
-    return fragment;
-  };
-
-  const restorePlainTextUrlAutolinks = (scopeRoots = null) => {
-    const rootsToScan = resolvePlainUrlAutolinkRoots(scopeRoots);
-    if (rootsToScan.length === 0) {
-      return;
-    }
-
-    rootsToScan.forEach((root) => {
-      if (!(root instanceof Element)) {
-        return;
-      }
-      root.querySelectorAll(AUTO_LINKED_URL_ANCHOR_SELECTOR).forEach((anchor) => {
-        if (!(anchor instanceof HTMLAnchorElement)) {
-          return;
-        }
-        anchor.replaceWith(document.createTextNode(anchor.textContent || ""));
-      });
-    });
-  };
-
-  const applyPlainTextUrlAutolinks = (scopeRoots = null) => {
-    const settings = getSettings();
-    if (
-      settings.enableGeneralSettings !== true ||
-      settings.autoLinkPlainTextUrls !== true
-    ) {
-      restorePlainTextUrlAutolinks(scopeRoots);
-      return;
-    }
-
-    const rootsToScan = resolvePlainUrlAutolinkRoots(scopeRoots);
-
-    if (rootsToScan.length === 0) {
-      return;
-    }
-
-    rootsToScan.forEach((root) => {
-      const candidateTextNodes = collectPlainUrlAutolinkCandidateTextNodes(root);
-
-      candidateTextNodes.forEach((textNode) => {
-        if (!(textNode instanceof Text) || !textNode.isConnected) {
-          return;
-        }
-        const textContent = String(textNode.textContent || "");
-        if (!textContent) {
-          return;
-        }
-        const linkifiedFragment = buildPlainUrlAutolinkFragment(textContent);
-        if (linkifiedFragment) {
-          textNode.replaceWith(linkifiedFragment);
-        }
-      });
-    });
-  };
-
-  const globalLinkClickHandler = (e) => {
-    if (!isPrimaryUnmodifiedClick(e)) return;
-
-    const settings = getSettings();
-    const openTabSettings = settings.openInNewTab;
-
-    if (settings.enableGeneralSettings !== true) return;
-    if (!isObjectRecord(openTabSettings)) return;
-
-    const eventTarget = e.target;
-    if (!(eventTarget instanceof Element)) return;
-    const anchor = eventTarget.closest("a[href]");
-    if (!anchor) return;
-
-    const href = String(anchor.getAttribute("href") || "");
-    const normalizedHref = href.trim().toLowerCase();
-    if (!href || normalizedHref.startsWith("#")) return;
-    if (isLikelyDownloadLink(anchor, href)) return;
-    const isPlainTextAutoLinkedAnchor = anchor.matches(
-      AUTO_LINKED_URL_ANCHOR_SELECTOR
-    );
-    const isSafeForManagedOpen =
-      isSafeUrlAttributeValue(href) ||
-      (isPlainTextAutoLinkedAnchor && /^https?:\/\//i.test(normalizedHref));
-    if (
-      normalizedHref.startsWith("javascript:") ||
-      normalizedHref.startsWith("vbscript:") ||
-      normalizedHref.startsWith("data:text/html") ||
-      isLikelyLogoutLink(anchor, href) ||
-      !isSafeForManagedOpen ||
-      anchor.closest(OPEN_IN_NEW_TAB_EXCLUDED_SCOPE_SELECTOR)
-    ) {
-      return;
-    }
-
-    const getLinkType = (targetAnchor) =>
-      OPEN_IN_NEW_TAB_LINK_TYPE_PRIORITY.find(({ matches }) => matches(targetAnchor))
-        ?.type || "sitewide_link";
-
-    const linkType = getLinkType(anchor);
-    const openRule = OPEN_IN_NEW_TAB_RULE_BY_LINK_TYPE[linkType];
-    if (!openRule) {
-      return;
-    }
-
-    let open = false;
-    let background = false;
-    let settingApplied = false;
-
-    if (openTabSettings[openRule.openKey] === true) {
-      open = true;
-      background = openTabSettings[openRule.backgroundKey] === true;
-      settingApplied = true;
-    }
-
-    if (open && settingApplied) {
-      e.preventDefault();
-      if (background) {
-        registerBackgroundOpenThreadHintForUrl(anchor.href);
-      }
-      GM_openInTab(anchor.href, { active: !background });
-    }
-  };
-
-  let isGlobalLinkBehaviorBound = false;
-  let globalLinkBehaviorBoundTarget = null;
-  const hasAnyOpenInNewTabRuleEnabled = (openInNewTabSettings) => {
-    if (!openInNewTabSettings || typeof openInNewTabSettings !== "object") {
-      return false;
-    }
-    return OPEN_IN_NEW_TAB_PRIMARY_KEYS.some(
-      (key) => openInNewTabSettings[key] === true
-    );
-  };
-
-  const applyGlobalLinkBehavior = () => {
-    const settings = getSettings();
-    const shouldBind =
-      settings.enableGeneralSettings === true &&
-      hasAnyOpenInNewTabRuleEnabled(settings.openInNewTab);
-    const target = document.body;
-
-    if (
-      isGlobalLinkBehaviorBound &&
-      (!shouldBind || globalLinkBehaviorBoundTarget !== target)
-    ) {
-      if (globalLinkBehaviorBoundTarget) {
-        globalLinkBehaviorBoundTarget.removeEventListener(
-          "click",
-          globalLinkClickHandler
-        );
-      }
-      isGlobalLinkBehaviorBound = false;
-      globalLinkBehaviorBoundTarget = null;
-    }
-
-    if (!shouldBind || !target || isGlobalLinkBehaviorBound) {
-      return;
-    }
-
-    target.addEventListener("click", globalLinkClickHandler);
-    isGlobalLinkBehaviorBound = true;
-    globalLinkBehaviorBoundTarget = target;
-  };
+  const {
+    renameAuthorLinks,
+    applyImageHiding,
+    applyPlainTextUrlAutolinks,
+    applyGlobalLinkBehavior,
+  } = createDomEffectsModule({
+    setSanitizedIconHtml,
+    OPEN_IN_NEW_TAB_RULE_BY_LINK_TYPE,
+    TOOLBAR_ICONS,
+    registerBackgroundOpenThreadHintForUrl,
+    updatePostImageButtonState,
+    isPrimaryUnmodifiedClick,
+    getSettings: (...args) => getSettings(...args),
+  });
 
   const getSyncedSettings = (settings = null) => {
     const sourceSettings = settings || getSettings();
@@ -40670,410 +41678,22 @@
       getS1pLocalCalendarDayNumber(now)
     );
   };
-  const s1pCreateSettingsSemantics = ({ defaults }) => {
-    const freezeDefinition = ({
-      effectClass = "passive",
-      runtimeIntents = [],
-      modalTabs = [],
-    } = {}) =>
-      Object.freeze({
-        effectClass,
-        runtimeIntents: Object.freeze([...runtimeIntents]),
-        modalTabs: Object.freeze([...modalTabs]),
-      });
-    const definitions = Object.freeze({
-      enablePostBlocking: freezeDefinition({
-        effectClass: "full",
-        modalTabs: ["threads"],
-      }),
-      enableGeneralSettings: freezeDefinition({
-        effectClass: "full",
-        modalTabs: ["general-settings"],
-      }),
-      enableUserBlocking: freezeDefinition({
-        effectClass: "full",
-        modalTabs: ["users"],
-      }),
-      enableUserTagging: freezeDefinition({
-        effectClass: "full",
-        modalTabs: ["tags"],
-      }),
-      enableReadProgress: freezeDefinition({
-        effectClass: "full",
-        modalTabs: ["general-settings"],
-      }),
-      enableBookmarkReplies: freezeDefinition({
-        effectClass: "full",
-        modalTabs: ["bookmarks"],
-      }),
-      readingProgressCleanupDays: freezeDefinition({
-        modalTabs: ["general-settings"],
-      }),
-      cleanupMode: freezeDefinition({ modalTabs: ["general-settings"] }),
-      openInNewTab: freezeDefinition({
-        effectClass: "lightweight",
-        runtimeIntents: ["global_link_behavior"],
-        modalTabs: ["general-settings"],
-      }),
-      "openInNewTab.progress": freezeDefinition({
-        effectClass: "lightweight",
-        runtimeIntents: ["progress_buttons"],
-        modalTabs: ["general-settings"],
-      }),
-      "openInNewTab.progressInBackground": freezeDefinition({
-        effectClass: "lightweight",
-        runtimeIntents: ["progress_buttons"],
-        modalTabs: ["general-settings"],
-      }),
-      showReadIndicator: freezeDefinition({
-        effectClass: "lightweight",
-        runtimeIntents: ["read_indicator"],
-        modalTabs: ["general-settings"],
-      }),
-      autoLinkPlainTextUrls: freezeDefinition({
-        effectClass: "lightweight",
-        runtimeIntents: ["plain_text_autolinks"],
-        modalTabs: ["general-settings"],
-      }),
-      hideImagesByDefault: freezeDefinition({
-        effectClass: "lightweight",
-        runtimeIntents: [
-          "image_hiding",
-          "image_toggle_buttons",
-          "image_viewer_behavior",
-        ],
-        modalTabs: ["general-settings"],
-      }),
-      limitImagesBySize: freezeDefinition({
-        effectClass: "lightweight",
-        runtimeIntents: ["image_size_limits", "image_viewer_behavior"],
-        modalTabs: ["general-settings"],
-      }),
-      useS1PlusImageViewer: freezeDefinition({
-        effectClass: "lightweight",
-        runtimeIntents: ["image_viewer_behavior"],
-        modalTabs: ["general-settings"],
-      }),
-      imageViewerDefaultFullDisplay: freezeDefinition({
-        effectClass: "lightweight",
-        runtimeIntents: ["image_viewer_transform"],
-        modalTabs: ["general-settings"],
-      }),
-      imageViewerDefaultZoomScalePercent: freezeDefinition({
-        effectClass: "lightweight",
-        runtimeIntents: ["image_viewer_transform"],
-        modalTabs: ["general-settings"],
-      }),
-      imageViewerWheelMode: freezeDefinition({
-        effectClass: "lightweight",
-        modalTabs: ["general-settings"],
-      }),
-      imageViewerWheelZoomStepPercent: freezeDefinition({
-        effectClass: "lightweight",
-        modalTabs: ["general-settings"],
-      }),
-      imageViewerWheelScrollStepPercent: freezeDefinition({
-        effectClass: "lightweight",
-        modalTabs: ["general-settings"],
-      }),
-      imagePreviewMaxWidth: freezeDefinition({
-        effectClass: "lightweight",
-        runtimeIntents: ["image_size_limits", "image_viewer_behavior"],
-        modalTabs: ["general-settings"],
-      }),
-      imagePreviewMaxHeight: freezeDefinition({
-        effectClass: "lightweight",
-        runtimeIntents: ["image_size_limits", "image_viewer_behavior"],
-        modalTabs: ["general-settings"],
-      }),
-      hideSystemBlockedPosts: freezeDefinition({
-        effectClass: "lightweight",
-        runtimeIntents: ["hide_system_blocked_posts"],
-        modalTabs: ["general-settings"],
-      }),
-      recommendS1Nux: freezeDefinition({ modalTabs: ["general-settings"] }),
-      enhanceFloatingControls: freezeDefinition({
-        effectClass: "lightweight",
-        runtimeIntents: ["floating_controls"],
-        modalTabs: ["general-settings"],
-      }),
-      changeLogoLink: freezeDefinition({
-        effectClass: "lightweight",
-        runtimeIntents: ["interface_customizations"],
-        modalTabs: ["general-settings"],
-      }),
-      hideBlacklistTip: freezeDefinition({
-        effectClass: "lightweight",
-        runtimeIntents: ["interface_customizations"],
-        modalTabs: ["general-settings"],
-      }),
-      customTitleSuffix: freezeDefinition({
-        effectClass: "lightweight",
-        runtimeIntents: ["interface_customizations"],
-        modalTabs: ["general-settings"],
-      }),
-      blockThreadsOnUserBlock: freezeDefinition({ modalTabs: ["threads"] }),
-      syncWithNativeBlacklist: freezeDefinition({
-        modalTabs: ["threads", "users"],
-      }),
-      showBlockedByKeywordList: freezeDefinition({ modalTabs: ["threads"] }),
-      showManuallyBlockedList: freezeDefinition({ modalTabs: ["threads"] }),
-      enableNavCustomization: freezeDefinition({
-        effectClass: "lightweight",
-        runtimeIntents: ["navbar_initialize"],
-        modalTabs: ["nav-settings"],
-      }),
-      customNavLinks: freezeDefinition({
-        effectClass: "lightweight",
-        runtimeIntents: ["navbar_initialize"],
-        modalTabs: ["nav-settings"],
-      }),
-      syncRemoteEnabled: freezeDefinition({
-        effectClass: "lightweight",
-        runtimeIntents: ["navbar_initialize", "title_sync_status"],
-        modalTabs: ["sync"],
-      }),
-      syncRemoteGistId: freezeDefinition({
-        effectClass: "lightweight",
-        runtimeIntents: ["navbar_sync_button"],
-        modalTabs: ["sync"],
-      }),
-      syncRemotePat: freezeDefinition({
-        effectClass: "lightweight",
-        runtimeIntents: ["navbar_sync_button"],
-        modalTabs: ["sync"],
-      }),
-      syncLanEnabled: freezeDefinition({ modalTabs: ["sync"] }),
-      syncLanUrl: freezeDefinition({ modalTabs: ["sync"] }),
-      syncLanToken: freezeDefinition({ modalTabs: ["sync"] }),
-      syncDailyFirstLoad: freezeDefinition({
-        runtimeIntents: ["navbar_initialize"],
-        modalTabs: ["sync"],
-      }),
-      syncPerLoadCheckEnabled: freezeDefinition({
-        runtimeIntents: ["navbar_initialize"],
-        modalTabs: ["sync"],
-      }),
-      syncAutoEnabled: freezeDefinition({
-        runtimeIntents: ["navbar_initialize"],
-        modalTabs: ["sync"],
-      }),
-      syncCheckOnReturnToForeground: freezeDefinition({
-        runtimeIntents: ["navbar_initialize"],
-        modalTabs: ["sync"],
-      }),
-      syncVisibleRemotePollingEnabled: freezeDefinition({ modalTabs: ["sync"] }),
-      syncShowAutoSyncIndicator: freezeDefinition({
-        runtimeIntents: ["navbar_initialize"],
-        modalTabs: ["sync"],
-      }),
-      syncShowTitleSyncStatus: freezeDefinition({
-        runtimeIntents: ["navbar_initialize", "title_sync_status"],
-        modalTabs: ["sync"],
-      }),
-      syncForcePullOnStartup: freezeDefinition({ modalTabs: ["sync"] }),
-      syncBookmarkFullContent: freezeDefinition({ modalTabs: ["sync"] }),
-      syncDeviceId: freezeDefinition({ modalTabs: ["sync"] }),
-      syncTokenExpiryEnabled: freezeDefinition({ modalTabs: ["sync"] }),
-      syncTokenExpiryDate: freezeDefinition({ modalTabs: ["sync"] }),
-    });
-    const effectClassPriority = Object.freeze({
-      passive: 0,
-      lightweight: 1,
-      full: 2,
-    });
-    const isPathMatched = (changedPath, targetPath) =>
-      changedPath === targetPath ||
-      changedPath.startsWith(`${targetPath}.`) ||
-      targetPath.startsWith(`${changedPath}.`);
-    const resolveChangedPaths = (changedPaths = []) => {
-      const normalizedPaths = Array.from(
-        new Set(
-          Array.from(changedPaths || [])
-            .map((path) => String(path || "").trim())
-            .filter(Boolean)
-        )
-      );
-      let effectClass = "passive";
-      const runtimeIntents = [];
-      const modalTabs = [];
-      const appendUnique = (target, values) => {
-        values.forEach((value) => {
-          if (!target.includes(value)) {
-            target.push(value);
-          }
-        });
-      };
-
-      normalizedPaths.forEach((changedPath) => {
-        const matches = Object.entries(definitions).filter(([targetPath]) =>
-          isPathMatched(changedPath, targetPath)
-        );
-        if (matches.length === 0) {
-          effectClass = "full";
-          return;
-        }
-        matches.forEach(([, definition]) => {
-          if (
-            effectClassPriority[definition.effectClass] >
-            effectClassPriority[effectClass]
-          ) {
-            effectClass = definition.effectClass;
-          }
-          appendUnique(runtimeIntents, definition.runtimeIntents);
-          appendUnique(modalTabs, definition.modalTabs);
-        });
-      });
-
-      return Object.freeze({
-        effectClass,
-        runtimeIntents: Object.freeze(runtimeIntents),
-        modalTabs: Object.freeze(modalTabs),
-      });
-    };
-    const projectSyncModal = (settingsSnapshot = {}) => {
-      const settings = { ...defaults, ...sanitizeRecordObject(settingsSnapshot) };
-      const autoCheckMode =
-        settings.syncPerLoadCheckEnabled === true
-          ? "per_load"
-          : settings.syncCheckOnReturnToForeground === true
-            ? "foreground"
-            : "off";
-      return Object.freeze({
-        remoteEnabled: settings.syncRemoteEnabled === true,
-        dailyFirstLoad: settings.syncDailyFirstLoad === true,
-        autoCheckMode,
-        autoEnabled: settings.syncAutoEnabled === true,
-        visibleRemotePollingEnabled:
-          settings.syncVisibleRemotePollingEnabled === true,
-        showAutoSyncIndicator: settings.syncShowAutoSyncIndicator !== false,
-        showTitleSyncStatus: settings.syncShowTitleSyncStatus === true,
-        forcePullOnStartup: settings.syncForcePullOnStartup === true,
-        bookmarkFullContent: settings.syncBookmarkFullContent === true,
-        deviceId: String(settings.syncDeviceId || "").trim(),
-        remoteGistId: String(settings.syncRemoteGistId || "").trim(),
-        remotePat: String(settings.syncRemotePat || "").trim(),
-        tokenExpiryEnabled: settings.syncTokenExpiryEnabled === true,
-        tokenExpiryDate: normalizeS1pSyncTokenExpiryDate(
-          settings.syncTokenExpiryDate
-        ),
-      });
-    };
-    const buildSyncSettingsPatch = (modalValues = {}) => {
-      const values = sanitizeRecordObject(modalValues);
-      const normalizedMode = String(values.autoCheckMode || "").trim();
-      const dailyFirstLoad = values.dailyFirstLoad === true;
-      return Object.freeze({
-        syncRemoteEnabled: values.remoteEnabled === true,
-        syncDailyFirstLoad: dailyFirstLoad,
-        syncPerLoadCheckEnabled: normalizedMode === "per_load",
-        syncCheckOnReturnToForeground: normalizedMode === "foreground",
-        syncAutoEnabled: values.autoEnabled === true,
-        syncVisibleRemotePollingEnabled:
-          values.visibleRemotePollingEnabled === true,
-        syncShowAutoSyncIndicator: values.showAutoSyncIndicator !== false,
-        syncShowTitleSyncStatus: values.showTitleSyncStatus === true,
-        syncForcePullOnStartup:
-          dailyFirstLoad && values.forcePullOnStartup === true,
-        syncBookmarkFullContent: values.bookmarkFullContent === true,
-        syncDeviceId: String(values.deviceId || "").trim(),
-        syncRemoteGistId: String(values.remoteGistId || "").trim(),
-        syncRemotePat: String(values.remotePat || "").trim(),
-        syncTokenExpiryEnabled: values.tokenExpiryEnabled === true,
-        syncTokenExpiryDate: normalizeS1pSyncTokenExpiryDate(
-          values.tokenExpiryDate
-        ),
-      });
-    };
-    const normalizeImageSettings = (settingsSnapshot = {}) => {
-      const settings = { ...defaults, ...sanitizeRecordObject(settingsSnapshot) };
-      const values = {};
-      const migrationReasons = [];
-      const normalize = (key, normalizedValue, migrationReason) => {
-        values[key] = normalizedValue;
-        if (!Object.is(settings[key], normalizedValue)) {
-          migrationReasons.push(migrationReason);
-        }
-      };
-      normalize(
-        "limitImagesBySize",
-        normalizeBooleanWithDefault(settings.limitImagesBySize, true),
-        "limit_images_by_size_normalized"
-      );
-      normalize(
-        "useS1PlusImageViewer",
-        normalizeBooleanWithDefault(settings.useS1PlusImageViewer, true),
-        "use_s1plus_image_viewer_normalized"
-      );
-      normalize(
-        "imageViewerDefaultFullDisplay",
-        normalizeBooleanWithDefault(
-          settings.imageViewerDefaultFullDisplay,
-          defaults.imageViewerDefaultFullDisplay
-        ),
-        "image_viewer_default_full_display_normalized"
-      );
-      normalize(
-        "imageViewerDefaultZoomScalePercent",
-        normalizeS1pImageViewerDefaultZoomScalePercent(
-          settings.imageViewerDefaultZoomScalePercent
-        ),
-        "image_viewer_default_zoom_scale_percent_normalized"
-      );
-      normalize(
-        "imageViewerWheelMode",
-        normalizeS1pImageViewerWheelMode(settings.imageViewerWheelMode),
-        "image_viewer_wheel_mode_normalized"
-      );
-      normalize(
-        "imageViewerWheelZoomStepPercent",
-        normalizeBoundedIntegerValue(
-          settings.imageViewerWheelZoomStepPercent,
-          S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_DEFAULT_PERCENT,
-          S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_MIN_PERCENT,
-          S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_MAX_PERCENT
-        ),
-        "image_viewer_wheel_zoom_step_percent_normalized"
-      );
-      normalize(
-        "imageViewerWheelScrollStepPercent",
-        normalizeBoundedIntegerValue(
-          settings.imageViewerWheelScrollStepPercent,
-          S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_DEFAULT_PERCENT,
-          S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_MIN_PERCENT,
-          S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_MAX_PERCENT
-        ),
-        "image_viewer_wheel_scroll_step_percent_normalized"
-      );
-      normalize(
-        "imagePreviewMaxWidth",
-        normalizeImagePreviewLimitValue(
-          settings.imagePreviewMaxWidth,
-          IMAGE_PREVIEW_DEFAULT_WIDTH
-        ),
-        "image_preview_max_width_normalized"
-      );
-      normalize(
-        "imagePreviewMaxHeight",
-        normalizeImagePreviewLimitValue(
-          settings.imagePreviewMaxHeight,
-          IMAGE_PREVIEW_DEFAULT_HEIGHT
-        ),
-        "image_preview_max_height_normalized"
-      );
-      return Object.freeze({
-        values: Object.freeze(values),
-        migrationReasons: Object.freeze(migrationReasons),
-      });
-    };
-
-    return Object.freeze({
-      resolveChangedPaths,
-      projectSyncModal,
-      buildSyncSettingsPatch,
-      normalizeImageSettings,
-    });
-  };
+  const { s1pCreateSettingsSemantics } = createSettingsSemanticsModule({
+    IMAGE_PREVIEW_DEFAULT_WIDTH,
+    IMAGE_PREVIEW_DEFAULT_HEIGHT,
+    S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_DEFAULT_PERCENT,
+    S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_MIN_PERCENT,
+    S1P_IMAGE_VIEWER_WHEEL_ZOOM_STEP_MAX_PERCENT,
+    S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_DEFAULT_PERCENT,
+    S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_MIN_PERCENT,
+    S1P_IMAGE_VIEWER_WHEEL_SCROLL_STEP_MAX_PERCENT,
+    normalizeImagePreviewLimitValue,
+    normalizeBoundedIntegerValue,
+    normalizeS1pImageViewerWheelMode,
+    normalizeS1pImageViewerDefaultZoomScalePercent,
+    normalizeBooleanWithDefault,
+    normalizeS1pSyncTokenExpiryDate,
+  });
   const s1pSettingsSemantics = s1pCreateSettingsSemantics({
     defaults: defaultSettings,
   });
@@ -41863,543 +42483,10 @@
     window.addEventListener("pageshow", resyncSettingsOnForeground);
   };
 
-  const s1pCreatePageEnhancementProjection = ({
-    settingsSemantics,
-    effects = {},
-    scopeLimits = {},
-  } = {}) => {
-    const call = (effectName, ...args) => {
-      const effect = effects?.[effectName];
-      if (typeof effect !== "function") {
-        throw new TypeError(
-          `S1 Plus: Page Enhancement effect is unavailable: ${effectName}`
-        );
-      }
-      return effect(...args);
-    };
-    const outcome = (type, mode) => Object.freeze({ type, mode });
-    const isEnabled = (settings, key) => settings?.[key] === true;
-    const shouldEnableReadProgress = (settings) =>
-      isEnabled(settings, "enableGeneralSettings") &&
-      isEnabled(settings, "enableReadProgress");
-    const clearKeywordHiddenThreads = () =>
-      call("clearKeywordHiddenThreads");
-
-    const projectFull = (settings) => {
-      const shouldEnablePostBlocking = isEnabled(
-        settings,
-        "enablePostBlocking"
-      );
-      const shouldEnableUserBlocking = isEnabled(
-        settings,
-        "enableUserBlocking"
-      );
-      let hasRestoredManagedVisibility = false;
-      const ensureManagedVisibilityRestored = () => {
-        if (hasRestoredManagedVisibility) {
-          return;
-        }
-        call("restoreManagedVisibility", settings);
-        hasRestoredManagedVisibility = true;
-      };
-
-      call("manageFloatingControls");
-      if (shouldEnablePostBlocking) {
-        call("hideBlockedThreads");
-        call("hideThreadsByTitleKeyword");
-        call("addBlockButtonsToThreads");
-        call("applyUserThreadBlocklist");
-        call("hideBlockedPosts");
-      } else {
-        ensureManagedVisibilityRestored();
-        call("removeBlockButtonsFromThreads");
-        clearKeywordHiddenThreads();
-      }
-
-      if (shouldEnableUserBlocking) {
-        call("hideBlockedUsersPosts");
-      } else {
-        ensureManagedVisibilityRestored();
-      }
-      call("hideBlockedUserQuotes");
-      call("hideBlockedUserRatings");
-      call("hideBlockedUserNotifications");
-      call("hideSystemBlockedPosts");
-      call("refreshPostActions");
-      if (call("addProfileHeaderBlockButton") !== true) {
-        call("scheduleProfileHeaderBlockButtonRefresh", 900);
-      }
-      call("renameAuthorLinks");
-      if (isEnabled(settings, "enableUserTagging")) {
-        call("initializeTaggingPopover");
-      }
-      if (shouldEnableReadProgress(settings)) {
-        call("addProgressJumpButtons");
-      } else {
-        call("removeProgressJumpButtons");
-        call("clearReadIndicator");
-      }
-      call("applyInterfaceCustomizations");
-      call("applyImageHiding");
-      call("manageImageToggleAllButtons");
-      call("applyImageSizeLimits");
-      call("applyImageViewerBehavior");
-      call("applyNuxDarkTextContrastFix");
-      call("applyPlainTextUrlAutolinks");
-      call("applyGlobalLinkBehavior");
-      if (
-        call("addNativeBlacklistImportButton") !== true &&
-        call("isNativeBlacklistPage") === true
-      ) {
-        call("scheduleNativeBlacklistImportButtonRefresh", 700);
-      }
-      call("ensureMyThreadsQuickLink");
-      call("attachReadingProgress");
-      call("markRuntimeSnapshot", settings);
-      try {
-        call("autoSign");
-      } catch (error) {
-        call("logAutoSignError", error);
-      }
-    };
-
-    const getConnectedScope = (nodes) =>
-      Array.from(nodes || []).filter((node) =>
-        call("isConnectedElement", node)
-      );
-    const canUseScope = (nodes, limit, requiresFull) =>
-      !requiresFull &&
-      nodes.length > 0 &&
-      nodes.length <= Math.max(0, Number(limit) || 0);
-
-    const projectMutation = (event, settings) => {
-      const refresh = event.refresh || {};
-      if (refresh.navbar === true) {
-        call("logNavbarReset");
-        call("initializeNavbar");
-      }
-      if (event.forceFull === true) {
-        projectFull(settings);
-        return outcome("mutation", "full");
-      }
-
-      const scopeSafety = event.scopeSafety || {};
-      const scopes = event.scopes || {};
-      const threadRows = getConnectedScope(scopes.threadRows);
-      const postTables = getConnectedScope(scopes.postTables);
-      const quoteScopes = getConnectedScope(scopes.quoteScopes);
-      const ratingsScopes = getConnectedScope(scopes.ratingsScopes);
-      const notificationScopes = getConnectedScope(scopes.notificationScopes);
-      const canUseThreadScope = canUseScope(
-        threadRows,
-        scopeLimits.threadRows,
-        scopeSafety.threadRequiresFull === true
-      );
-      const canUsePostScope = canUseScope(
-        postTables,
-        scopeLimits.postTables,
-        scopeSafety.postRequiresFull === true
-      );
-      const canUseQuoteScope = canUseScope(
-        quoteScopes,
-        scopeLimits.quoteScopes,
-        scopeSafety.quoteOverflow === true
-      );
-      const canUseRatingsScope = canUseScope(
-        ratingsScopes,
-        scopeLimits.ratingsScopes,
-        scopeSafety.ratingsOverflow === true
-      );
-      const canUseNotificationScope = canUseScope(
-        notificationScopes,
-        scopeLimits.notificationScopes,
-        scopeSafety.notificationOverflow === true
-      );
-      let usedScopedFallback = false;
-      let usedFullFallback = false;
-      let shouldRefreshGlobalLinkBehavior = false;
-
-      if (refresh.threads === true) {
-        if (isEnabled(settings, "enablePostBlocking")) {
-          if (canUseThreadScope) {
-            call("addBlockButtonsToThreadRows", threadRows);
-            call("applyBlockedThreadVisibilityForRows", threadRows);
-            call("applyKeywordThreadHidingForRows", threadRows, {
-              rebuildHiddenState: false,
-            });
-            call("applyUserThreadBlocklistForRows", threadRows);
-          } else {
-            usedFullFallback = true;
-            call("hideBlockedThreads");
-            call("hideThreadsByTitleKeyword");
-            call("addBlockButtonsToThreads");
-            call("applyUserThreadBlocklist");
-          }
-        }
-        if (shouldEnableReadProgress(settings)) {
-          if (canUseThreadScope) {
-            call("addProgressJumpButtonsForRows", threadRows);
-          } else {
-            usedFullFallback = true;
-            call("addProgressJumpButtons");
-          }
-        }
-        shouldRefreshGlobalLinkBehavior = true;
-      }
-
-      if (refresh.posts === true) {
-        if (!canUsePostScope) {
-          usedFullFallback = true;
-        }
-        if (isEnabled(settings, "enableUserBlocking")) {
-          if (canUsePostScope) {
-            call("hideBlockedUsersPostsInTables", postTables);
-          } else {
-            usedFullFallback = true;
-            call("hideBlockedUsersPosts");
-          }
-          if (refresh.quotes === true) {
-            const quoteRoots = canUseQuoteScope
-              ? quoteScopes
-              : canUsePostScope
-                ? postTables
-                : null;
-            if (!canUseQuoteScope) {
-              if (canUsePostScope) {
-                usedScopedFallback = true;
-              } else {
-                usedFullFallback = true;
-              }
-            }
-            call("hideBlockedUserQuotes", quoteRoots);
-          }
-          if (refresh.ratings === true) {
-            const ratingsRoots = canUseRatingsScope
-              ? ratingsScopes
-              : canUsePostScope
-                ? postTables
-                : null;
-            if (!canUseRatingsScope) {
-              if (canUsePostScope) {
-                usedScopedFallback = true;
-              } else {
-                usedFullFallback = true;
-              }
-            }
-            call("hideBlockedUserRatings", ratingsRoots);
-          }
-          if (refresh.notifications === true) {
-            const notificationRoots = canUseNotificationScope
-              ? notificationScopes
-              : null;
-            if (!canUseNotificationScope) {
-              usedFullFallback = true;
-            }
-            call("hideBlockedUserNotifications", notificationRoots);
-          }
-        }
-        if (isEnabled(settings, "enablePostBlocking")) {
-          if (canUsePostScope) {
-            call("hideBlockedPostsInTables", postTables);
-          } else {
-            usedFullFallback = true;
-            call("hideBlockedPosts");
-          }
-        }
-        if (isEnabled(settings, "hideSystemBlockedPosts")) {
-          call("hideSystemBlockedPosts");
-        }
-        if (
-          isEnabled(settings, "enableUserBlocking") ||
-          isEnabled(settings, "enableUserTagging") ||
-          isEnabled(settings, "enableBookmarkReplies") ||
-          isEnabled(settings, "enablePostBlocking")
-        ) {
-          if (canUsePostScope) {
-            postTables.forEach((postTable) =>
-              call("addActionsToSinglePost", postTable)
-            );
-          } else {
-            usedFullFallback = true;
-            call("addActionsToPostFooter");
-          }
-        }
-        call("addProfileHeaderBlockButton");
-        call("renameAuthorLinks", canUsePostScope ? postTables : null);
-        if (isEnabled(settings, "enableUserTagging")) {
-          call("initializeTaggingPopover");
-        }
-        const postScope = canUsePostScope ? postTables : undefined;
-        call("applyImageHiding", postScope);
-        call("manageImageToggleAllButtons", postScope);
-        call("applyImageSizeLimits", postScope);
-        call("applyImageViewerBehavior", postScope);
-        call("applyNuxDarkTextContrastFix", postScope);
-        call("applyPlainTextUrlAutolinks", postScope);
-        shouldRefreshGlobalLinkBehavior = true;
-        call("attachReadingProgress", canUsePostScope ? postTables : null);
-      }
-      if (shouldRefreshGlobalLinkBehavior) {
-        call("applyGlobalLinkBehavior");
-      }
-      call("ensureMyThreadsQuickLink");
-      const mode = usedFullFallback
-        ? "fallback-full"
-        : usedScopedFallback
-          ? "fallback-scoped"
-          : "scoped";
-      return outcome("mutation", mode);
-    };
-
-    const projectSettingsFeature = (changedPaths, settings) => {
-      if (changedPaths.length !== 1) {
-        return false;
-      }
-      const featureKey = changedPaths[0];
-      const enabled = isEnabled(settings, featureKey);
-      switch (featureKey) {
-        case "enableGeneralSettings":
-          call("applyInterfaceCustomizations");
-          call("applyGlobalLinkBehavior");
-          call("applyImageHiding");
-          call("manageImageToggleAllButtons");
-          call("applyImageSizeLimits");
-          call("applyImageViewerBehavior");
-          if (enabled) {
-            call("addProgressJumpButtons");
-          } else {
-            call("removeProgressJumpButtons");
-            call("clearReadIndicator");
-          }
-          return true;
-        case "enablePostBlocking":
-          call(
-            enabled
-              ? "addBlockButtonsToThreads"
-              : "removeBlockButtonsFromThreads"
-          );
-          call("refreshPostActions");
-          call(enabled ? "hideBlockedPosts" : "showBlockedPosts");
-          return true;
-        case "enableUserBlocking":
-          call("refreshPostActions");
-          call(enabled ? "hideBlockedUsersPosts" : "showBlockedUsers");
-          call("hideBlockedUserQuotes");
-          call("hideBlockedUserRatings");
-          call("hideBlockedUserNotifications");
-          return true;
-        case "enableUserTagging":
-        case "enableBookmarkReplies":
-          call("refreshPostActions");
-          return true;
-        case "enableReadProgress":
-          if (enabled) {
-            call("addProgressJumpButtons");
-            call("attachReadingProgress");
-          } else {
-            call("removeProgressJumpButtons");
-            call("clearReadIndicator");
-            call("resetReadingProgress");
-          }
-          return true;
-        case "enableNavCustomization":
-          call("initializeNavbar");
-          return true;
-        default:
-          return false;
-      }
-    };
-
-    const projectSettingsIntents = (runtimeIntents, settings, origin) => {
-      const intents = new Set(runtimeIntents || []);
-      if (intents.has("navbar_initialize")) {
-        call("initializeNavbar");
-      } else if (intents.has("navbar_sync_button")) {
-        call("updateNavbarSyncButton");
-      }
-      if (intents.has("interface_customizations")) {
-        call("applyInterfaceCustomizations");
-      }
-      if (intents.has("title_sync_status")) {
-        call(
-          "refreshTitleSyncStatus",
-          origin === "settings_modal" ? "settings_saved" : "settings_changed"
-        );
-      }
-      if (intents.has("floating_controls")) {
-        call("manageFloatingControls");
-      }
-      if (intents.has("image_hiding")) {
-        call("applyImageHiding");
-      }
-      if (intents.has("image_toggle_buttons")) {
-        call("manageImageToggleAllButtons");
-      }
-      if (intents.has("image_size_limits")) {
-        call("applyImageSizeLimits");
-      }
-      if (intents.has("image_viewer_behavior")) {
-        call("applyImageViewerBehavior");
-      }
-      if (intents.has("image_viewer_transform")) {
-        call("imageViewerDefaultTransform");
-      }
-      if (intents.has("global_link_behavior")) {
-        call("applyGlobalLinkBehavior");
-      }
-      if (intents.has("plain_text_autolinks")) {
-        call("applyPlainTextUrlAutolinks");
-      }
-      if (intents.has("progress_buttons")) {
-        const shouldShowProgressButtons = shouldEnableReadProgress(settings);
-        if (origin === "settings_modal") {
-          call("removeProgressJumpButtons");
-          if (shouldShowProgressButtons) {
-            call("addProgressJumpButtons");
-          }
-        } else if (
-          shouldShowProgressButtons &&
-          call("isThreadListPage") === true
-        ) {
-          call("scheduleProgressJumpButtonsRefresh");
-        }
-      }
-      if (intents.has("read_indicator")) {
-        if (!isEnabled(settings, "showReadIndicator")) {
-          call("clearReadIndicator");
-        } else if (shouldEnableReadProgress(settings)) {
-          call("attachReadingProgress");
-        }
-      }
-      if (intents.has("hide_system_blocked_posts")) {
-        call("hideSystemBlockedPosts");
-      }
-    };
-
-    const projectSettings = (event, settings) => {
-      const changedPaths = Array.from(event.changedPaths || [])
-        .map((path) => String(path || "").trim())
-        .filter(Boolean);
-      const semantics = settingsSemantics.resolveChangedPaths(changedPaths);
-      if (
-        event.origin === "settings_modal" &&
-        semantics.effectClass === "full" &&
-        projectSettingsFeature(changedPaths, settings)
-      ) {
-        call("markRuntimeSnapshot", settings);
-        return outcome("settings", "targeted-feature");
-      }
-      if (
-        event.forceFull === true ||
-        changedPaths.length === 0 ||
-        semantics.effectClass === "full"
-      ) {
-        call("initializeNavbar");
-        projectFull(settings);
-        return outcome("settings", "full");
-      }
-      projectSettingsIntents(semantics.runtimeIntents, settings, event.origin);
-      if (event.origin === "settings_modal") {
-        call("markRuntimeSnapshot", settings);
-      }
-      return outcome("settings", "targeted");
-    };
-
-    const projectCoreData = (event, settings) => {
-      const intents = new Set(Array.from(event.intents || []));
-      if (intents.has("blocked_threads")) {
-        if (isEnabled(settings, "enablePostBlocking")) {
-          call("hideBlockedThreads");
-          call("applyUserThreadBlocklist");
-          call("hideThreadsByTitleKeyword");
-        } else {
-          call("restoreManagedVisibility", settings);
-          clearKeywordHiddenThreads();
-        }
-      }
-      if (intents.has("blocked_users")) {
-        call("restoreManagedVisibility", settings);
-        if (isEnabled(settings, "enableUserBlocking")) {
-          call("hideBlockedUsersPosts");
-        }
-        call("hideBlockedUserQuotes");
-        call("hideBlockedUserRatings");
-        call("hideBlockedUserNotifications");
-        if (isEnabled(settings, "enablePostBlocking")) {
-          call("applyUserThreadBlocklist");
-        }
-      }
-      if (intents.has("blocked_posts")) {
-        call("restoreManagedVisibility", settings);
-        if (isEnabled(settings, "enablePostBlocking")) {
-          call("hideBlockedPosts");
-        }
-      }
-      if (
-        intents.has("read_progress") &&
-        shouldEnableReadProgress(settings)
-      ) {
-        if (call("isThreadListPage") === true) {
-          call("scheduleProgressJumpButtonsRefresh");
-        } else if (call("hasPostTables") === true) {
-          call("attachReadingProgress");
-          if (isEnabled(settings, "showReadIndicator")) {
-            call("refreshReadIndicatorFromProgress");
-          }
-        }
-      }
-      if (intents.has("title_filter_rules")) {
-        if (isEnabled(settings, "enablePostBlocking")) {
-          call("hideThreadsByTitleKeyword");
-        } else {
-          clearKeywordHiddenThreads();
-        }
-      }
-      if (
-        intents.has("thread_actions") &&
-        (isEnabled(settings, "enableUserTagging") ||
-          isEnabled(settings, "enableBookmarkReplies") ||
-          isEnabled(settings, "enablePostBlocking")) &&
-        call("hasPostTables") === true
-      ) {
-        call("refreshPostActions");
-      }
-      return outcome("core-data", "targeted");
-    };
-
-    const project = (event = {}) => {
-      const type = String(event?.type || "full");
-      const settings = event?.settings || {};
-      switch (type) {
-        case "mutation":
-          return projectMutation(event, settings);
-        case "settings":
-          return projectSettings(event, settings);
-        case "core-data":
-          return projectCoreData(event, settings);
-        case "full":
-        default:
-          projectFull(settings);
-          return outcome("full", "full");
-      }
-    };
-
-    return Object.freeze({ project: (event = {}) => {
-      const operationId = s1pNewDiagnosticOperation("projection");
-      const startedAt = Date.now();
-      try {
-        const result = project(event);
-        s1pRecordDiagnosticEvent("projection.completed", { module: "page", operationId,
-          status: "success", message: "页面功能投影已完成", verbose: event.type === "mutation",
-          details: { type: event.type || "full", result, durationMs: Date.now() - startedAt } });
-        return result;
-      } catch (error) {
-        s1pRecordDiagnosticEvent("projection.failed", { module: "page", operationId, level: "error",
-          status: "failure", message: "页面功能投影失败", details: { type: event.type || "full", error } });
-        throw error;
-      }
-    } });
-  };
+  const { s1pCreatePageEnhancementProjection } = createPageEnhancementProjectionModule({
+    s1pNewDiagnosticOperation: (...args) => s1pNewDiagnosticOperation(...args),
+    s1pRecordDiagnosticEvent: (...args) => s1pRecordDiagnosticEvent(...args),
+  });
   let coreDataCrossTabRefreshTimer = null;
   const pendingCoreDataRefreshIntents = new Set();
   const applySettingsRuntimeEffectsForPaths = ({
