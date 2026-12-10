@@ -244,9 +244,12 @@ function benchSanitizeIcon() {
 }
 
 function benchDarkTextFix() {
-  const start = src.indexOf("const parseRgbaColor =");
+  const colorStart = src.indexOf("const parseRgbaColor =");
+  const blendStart = src.indexOf("const blendRgbaOver =", colorStart);
+  const colorEnd = src.indexOf("\n};", blendStart) + 3;
+  const start = src.indexOf("const resolveNuxRenderedThemeEvidence =");
   const end = src.indexOf("const injectNuxCompatibilityStyles =");
-  const code = src.slice(start, end);
+  const code = src.slice(colorStart, colorEnd) + "\n" + src.slice(start, end);
 
   let computedStyleCalls = 0;
   let styleRecalcTriggers = 0;

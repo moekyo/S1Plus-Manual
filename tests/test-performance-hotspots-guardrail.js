@@ -127,9 +127,16 @@ const { hooks } = createHarness({
 
 // 3. Guardrail: applyNuxDarkTextContrastFix must batch reads before writes (<= 1 forced style recalc).
 {
-  const start = src.indexOf("const parseRgbaColor =");
+  const colorStart = src.indexOf("const parseRgbaColor =");
+  const blendStart = src.indexOf("const blendRgbaOver =", colorStart);
+  const colorEnd = blendStart > 0 ? src.indexOf("\n};", blendStart) + 3 : -1;
+  const start = src.indexOf("const resolveNuxRenderedThemeEvidence =");
   const end = src.indexOf("const injectNuxCompatibilityStyles =");
-  assert.ok(start > 0 && end > start, "未能定位深色对比度修复代码块。");
+  assert.ok(
+    colorStart > 0 && colorEnd > colorStart && start > 0 && end > start,
+    "未能定位深色对比度修复代码块。"
+  );
+  const contrastFixCode = src.slice(colorStart, colorEnd) + "\n" + src.slice(start, end);
 
   let styleRecalcTriggers = 0;
   let styleDirty = false;
@@ -260,7 +267,7 @@ const { hooks } = createHarness({
     "S1P_NUX_RENDERED_DARK_BG_MAX_LUMINANCE", "S1P_NUX_RENDERED_LIGHT_BG_MIN_LUMINANCE",
     "S1P_NUX_RENDERED_DIRECTIONAL_CONTRAST_MIN_RATIO", "S1P_NUX_RENDERED_OPAQUE_COLOR_MIN_ALPHA",
     "S1P_NUX_PALETTE_PROPERTIES", "currentS1pThemeState", "s1pSystemDarkMediaQuery",
-    src.slice(start, end) + "\nreturn { applyNuxDarkTextContrastFix };"
+    contrastFixCode + "\nreturn { applyNuxDarkTextContrastFix };"
   )(
     mockWin, mockDoc, MockEl, MockEl,
     2.8, "s1p-nux-dark-text-fixed", "s1p-light-bg-content",
