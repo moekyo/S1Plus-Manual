@@ -779,6 +779,3329 @@ const createUiFloatingControlsModule = ({
   };
 };
 
+const createUiPopoversModule = ({
+  DEFAULT_GENERIC_TOOLTIP_BEHAVIOR,
+  DEFAULT_TOOLBAR_TOOLTIP_DELAY_MS,
+  GENERIC_TOOLTIP_ANCHOR_HEALTHCHECK_MS,
+  GENERIC_TOOLTIP_GAP_PX,
+  GENERIC_TOOLTIP_KIND_COMPACT,
+  GENERIC_TOOLTIP_KIND_DOC,
+  GENERIC_TOOLTIP_KIND_OVERFLOW,
+  GENERIC_TOOLTIP_POSITION_SIDE,
+  GENERIC_TOOLTIP_TARGET_SELECTOR,
+  GENERIC_TOOLTIP_TEMPLATE_WIDTH_CACHE_LIMIT,
+  GENERIC_TOOLTIP_VIEWPORT_PADDING_PX,
+  LINK_OPEN_MODE_TOOLTIP_TEMPLATE,
+  LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
+  SVG_ICON_CHECK,
+  SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE,
+  SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID,
+  applyPostToolbarPopupScope,
+  getS1pLayoutViewportHeight,
+  getS1pLayoutViewportWidth,
+  getUserTags,
+  markAsPostToolbarPopup,
+  refreshUserPostsOnPage,
+  saveUserTags,
+  setSanitizedIconHtml,
+  showMessage,
+}) => {
+  const initializeTaggingPopover = () => {
+    let popover = document.getElementById("s1p-tag-popover-main");
+    if (!popover) {
+      popover = document.createElement("div");
+      popover.id = "s1p-tag-popover-main";
+      popover.className = "s1p-tag-popover";
+      document.body.appendChild(popover);
+    }
+    markAsPostToolbarPopup(popover);
+
+    // 确保主点击监听只绑定一次，避免 applyChanges 反复调用导致监听器累积。
+    if (popover.dataset.s1pInitialized === "true") {
+      return;
+    }
+    popover.dataset.s1pInitialized = "true";
+
+    // --- [S1P-FIX START] 优化交互逻辑为“点击外部关闭” ---
+    let currentAnchor = null; // 保存触发弹窗的锚点元素
+
+    const closePopover = () => {
+      popover.classList.remove("visible");
+      // 移除全局点击监听器，避免内存泄漏
+      document.removeEventListener("click", handleOutsideClick);
+      currentAnchor = null;
+    };
+
+    const handleOutsideClick = (e) => {
+      // 如果点击事件发生在弹窗内部，或者发生在触发弹窗的原始锚点上，则不关闭
+      if (
+        popover.contains(e.target) ||
+        (currentAnchor && currentAnchor.contains(e.target))
+      ) {
+        return;
+      }
+      closePopover();
+    };
+    // --- [S1P-FIX END] ---
+
+    const repositionPopover = (anchorElement) => {
+      if (!anchorElement) return;
+      const rect = anchorElement.getBoundingClientRect();
+      const popoverRect = popover.getBoundingClientRect();
+
+      let top = rect.bottom + window.scrollY + 5;
+      let left = rect.left + window.scrollX;
+
+      const layoutViewportWidth = getS1pLayoutViewportWidth();
+      if (left + popoverRect.width > layoutViewportWidth - 10) {
+        left = layoutViewportWidth - popoverRect.width - 10;
+      }
+      if (left < 10) {
+        left = 10;
+      }
+
+      popover.style.top = `${top}px`;
+      popover.style.left = `${left}px`;
+    };
+
+    const renderEditMode = (userName, userId, currentTag = "", currentColor = "") => {
+      const colors = ["", "red", "orange", "yellow", "green", "blue", "purple"];
+      const checkSvg = SVG_ICON_CHECK;
+
+      // 生成历史标记列表（显示所有不同用户的标记，不去重）
+      const allTags = getUserTags();
+      const historyTags = Object.entries(allTags)
+        .filter(([id]) => id !== userId) // 排除当前用户
+        .map(([, data]) => data)
+        .slice(0, 50); // 限制显示数量
+
+      popover.textContent = "";
+
+      const content = document.createElement("div");
+      content.className = "s1p-popover-content";
+
+      const header = document.createElement("div");
+      header.className = "s1p-edit-mode-header";
+      header.appendChild(document.createTextNode("为 "));
+
+      const userNameHighlight = document.createElement("span");
+      userNameHighlight.className = "s1p-username-highlight";
+      userNameHighlight.textContent = String(userName ?? "");
+      header.appendChild(userNameHighlight);
+      header.appendChild(
+        document.createTextNode(currentTag ? " 编辑标记" : " 添加标记")
+      );
+      content.appendChild(header);
+
+      const textarea = document.createElement("textarea");
+      textarea.className = "s1p-input s1p-textarea s1p-edit-mode-textarea";
+      textarea.placeholder = "输入标记内容...";
+      textarea.autocomplete = "off";
+      textarea.value = String(currentTag ?? "");
+      content.appendChild(textarea);
+
+      const colorPicker = document.createElement("div");
+      colorPicker.className = "s1p-color-picker";
+
+      const colorPickerLabel = document.createElement("span");
+      colorPickerLabel.className = "s1p-color-picker-label";
+      colorPickerLabel.textContent = "标记颜色：";
+      colorPicker.appendChild(colorPickerLabel);
+
+      const colorOptions = document.createElement("div");
+      colorOptions.className = "s1p-color-options";
+      colors.forEach((color) => {
+        const option = document.createElement("span");
+        option.className = "s1p-color-option";
+        option.dataset.color = color;
+        if (color === currentColor) {
+          option.classList.add("selected");
+        }
+        setSanitizedIconHtml(option, checkSvg);
+        colorOptions.appendChild(option);
+      });
+      colorPicker.appendChild(colorOptions);
+      content.appendChild(colorPicker);
+
+      if (historyTags.length > 0) {
+        const historyContainer = document.createElement("div");
+        historyContainer.className = "s1p-history-tags-container";
+
+        const historyLabel = document.createElement("div");
+        historyLabel.className = "s1p-history-tags-label";
+        historyLabel.textContent = `历史标记（${historyTags.length}）：`;
+        historyContainer.appendChild(historyLabel);
+
+        const historyList = document.createElement("div");
+        historyList.className = "s1p-history-tags-list";
+        historyTags.forEach((item) => {
+          const tagValue = String(item?.tag ?? "");
+          const colorValue = String(item?.color ?? "");
+          const historyItem = document.createElement("span");
+          historyItem.className = "s1p-history-tag-item";
+          historyItem.dataset.tag = tagValue;
+          historyItem.dataset.color = colorValue;
+          historyItem.dataset.fullTag = tagValue;
+          historyItem.textContent = tagValue;
+          historyList.appendChild(historyItem);
+        });
+        historyContainer.appendChild(historyList);
+        content.appendChild(historyContainer);
+      }
+
+      const actions = document.createElement("div");
+      actions.className = "s1p-edit-mode-actions";
+
+      const cancelBtn = document.createElement("button");
+      cancelBtn.className = "s1p-btn";
+      cancelBtn.dataset.action = "cancel-edit";
+      cancelBtn.textContent = "取消";
+      actions.appendChild(cancelBtn);
+
+      const saveBtn = document.createElement("button");
+      saveBtn.className = "s1p-btn";
+      saveBtn.dataset.action = "save";
+      saveBtn.textContent = "保存";
+      actions.appendChild(saveBtn);
+
+      content.appendChild(actions);
+      popover.appendChild(content);
+
+      // 颜色选择器点击事件
+      popover.querySelectorAll(".s1p-color-option").forEach((opt) => {
+        opt.addEventListener("click", () => {
+          popover
+            .querySelectorAll(".s1p-color-option")
+            .forEach((o) => o.classList.remove("selected"));
+          opt.classList.add("selected");
+        });
+      });
+
+      // 历史标记点击事件
+      popover.querySelectorAll(".s1p-history-tag-item").forEach((item) => {
+        item.addEventListener("click", () => {
+          textarea.value = item.dataset.tag || "";
+
+          // 同时更新颜色选择
+          const color = item.dataset.color || "";
+          popover.querySelectorAll(".s1p-color-option").forEach((opt) => {
+            opt.classList.toggle("selected", opt.dataset.color === color);
+          });
+
+          textarea.focus();
+        });
+      });
+
+      textarea.focus();
+    };
+
+    const show = (anchorElement, userId, userName) => {
+      // --- [S1P-FIX START] 更新显示逻辑 ---
+      // 如果弹窗已显示且由同一个锚点触发，则不执行任何操作（防止重复打开）
+      if (
+        popover.classList.contains("visible") &&
+        currentAnchor === anchorElement
+      ) {
+        return;
+      }
+
+      currentAnchor = anchorElement; // 保存当前触发的锚点
+
+      popover.dataset.userId = userId;
+      popover.dataset.userName = userName;
+
+      const userTags = getUserTags();
+      const userTag = userTags[userId];
+      renderEditMode(userName, userId, userTag?.tag || "", userTag?.color || "");
+
+      popover.classList.add("visible");
+      repositionPopover(anchorElement);
+
+      // 延迟添加全局监听器，以防止触发弹窗的同一次点击事件立即将其关闭
+      setTimeout(() => {
+        document.addEventListener("click", handleOutsideClick);
+      }, 0);
+      // --- [S1P-FIX END] ---
+    };
+
+    popover.show = show;
+    popover.hide = closePopover;
+    popover.s1p_api = { show, hide: closePopover };
+
+    popover.addEventListener("click", (e) => {
+      const target = e.target.closest("button[data-action]");
+      if (!target) return;
+
+      const { userId, userName } = popover.dataset;
+      const userTags = getUserTags();
+
+      switch (target.dataset.action) {
+        case "save":
+          const newTag = popover.querySelector("textarea").value.trim();
+          const selectedColorOpt = popover.querySelector(".s1p-color-option.selected");
+          const newColor = selectedColorOpt ? selectedColorOpt.dataset.color : "";
+          if (newTag) {
+            userTags[userId] = {
+              name: userName,
+              tag: newTag,
+              color: newColor,
+              timestamp: Date.now(),
+            };
+          } else {
+            delete userTags[userId];
+          }
+          saveUserTags(userTags);
+          refreshUserPostsOnPage(userId);
+          closePopover(); // [S1P-FIX] 改为调用新的关闭函数
+          break;
+        case "cancel-edit":
+          closePopover(); // [S1P-FIX] 改为调用新的关闭函数
+          break;
+      }
+    });
+  };
+
+  const initializeGenericDisplayPopover = () => {
+    let popover = document.getElementById("s1p-generic-display-popover");
+    if (!popover) {
+      popover = document.createElement("div");
+      popover.id = "s1p-generic-display-popover";
+      popover.className = "s1p-generic-display-popover";
+      document.body.appendChild(popover);
+    }
+    if (popover.dataset.s1pInitialized === "true") {
+      return;
+    }
+    popover.dataset.s1pInitialized = "true";
+
+    let showTimeout;
+    let pendingShowToken = 0;
+    let activeTooltipAnchor = null;
+    let activeTooltipBehavior = null;
+    let repositionRafId = 0;
+    let anchorHealthCheckTimer = 0;
+    let anchorMutationObserver = null;
+    const tooltipTemplateDocCache = new Map();
+    const templateMeasuredWidthCache = new Map();
+    const pruneTemplateMeasuredWidthCache = () => {
+      while (
+        templateMeasuredWidthCache.size > GENERIC_TOOLTIP_TEMPLATE_WIDTH_CACHE_LIMIT
+      ) {
+        const oldestKey = templateMeasuredWidthCache.keys().next().value;
+        if (!oldestKey) {
+          break;
+        }
+        templateMeasuredWidthCache.delete(oldestKey);
+      }
+    };
+    const clearTemplateMeasuredWidthCache = () => {
+      templateMeasuredWidthCache.clear();
+    };
+    const tooltipVariantClassByKind = {
+      [GENERIC_TOOLTIP_KIND_COMPACT]: "s1p-generic-display-popover-compact",
+      [GENERIC_TOOLTIP_KIND_OVERFLOW]: "s1p-generic-display-popover-overflow",
+      [GENERIC_TOOLTIP_KIND_DOC]: "s1p-generic-display-popover-doc",
+    };
+    const getTooltipTemplateId = (anchor) =>
+      String(anchor?.dataset?.s1pTooltipTemplate || "").trim();
+    const getTooltipMaxWidth = (anchor) =>
+      String(anchor?.dataset?.s1pTooltipMaxWidth || "").trim();
+    const getTooltipDefaultKind = (anchor) =>
+      anchor?.classList?.contains("s1p-has-tooltip")
+        ? GENERIC_TOOLTIP_KIND_COMPACT
+        : GENERIC_TOOLTIP_KIND_OVERFLOW;
+    const clearActiveTooltipContext = () => {
+      activeTooltipAnchor = null;
+      activeTooltipBehavior = null;
+    };
+    const setActiveTooltipContext = (anchor, behavior) => {
+      activeTooltipAnchor = anchor instanceof Element ? anchor : null;
+      activeTooltipBehavior = behavior || null;
+    };
+    const isTooltipPopoverVisible = () => popover.classList.contains("visible");
+    const getActiveTooltipBehavior = () =>
+      activeTooltipBehavior || resolveTooltipBehavior(activeTooltipAnchor);
+    const cancelTooltipReposition = () => {
+      if (!repositionRafId) {
+        return;
+      }
+      cancelAnimationFrame(repositionRafId);
+      repositionRafId = 0;
+    };
+    const stopTooltipAnchorMonitor = () => {
+      if (anchorHealthCheckTimer) {
+        clearTimeout(anchorHealthCheckTimer);
+        anchorHealthCheckTimer = 0;
+      }
+      if (anchorMutationObserver) {
+        anchorMutationObserver.disconnect();
+        anchorMutationObserver = null;
+      }
+    };
+    const isTooltipAnchorAvailable = (
+      anchor,
+      behavior = activeTooltipBehavior
+    ) => {
+      if (!(anchor instanceof Element) || !anchor.isConnected) {
+        return false;
+      }
+      const computedStyle = window.getComputedStyle(anchor);
+      if (
+        computedStyle.display === "none" ||
+        computedStyle.visibility === "hidden"
+      ) {
+        return false;
+      }
+      if (
+        behavior?.hideOnPointerEventsNone &&
+        computedStyle.pointerEvents === "none"
+      ) {
+        return false;
+      }
+      return anchor.getClientRects().length > 0;
+    };
+    const runTooltipAnchorHealthCheck = () => {
+      if (!isTooltipPopoverVisible()) {
+        return;
+      }
+      const behavior = getActiveTooltipBehavior();
+      if (!isTooltipAnchorAvailable(activeTooltipAnchor, behavior)) {
+        hide();
+        return;
+      }
+      repositionActiveTooltip();
+    };
+    const scheduleTooltipAnchorHealthCheck = ({
+      repeat = false,
+      delayMs = GENERIC_TOOLTIP_ANCHOR_HEALTHCHECK_MS,
+    } = {}) => {
+      const normalizedDelayMs = Math.max(0, Number(delayMs) || 0);
+      if (anchorHealthCheckTimer) {
+        if (normalizedDelayMs > 0) {
+          return;
+        }
+        clearTimeout(anchorHealthCheckTimer);
+        anchorHealthCheckTimer = 0;
+      }
+      if (!isTooltipPopoverVisible() && normalizedDelayMs > 0) {
+        return;
+      }
+      anchorHealthCheckTimer = setTimeout(() => {
+        anchorHealthCheckTimer = 0;
+        runTooltipAnchorHealthCheck();
+        if (repeat && isTooltipPopoverVisible()) {
+          scheduleTooltipAnchorHealthCheck({ repeat: true });
+        }
+      }, normalizedDelayMs);
+    };
+    const startTooltipAnchorMonitor = () => {
+      stopTooltipAnchorMonitor();
+      if (typeof MutationObserver === "function" && document.body) {
+        anchorMutationObserver = new MutationObserver(() => {
+          scheduleTooltipAnchorHealthCheck({ delayMs: 0 });
+        });
+        anchorMutationObserver.observe(document.body, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["class", "style", "hidden", "aria-hidden"],
+        });
+      }
+      scheduleTooltipAnchorHealthCheck({ repeat: true });
+    };
+    const buildTooltipDocFromTemplate = (templateSections = []) => {
+      const doc = document.createElement("div");
+      doc.className = "s1p-tooltip-doc";
+
+      templateSections.forEach((sectionDescriptor) => {
+        const section = document.createElement("section");
+        section.className = "s1p-tooltip-doc-section";
+
+        const title = document.createElement("div");
+        title.className = "s1p-tooltip-doc-title";
+        title.textContent = sectionDescriptor.title;
+        section.appendChild(title);
+
+        const list = document.createElement("div");
+        list.className = "s1p-tooltip-doc-list";
+
+        sectionDescriptor.items.forEach((itemDescriptor) => {
+          const item = document.createElement("div");
+          item.className = "s1p-tooltip-doc-item";
+
+          const head = document.createElement("div");
+          head.className = "s1p-tooltip-doc-item-head";
+
+          if (itemDescriptor.index) {
+            const index = document.createElement("span");
+            index.className = "s1p-tooltip-doc-item-index";
+            index.textContent = itemDescriptor.index;
+            head.appendChild(index);
+          }
+
+          const label = document.createElement("span");
+          label.className = "s1p-tooltip-doc-item-label";
+          label.textContent = itemDescriptor.label;
+          head.appendChild(label);
+          item.appendChild(head);
+
+          if (itemDescriptor.body) {
+            const body = document.createElement("div");
+            body.className = "s1p-tooltip-doc-item-body";
+            body.textContent = itemDescriptor.body;
+            item.appendChild(body);
+          }
+
+          list.appendChild(item);
+        });
+
+        section.appendChild(list);
+        doc.appendChild(section);
+      });
+      return doc;
+    };
+    const getTooltipDocFromTemplate = (templateId, templateSections = []) => {
+      if (!tooltipTemplateDocCache.has(templateId)) {
+        tooltipTemplateDocCache.set(
+          templateId,
+          buildTooltipDocFromTemplate(templateSections)
+        );
+      }
+      return tooltipTemplateDocCache.get(templateId);
+    };
+    const buildDocTooltipTemplateConfig = (templateId, templateSections) => ({
+      kind: GENERIC_TOOLTIP_KIND_DOC,
+      position: GENERIC_TOOLTIP_POSITION_SIDE,
+      waitForFonts: true,
+      preserveOnPopoverHover: true,
+      constrainHeight: true,
+      measureWidth: true,
+      renderContent: () =>
+        getTooltipDocFromTemplate(templateId, templateSections).cloneNode(true),
+    });
+    const tooltipTemplateConfigs = {
+      [LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID]: buildDocTooltipTemplateConfig(
+        LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
+        LINK_OPEN_MODE_TOOLTIP_TEMPLATE
+      ),
+      [SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID]: buildDocTooltipTemplateConfig(
+        SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID,
+        SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE
+      ),
+    };
+    const resolveTooltipBehavior = (anchor) => {
+      const templateId = getTooltipTemplateId(anchor);
+      const templateConfig = tooltipTemplateConfigs[templateId];
+      const baseBehavior = {
+        ...DEFAULT_GENERIC_TOOLTIP_BEHAVIOR,
+        templateId,
+        kind: getTooltipDefaultKind(anchor),
+        maxWidth: getTooltipMaxWidth(anchor),
+      };
+      if (templateConfig) {
+        return {
+          ...baseBehavior,
+          ...templateConfig,
+        };
+      }
+      return baseBehavior;
+    };
+    const applyTooltipVariantClass = (kind) => {
+      Object.values(tooltipVariantClassByKind).forEach((className) =>
+        popover.classList.remove(className)
+      );
+      const variantClassName = tooltipVariantClassByKind[kind];
+      if (variantClassName) {
+        popover.classList.add(variantClassName);
+      }
+    };
+    const resetTooltipPopoverPresentation = () => {
+      stopTooltipAnchorMonitor();
+      popover.classList.remove("visible");
+      Object.values(tooltipVariantClassByKind).forEach((className) =>
+        popover.classList.remove(className)
+      );
+      popover.style.display = "";
+      popover.style.width = "";
+      popover.style.maxWidth = "";
+      popover.style.maxHeight = "";
+      popover.scrollTop = 0;
+      clearActiveTooltipContext();
+      popover.replaceChildren();
+    };
+    const renderTooltipContent = (behavior, text) => {
+      applyTooltipVariantClass(behavior.kind);
+      if (typeof behavior.renderContent === "function") {
+        popover.replaceChildren(behavior.renderContent());
+        return;
+      }
+      popover.textContent = text;
+    };
+    const resolveTooltipWidthCacheKey = (behavior) => {
+      if (!behavior?.measureWidth || !behavior.templateId) {
+        return "";
+      }
+      return `${behavior.templateId}::${behavior.maxWidth}::${getS1pLayoutViewportWidth()}`;
+    };
+    const applyTooltipMeasuredWidth = (
+      behavior,
+      widthCacheKey,
+      { forceRemeasure = false } = {}
+    ) => {
+      if (!behavior?.measureWidth) {
+        popover.style.width = "";
+        return;
+      }
+      if (!forceRemeasure) {
+        const cachedWidth = widthCacheKey
+          ? templateMeasuredWidthCache.get(widthCacheKey)
+          : 0;
+        if (cachedWidth) {
+          popover.style.width = `${cachedWidth}px`;
+          return;
+        }
+      }
+
+      popover.style.width = "max-content";
+      const measuredWidth = Math.ceil(popover.getBoundingClientRect().width);
+      if (measuredWidth > 0) {
+        popover.style.width = `${measuredWidth}px`;
+        if (widthCacheKey) {
+          templateMeasuredWidthCache.set(widthCacheKey, measuredWidth);
+          pruneTemplateMeasuredWidthCache();
+        }
+      }
+    };
+    const applyTooltipHeightConstraint = (behavior) => {
+      if (behavior?.constrainHeight) {
+        popover.style.maxHeight = `${Math.max(
+          120,
+          window.innerHeight - GENERIC_TOOLTIP_VIEWPORT_PADDING_PX * 2
+        )}px`;
+        return;
+      }
+      popover.style.maxHeight = "";
+    };
+    const positionTooltipPopover = (anchor, behavior) => {
+      const rect = anchor.getBoundingClientRect();
+      const tooltipWidth = popover.offsetWidth;
+      const tooltipHeight = popover.offsetHeight;
+      const viewportPadding = GENERIC_TOOLTIP_VIEWPORT_PADDING_PX;
+      const tooltipGap = GENERIC_TOOLTIP_GAP_PX;
+      const shouldOpenAtSide =
+        behavior?.position === GENERIC_TOOLTIP_POSITION_SIDE;
+      const viewportTop = window.scrollY;
+      const viewportLeft = window.scrollX;
+      const layoutViewportWidth = getS1pLayoutViewportWidth();
+      const layoutViewportHeight = getS1pLayoutViewportHeight();
+      const viewportRight = viewportLeft + layoutViewportWidth;
+      const viewportBottom = viewportTop + layoutViewportHeight;
+      let top;
+      let left;
+
+      if (shouldOpenAtSide) {
+        top =
+          rect.top + window.scrollY + rect.height / 2 - tooltipHeight / 2;
+        left = rect.right + window.scrollX + tooltipGap;
+
+        if (left + tooltipWidth > viewportRight - viewportPadding) {
+          left = rect.left + window.scrollX - tooltipWidth - tooltipGap;
+        }
+      } else {
+        top = rect.top + window.scrollY - tooltipHeight - 6;
+        left = rect.left + window.scrollX + rect.width / 2 - tooltipWidth / 2;
+
+        if (top < window.scrollY + 6) {
+          top = rect.bottom + window.scrollY + 6;
+        }
+      }
+
+      const minTop = viewportTop + viewportPadding;
+      const maxTop = viewportBottom - tooltipHeight - viewportPadding;
+      const minLeft = viewportLeft + viewportPadding;
+      const maxLeft = viewportRight - tooltipWidth - viewportPadding;
+
+      top = Math.min(Math.max(top, minTop), Math.max(minTop, maxTop));
+      left = Math.min(Math.max(left, minLeft), Math.max(minLeft, maxLeft));
+      popover.style.top = `${top}px`;
+      popover.style.left = `${left}px`;
+    };
+    const applyTooltipLayout = (
+      anchor,
+      behavior,
+      { forceRemeasure = false } = {}
+    ) => {
+      popover.style.maxWidth = behavior?.maxWidth || "";
+      applyTooltipHeightConstraint(behavior);
+      applyTooltipMeasuredWidth(
+        behavior,
+        resolveTooltipWidthCacheKey(behavior),
+        { forceRemeasure }
+      );
+      positionTooltipPopover(anchor, behavior);
+    };
+    const showTooltipPopover = (anchor, text, showToken, behavior) => {
+      if (
+        showToken !== pendingShowToken ||
+        !isTooltipAnchorAvailable(anchor, behavior)
+      ) {
+        return;
+      }
+
+      applyPostToolbarPopupScope(popover, anchor);
+      const resolvedBehavior = behavior || resolveTooltipBehavior(anchor);
+      renderTooltipContent(resolvedBehavior, text);
+
+      popover.classList.remove("visible");
+      popover.style.display = "block";
+      popover.style.left = "0px";
+      popover.style.top = "0px";
+      popover.scrollTop = 0;
+      setActiveTooltipContext(anchor, resolvedBehavior);
+      applyTooltipLayout(anchor, resolvedBehavior, { forceRemeasure: true });
+
+      requestAnimationFrame(() => {
+        if (showToken !== pendingShowToken) {
+          return;
+        }
+        popover.classList.add("visible");
+        startTooltipAnchorMonitor();
+      });
+    };
+    const maybeWaitForTooltipFonts = (behavior, callback) => {
+      if (
+        behavior?.waitForFonts &&
+        document.fonts &&
+        typeof document.fonts.ready?.then === "function" &&
+        document.fonts.status !== "loaded"
+      ) {
+        document.fonts.ready.then(callback, callback);
+        return;
+      }
+      callback();
+    };
+    const resolveTooltipTarget = (node) =>
+      node instanceof Element ? node.closest(GENERIC_TOOLTIP_TARGET_SELECTOR) : null;
+    const repositionActiveTooltip = ({ forceRemeasure = false } = {}) => {
+      cancelTooltipReposition();
+      repositionRafId = requestAnimationFrame(() => {
+        repositionRafId = 0;
+        if (!isTooltipPopoverVisible()) {
+          return;
+        }
+        const behavior = getActiveTooltipBehavior();
+        if (!isTooltipAnchorAvailable(activeTooltipAnchor, behavior)) {
+          hide();
+          return;
+        }
+        setActiveTooltipContext(activeTooltipAnchor, behavior);
+        applyTooltipLayout(activeTooltipAnchor, behavior, { forceRemeasure });
+      });
+    };
+
+    const show = (anchor, text, delay = 50) => {
+      clearTimeout(showTimeout);
+      const showToken = ++pendingShowToken;
+      const behavior = resolveTooltipBehavior(anchor);
+      showTimeout = setTimeout(() => {
+        if (!isTooltipAnchorAvailable(anchor, behavior)) {
+          return;
+        }
+        maybeWaitForTooltipFonts(behavior, () => {
+          showTooltipPopover(anchor, text, showToken, behavior);
+        });
+      }, delay);
+    };
+
+    const hide = () => {
+      pendingShowToken += 1;
+      clearTimeout(showTimeout);
+      cancelTooltipReposition();
+      resetTooltipPopoverPresentation();
+    };
+
+    // [MODIFIED] Attach API to the element for external use
+    if (!popover.s1p_api) {
+      popover.s1p_api = { show, hide };
+    }
+    window.addEventListener("resize", () => {
+      clearTemplateMeasuredWidthCache();
+      repositionActiveTooltip({ forceRemeasure: true });
+    });
+    document.addEventListener("scroll", () => repositionActiveTooltip(), true);
+    const resolveTooltipDelay = (target, isTooltip) => {
+      if (!isTooltip) {
+        return 50;
+      }
+      const configuredTooltipDelay = parseInt(
+        String(target?.dataset?.s1pTooltipDelay || ""),
+        10
+      );
+      if (!Number.isFinite(configuredTooltipDelay)) {
+        return DEFAULT_TOOLBAR_TOOLTIP_DELAY_MS;
+      }
+      return Math.max(0, configuredTooltipDelay);
+    };
+
+    // Keep existing listeners for user tags and add support for user remarks and history tags
+    document.body.addEventListener("mouseover", (e) => {
+      const target = resolveTooltipTarget(e.target);
+      const tooltipText = target?.dataset?.fullTag;
+      if (!target || !tooltipText) {
+        return;
+      }
+      // 如果是文本展示类，则需要检测是否溢出；如果是强制工具提示类，则直接显示
+      const isTooltip = target.classList.contains("s1p-has-tooltip");
+      if (isTooltip || target.scrollWidth > target.clientWidth) {
+        const delay = resolveTooltipDelay(target, isTooltip);
+        show(target, tooltipText, delay);
+      }
+    });
+
+    document.body.addEventListener("mouseout", (e) => {
+      const target = resolveTooltipTarget(e.target);
+      if (!target) {
+        return;
+      }
+      const relatedTarget = e.relatedTarget;
+      if (
+        resolveTooltipBehavior(target).preserveOnPopoverHover &&
+        relatedTarget instanceof Element &&
+        (relatedTarget === popover || popover.contains(relatedTarget))
+      ) {
+        return;
+      }
+      if (
+        relatedTarget instanceof Element &&
+        (target === relatedTarget || target.contains(relatedTarget))
+      ) {
+        return;
+      }
+      const nextHoverTarget = resolveTooltipTarget(relatedTarget);
+      if (nextHoverTarget === target) {
+        return;
+      }
+      hide();
+    });
+    popover.addEventListener("mouseleave", (e) => {
+      if (!activeTooltipBehavior?.preserveOnPopoverHover) {
+        return;
+      }
+      const relatedTarget = e.relatedTarget;
+      if (
+        relatedTarget instanceof Element &&
+        activeTooltipAnchor &&
+        (relatedTarget === activeTooltipAnchor ||
+          activeTooltipAnchor.contains(relatedTarget))
+      ) {
+        return;
+      }
+      hide();
+    });
+  };
+
+
+  return {
+    initializeTaggingPopover,
+    initializeGenericDisplayPopover,
+  };
+};
+
+const createUiReadingProgressModule = ({
+  READ_INDICATOR_CONTENT_GAP_PX,
+  READ_INDICATOR_RIGHT_SAFE_GAP_PX,
+  READ_PROGRESS_CONFIRM_VISIBLE_MS,
+  READ_PROGRESS_DELETE_REVEAL_DELAY_MS,
+  READ_PROGRESS_INTERACTION_CONFIRM_KEYS,
+  READ_PROGRESS_LIST_REFRESH_DEBOUNCE_MS,
+  READ_PROGRESS_PARSE_DEBUG,
+  READ_PROGRESS_PERSIST_DEBOUNCE_LAN_MS,
+  READ_PROGRESS_PERSIST_DEBOUNCE_MS,
+  SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID,
+  buildReadProgressProvenance,
+  collectNodesByScope,
+  consumeBackgroundOpenThreadHint,
+  deleteThreadReadProgress,
+  getPendingReadProgressDataForRefresh,
+  getReadProgress,
+  getReadProgressListRefreshTimer,
+  getReadProgressSyncDebounceDueAt,
+  getReadProgressSyncDebounceReason,
+  getS1pVerboseUntil,
+  getSettings,
+  isLanSyncTransportActive,
+  isObjectRecord,
+  normalizeNumericId,
+  normalizeReadProgressSaveReason,
+  normalizeScopeRoots,
+  normalizeSyncDiagnosticText,
+  recordReadProgressDebugEvent,
+  registerSyncLifecycleLocalMutationFinalizer,
+  s1pReadProgressObserverStats,
+  s1pRecordDiagnosticEvent,
+  sanitizeRecordObject,
+  saveReadProgress,
+  setCustomTooltip,
+  setPendingReadProgressDataForRefresh,
+  setReadProgressListRefreshTimer,
+  shouldAdvanceThreadProgress,
+  showMessage,
+}) => {
+  const getTimeBasedColor = (hours) => {
+    if (hours <= 1) return "var(--s1p-progress-hot)";
+    if (hours <= 24)
+      return `rgb(${Math.round(192 - hours * 4)}, ${Math.round(
+        51 + hours * 2
+      )}, ${Math.round(34 + hours * 2)})`;
+    if (hours <= 168)
+      return `rgb(${Math.round(100 - (hours - 24) / 3)}, ${Math.round(
+        100 + (hours - 24) / 4
+      )}, ${Math.round(80 + (hours - 24) / 4)})`;
+    return "var(--s1p-progress-cold)";
+  };
+
+  // 帖子列表行选择器：阅读进度按钮仅在列表场景下渲染/刷新。
+  const THREAD_LIST_ROW_SELECTOR =
+    'tbody[id^="normalthread_"], tbody[id^="stickthread_"]';
+  const isThreadListPage = () => Boolean(document.querySelector(THREAD_LIST_ROW_SELECTOR));
+
+  const normalizeReadProgressPayload = (payload) =>
+    payload && typeof payload === "object" && !Array.isArray(payload)
+      ? payload
+      : {};
+
+  const getThreadIdFromListRow = (row) => {
+    const threadIdMatch = row.id.match(/(?:normalthread_|stickthread_)(\d+)/);
+    return threadIdMatch ? threadIdMatch[1] : null;
+  };
+
+  const upsertProgressJumpButtonForRow = (row, progressData, now) => {
+    const container = row.querySelector("th");
+    if (!container) return;
+
+    const threadId = getThreadIdFromListRow(row);
+    if (!threadId) return;
+
+    const progress = progressData[threadId];
+    let progressContainer = container.querySelector(".s1p-progress-container");
+    if (!progress || !progress.page || !progress.postId) {
+      if (progressContainer) {
+        if (progressContainer.__s1pDeleteRevealTimer) {
+          clearTimeout(progressContainer.__s1pDeleteRevealTimer);
+          progressContainer.__s1pDeleteRevealTimer = null;
+        }
+        progressContainer.remove();
+      }
+      return;
+    }
+
+    const postId = String(progress.postId);
+    const page = String(progress.page);
+    const timestamp = Number(progress.timestamp) || 0;
+    const savedFloorText =
+      progress.lastReadFloor !== undefined &&
+        progress.lastReadFloor !== null &&
+        String(progress.lastReadFloor).trim() !== ""
+        ? String(progress.lastReadFloor)
+        : "";
+    const savedFloorNumber = parseInt(savedFloorText, 10);
+    const hasSavedFloor = Number.isFinite(savedFloorNumber) && savedFloorNumber > 0;
+    const hoursDiff = (now - timestamp) / 3600000;
+    const fcolor = getTimeBasedColor(hoursDiff);
+
+    const replyEl = row.querySelector("td.num a.xi2");
+    const currentReplies = replyEl
+      ? parseInt(replyEl.textContent.replace(/,/g, ""), 10) || 0
+      : 0;
+    const latestFloor = currentReplies + 1;
+    const newReplies =
+      hasSavedFloor && latestFloor > savedFloorNumber
+        ? latestFloor - savedFloorNumber
+        : 0;
+    const dataSignature = [postId, page, savedFloorText, newReplies].join("|");
+    const previousDataSignature = progressContainer
+      ? progressContainer.dataset.dataSignature || ""
+      : "";
+
+    const renderSignature = [
+      postId,
+      page,
+      savedFloorText,
+      newReplies,
+      fcolor,
+    ].join("|");
+
+    if (progressContainer && progressContainer.dataset.renderSignature === renderSignature) {
+      return;
+    }
+
+    if (!progressContainer) {
+      progressContainer = document.createElement("span");
+      progressContainer.className = "s1p-progress-container";
+      progressContainer.addEventListener("mouseleave", () => {
+        if (progressContainer.__s1pDeleteRevealTimer) {
+          clearTimeout(progressContainer.__s1pDeleteRevealTimer);
+          progressContainer.__s1pDeleteRevealTimer = null;
+        }
+        progressContainer.classList.remove("s1p-show-delete-btn");
+      });
+      container.appendChild(progressContainer);
+    }
+    if (progressContainer.__s1pDeleteRevealTimer) {
+      clearTimeout(progressContainer.__s1pDeleteRevealTimer);
+      progressContainer.__s1pDeleteRevealTimer = null;
+    }
+    progressContainer.classList.remove("s1p-show-delete-btn");
+    progressContainer.dataset.renderSignature = renderSignature;
+    progressContainer.dataset.dataSignature = dataSignature;
+    progressContainer.replaceChildren();
+
+    const jumpBtn = document.createElement("a");
+    jumpBtn.className = "s1p-progress-jump-btn";
+    if (hasSavedFloor) {
+      jumpBtn.textContent = `P${page}-#${savedFloorText}`;
+      setCustomTooltip(jumpBtn, `跳转至上次离开的第 ${page} 页，第 ${savedFloorText} 楼`);
+    } else {
+      jumpBtn.textContent = `P${page}`;
+      setCustomTooltip(jumpBtn, `跳转至上次离开的第 ${page} 页`);
+    }
+
+    jumpBtn.href = `forum.php?mod=redirect&goto=findpost&ptid=${threadId}&pid=${postId}`;
+    // 保持按钮自有字色，避免被 NUX 的全局链接 !important 规则覆盖。
+    jumpBtn.style.setProperty("color", fcolor, "important");
+    jumpBtn.style.borderColor = fcolor;
+
+    jumpBtn.addEventListener("mouseover", () => {
+      jumpBtn.style.backgroundColor = fcolor;
+      jumpBtn.style.setProperty("color", "var(--s1p-white)", "important");
+    });
+    jumpBtn.addEventListener("mouseout", () => {
+      jumpBtn.style.backgroundColor = "transparent";
+      jumpBtn.style.setProperty("color", fcolor, "important");
+    });
+    jumpBtn.addEventListener("mouseenter", () => {
+      if (progressContainer.__s1pDeleteRevealTimer) {
+        clearTimeout(progressContainer.__s1pDeleteRevealTimer);
+      }
+      progressContainer.__s1pDeleteRevealTimer = setTimeout(() => {
+        progressContainer.classList.add("s1p-show-delete-btn");
+        progressContainer.__s1pDeleteRevealTimer = null;
+      }, READ_PROGRESS_DELETE_REVEAL_DELAY_MS);
+    });
+    jumpBtn.addEventListener("mouseleave", () => {
+      if (progressContainer.__s1pDeleteRevealTimer) {
+        clearTimeout(progressContainer.__s1pDeleteRevealTimer);
+        progressContainer.__s1pDeleteRevealTimer = null;
+      }
+    });
+
+    progressContainer.appendChild(jumpBtn);
+
+    if (newReplies > 0) {
+      const newRepliesBadge = document.createElement("span");
+      newRepliesBadge.className = "s1p-new-replies-badge";
+      newRepliesBadge.textContent = `+${newReplies}`;
+      setCustomTooltip(newRepliesBadge, `有 ${newReplies} 条新回复`);
+      newRepliesBadge.style.backgroundColor = fcolor;
+      newRepliesBadge.style.borderColor = fcolor;
+      progressContainer.appendChild(newRepliesBadge);
+      jumpBtn.style.borderTopRightRadius = "0";
+      jumpBtn.style.borderBottomRightRadius = "0";
+    } else {
+      jumpBtn.style.borderTopRightRadius = "";
+      jumpBtn.style.borderBottomRightRadius = "";
+    }
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "s1p-progress-delete-btn";
+    deleteBtn.textContent = "删除";
+    setCustomTooltip(deleteBtn, "删除该帖阅读记录");
+    deleteBtn.addEventListener("click", async (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (await deleteThreadReadProgress(threadId)) {
+        showMessage("已删除该帖阅读记录", true);
+      } else {
+        showMessage("该帖暂无可删除的阅读记录", true);
+      }
+    });
+    progressContainer.appendChild(deleteBtn);
+
+    if (previousDataSignature && previousDataSignature !== dataSignature) {
+      progressContainer.classList.remove("s1p-progress-refresh-flash");
+      if (progressContainer.__s1pRefreshAnimCleanupTimer) {
+        clearTimeout(progressContainer.__s1pRefreshAnimCleanupTimer);
+      }
+      // 先禁用子元素 transition 让发光瞬间出现
+      const flashTargets = progressContainer.querySelectorAll(
+        ".s1p-progress-jump-btn, .s1p-new-replies-badge"
+      );
+      flashTargets.forEach((el) => (el.style.transition = "none"));
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          progressContainer.classList.add("s1p-progress-refresh-flash");
+          // 发光保持短暂停留后，恢复 transition 并移除 class 触发柔和消退
+          progressContainer.__s1pRefreshAnimCleanupTimer = setTimeout(() => {
+            flashTargets.forEach((el) => (el.style.transition = ""));
+            progressContainer.classList.remove("s1p-progress-refresh-flash");
+            progressContainer.__s1pRefreshAnimCleanupTimer = null;
+          }, 350);
+        });
+      });
+    }
+  };
+
+  const scheduleProgressJumpButtonsRefresh = (progressDataOverride = null) => {
+    if (
+      progressDataOverride &&
+      typeof progressDataOverride === "object" &&
+      !Array.isArray(progressDataOverride)
+    ) {
+      setPendingReadProgressDataForRefresh(progressDataOverride);
+    }
+
+    if (getReadProgressListRefreshTimer()) {
+      clearTimeout(getReadProgressListRefreshTimer());
+    }
+    setReadProgressListRefreshTimer(
+      setTimeout(() => {
+        setReadProgressListRefreshTimer(null);
+        const settings = getSettings();
+        if (
+          settings.enableGeneralSettings !== true ||
+          settings.enableReadProgress !== true
+        ) {
+          return;
+        }
+        if (!isThreadListPage()) {
+          return;
+        }
+
+        const progressDataToUse = getPendingReadProgressDataForRefresh();
+        setPendingReadProgressDataForRefresh(null);
+        addProgressJumpButtons(progressDataToUse);
+      }, READ_PROGRESS_LIST_REFRESH_DEBOUNCE_MS)
+    );
+  };
+
+  const initializeReadProgressCrossTabRefresh = () => {
+    if (window.__s1pReadProgressCrossTabRefreshBound) {
+      return;
+    }
+    window.__s1pReadProgressCrossTabRefreshBound = true;
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && isThreadListPage()) {
+        scheduleProgressJumpButtonsRefresh();
+      }
+    });
+  };
+
+  const addProgressJumpButtons = (progressDataOverride = null) => {
+    const settings = getSettings();
+    if (
+      settings.enableGeneralSettings !== true ||
+      settings.enableReadProgress !== true
+    ) {
+      return;
+    }
+    const progressData =
+      progressDataOverride === null
+        ? getReadProgress()
+        : normalizeReadProgressPayload(progressDataOverride);
+
+    const now = Date.now();
+
+    document
+      .querySelectorAll(THREAD_LIST_ROW_SELECTOR)
+      .forEach((row) => {
+        upsertProgressJumpButtonForRow(row, progressData, now);
+      });
+  };
+
+  const addProgressJumpButtonsForRows = (rows, progressDataOverride = null) => {
+    if (!Array.isArray(rows) || rows.length === 0) return;
+    const settings = getSettings();
+    if (
+      settings.enableGeneralSettings !== true ||
+      settings.enableReadProgress !== true
+    ) {
+      return;
+    }
+    const progressData =
+      progressDataOverride === null
+        ? getReadProgress()
+        : normalizeReadProgressPayload(progressDataOverride);
+    const now = Date.now();
+    rows.forEach((row) => {
+      if (!(row instanceof Element) || !row.isConnected) return;
+      upsertProgressJumpButtonForRow(row, progressData, now);
+    });
+  };
+
+  const updateReadIndicatorUI = (targetPostId) => {
+    // [核心修复] 在函数入口处直接检查设置状态
+    // 如果开关关闭，则强制将目标ID设为null，这将触发后续的隐藏逻辑
+    const settings = getSettings();
+    if (
+      settings.enableGeneralSettings !== true ||
+      settings.showReadIndicator !== true
+    ) {
+      targetPostId = null;
+    }
+
+    if (!readIndicatorElement) {
+      readIndicatorElement = document.createElement("div");
+      readIndicatorElement.className = "s1p-read-indicator";
+      const indicatorIcon = document.createElement("span");
+      indicatorIcon.className = "s1p-read-indicator-icon";
+      const indicatorText = document.createElement("span");
+      indicatorText.textContent = "当前阅读位置";
+      readIndicatorElement.appendChild(indicatorIcon);
+      readIndicatorElement.appendChild(indicatorText);
+    }
+    const indicator = readIndicatorElement;
+    const currentPostId = currentIndicatorParent
+      ?.closest('table[id^="pid"]')
+      ?.id.replace("pid", "");
+
+    if (targetPostId === currentPostId) {
+      return;
+    }
+
+    const oldParentPi = currentIndicatorParent;
+    const isVisible = !!currentIndicatorParent;
+
+    if (isVisible) {
+      indicator.classList.remove("s1p-anim-appear");
+      indicator.classList.add("s1p-anim-disappear");
+    }
+
+    setTimeout(
+      () => {
+        let indicatorWidth = 0;
+        if (oldParentPi) {
+          const oldPti = oldParentPi.querySelector(".pti");
+          if (oldPti) {
+            oldPti.style.paddingRight = "";
+          }
+        }
+        if (indicator.parentElement) {
+          indicatorWidth = indicator.offsetWidth;
+          indicator.parentElement.removeChild(indicator);
+        }
+        currentIndicatorParent = null;
+
+        if (targetPostId) {
+          const postTable = document.getElementById(`pid${targetPostId}`);
+          const newParentPi = postTable?.querySelector("td.plc .pi");
+          if (newParentPi) {
+            if (indicatorWidth === 0) {
+              newParentPi.appendChild(indicator);
+              indicatorWidth = indicator.offsetWidth;
+            }
+            const newPti = newParentPi.querySelector(".pti");
+            if (newPti && indicatorWidth > 0) {
+              newPti.style.paddingRight =
+                `${indicatorWidth + READ_INDICATOR_CONTENT_GAP_PX}px`;
+            }
+            if (!indicator.parentElement) {
+              newParentPi.appendChild(indicator);
+            }
+            const floorEl = newParentPi.querySelector("strong");
+            const actionsEl = newParentPi.querySelector("#fj");
+            const rightOffset =
+              (floorEl ? floorEl.offsetWidth : 0) +
+              (actionsEl ? actionsEl.offsetWidth : 0) +
+              READ_INDICATOR_RIGHT_SAFE_GAP_PX;
+            indicator.style.right = `${rightOffset}px`;
+            currentIndicatorParent = newParentPi;
+
+            indicator.classList.remove("s1p-anim-disappear");
+            requestAnimationFrame(() => {
+              indicator.classList.add("s1p-anim-appear");
+            });
+          }
+        }
+      },
+      isVisible ? 300 : 0
+    );
+  };
+
+  let readIndicatorElement = null;
+  let currentIndicatorParent = null;
+
+  let currentLoggedInUid = null; // [新增] 缓存当前登录用户的UID
+  /**
+   * [新增 & 修正] 获取当前登录用户的UID
+   * (根据用户提供的HTML片段修正了选择器和正则表达式)
+   * @returns {string|null} 当前登录用户的UID，如果未找到则返回null
+   */
+  const getCurrentLoggedInUid = (forceRefresh = false) => {
+    if (!forceRefresh && currentLoggedInUid) {
+      return currentLoggedInUid;
+    }
+    if (forceRefresh) {
+      currentLoggedInUid = null;
+    }
+
+    // 方案 1: 查找 #um strong.vwmy a (来自用户截图)
+    // <strong class="vwmy"><a href="space-uid-425635.html" ...>moekyo</a></strong>
+    let userSpaceLink = document.querySelector(
+      '#um strong.vwmy a[href*="space-uid-"]'
+    );
+    if (userSpaceLink) {
+      const match = userSpaceLink.href.match(/space-uid-(\d+)/);
+      if (match && match[1]) {
+        currentLoggedInUid = match[1];
+        // console.log("S1 Plus: 当前登录用户 UID (vwmy) ->", currentLoggedInUid);
+        return currentLoggedInUid;
+      }
+    }
+
+    console.warn(
+      "S1 Plus: 无法确定当前登录用户的 UID。屏蔽/标记按钮可能也会显示在自己的帖子上。"
+    );
+    return null;
+  };
+
+  const logReadProgressParseDebug = (message, details = null) => {
+    if (!READ_PROGRESS_PARSE_DEBUG && Date.now() >= getS1pVerboseUntil()) return;
+    s1pRecordDiagnosticEvent("reading.parse", { module: "reading", level: "debug",
+      message, details: details || {}, verbose: !READ_PROGRESS_PARSE_DEBUG });
+    if (details) {
+      console.debug(`S1 Plus (ReadProgress): ${message}`, details);
+      return;
+    }
+    console.debug(`S1 Plus (ReadProgress): ${message}`);
+  };
+  const getPostIdFromPostTable = (postTable) => {
+    if (!(postTable instanceof Element) || !postTable.id) {
+      return null;
+    }
+    const postIdMatch = postTable.id.match(/^pid(\d+)$/);
+    return postIdMatch && postIdMatch[1] ? postIdMatch[1] : null;
+  };
+  const parsePostFloorFromTable = (
+    postTable,
+    { fallbackToFirstPostFloor = false, firstPostIdHint = null } = {}
+  ) => {
+    if (!(postTable instanceof Element)) {
+      return 0;
+    }
+
+    const postId = getPostIdFromPostTable(postTable);
+    // 楼层号就在 #postnum<pid> 上：普通楼层是 <em>2</em><sup>#</sup>，主楼是“楼主”文本。
+    // 不能回退到 .pi em——那里最先命中的是发帖时间（“发表于 2026-11-27 …”），
+    // 会被解析成 2026 楼，把该帖进度永久顶到无法再前进的位置。
+    const floorAnchor = postId
+      ? postTable.querySelector(`#postnum${postId}`)
+      : postTable.querySelector("#postnum");
+    const floorElement = floorAnchor
+      ? floorAnchor.querySelector("em") || floorAnchor
+      : null;
+    const floorText = floorElement ? String(floorElement.textContent || "").trim() : "";
+    const parsedFloor = parseInt(floorText, 10);
+    if (Number.isFinite(parsedFloor) && parsedFloor > 0) {
+      return parsedFloor;
+    }
+
+    const matchedFloorNumber = floorText.match(/(\d+)/);
+    if (matchedFloorNumber && matchedFloorNumber[1]) {
+      const normalizedFloor = parseInt(matchedFloorNumber[1], 10);
+      if (Number.isFinite(normalizedFloor) && normalizedFloor > 0) {
+        return normalizedFloor;
+      }
+    }
+
+    if (!fallbackToFirstPostFloor) {
+      logReadProgressParseDebug("楼层解析失败，未启用主楼兜底。", {
+        postId,
+        floorText,
+      });
+      return 0;
+    }
+
+    const fallbackFirstPostId =
+      String(firstPostIdHint || "").trim() ||
+      getPostIdFromPostTable(
+        document.querySelector('#postlist table[id^="pid"]')
+      );
+    if (fallbackFirstPostId && postId && fallbackFirstPostId === postId) {
+      logReadProgressParseDebug("主楼楼层解析失败，已兜底为 1 楼。", {
+        postId,
+        floorText,
+      });
+      return 1;
+    }
+
+    logReadProgressParseDebug("楼层解析失败，且未命中主楼兜底。", {
+      postId,
+      floorText,
+      firstPostId: fallbackFirstPostId || null,
+    });
+    return 0;
+  };
+  const getReadProgressRecordFromPostTable = (
+    postTable,
+    { fallbackToFirstPostFloor = false, firstPostIdHint = null } = {}
+  ) => {
+    const postId = getPostIdFromPostTable(postTable);
+    if (!postId) {
+      return null;
+    }
+    const floor = parsePostFloorFromTable(postTable, {
+      fallbackToFirstPostFloor,
+      firstPostIdHint,
+    });
+    if (!Number.isFinite(floor) || floor <= 0) {
+      return null;
+    }
+    return { postId, floor };
+  };
+  const isValidReadProgressRecord = (record) =>
+    Boolean(
+      record &&
+        record.postId &&
+        Number.isFinite(record.floor) &&
+        record.floor > 0
+    );
+  const formatReadProgressDebugCandidateRecord = (record) =>
+    isValidReadProgressRecord(record)
+      ? `${record.postId}@${record.floor}`
+      : "none";
+
+  const s1pReadingProgressSession = (() => {
+    let pageObserver = null;
+    let readProgressVisiblePosts = new Map();
+    let readProgressLastVisibleRecord = null;
+    let readProgressFirstPostId = null;
+    let readProgressSaveTimeout = null;
+    let readProgressPersistTimeout = null;
+    let pendingThreadProgressWrites = {};
+    let readProgressContext = null;
+    let readProgressSaveDueAt = 0;
+    const READ_PROGRESS_STAGE_OBSERVER_READY = "observer_initialized";
+    const READ_PROGRESS_STAGE_CANDIDATE_PENDING = "candidate_pending";
+    const READ_PROGRESS_STAGE_READING_CONFIRMED = "reading_confirmed";
+    const READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE = "visible_stable";
+    const READ_PROGRESS_SAVE_REASON_USER_INTERACTION = "user_interaction";
+    const READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH =
+      "visibility_hidden_flush";
+    const READ_PROGRESS_SAVE_REASON_PAGEHIDE_FLUSH = "pagehide_flush";
+    const READ_PROGRESS_SAVE_REASON_BEFOREUNLOAD_FLUSH =
+      "beforeunload_flush";
+    const createReadProgressTrackingState = () => {
+      const now = Date.now();
+      return {
+        stage: READ_PROGRESS_STAGE_OBSERVER_READY,
+        startedAt: now,
+        startupSummarySessionKey: "",
+        visibleSince: document.visibilityState === "visible" ? now : 0,
+        initiatedWhileHidden: document.visibilityState !== "visible",
+        passiveBackgroundOpened: false,
+        backgroundOpenSessionId: "",
+        firstCandidateAt: 0,
+        hasConfirmedVisiblePost: false,
+        hasConfirmedReading: false,
+        confirmationReason: "",
+        confirmedAt: 0,
+        lastInteractionAt: 0,
+        lastInteractionType: "",
+        pendingSaveReason: "",
+        pendingSaveScheduledAt: 0,
+        pendingPersistDueAt: 0,
+        lastPersistedAt: 0,
+        lastPersistedProvenance: null,
+        lastPersistedWasInitializationNoise: false,
+      };
+    };
+    let readProgressTrackingState = createReadProgressTrackingState();
+    const resetReadProgressTrackingState = () => {
+      readProgressTrackingState = createReadProgressTrackingState();
+      readProgressSaveDueAt = 0;
+    };
+    const clearReadProgressSaveTimer = () => {
+      if (readProgressSaveTimeout) {
+        clearTimeout(readProgressSaveTimeout);
+        readProgressSaveTimeout = null;
+      }
+      readProgressSaveDueAt = 0;
+      if (readProgressTrackingState) {
+        readProgressTrackingState.pendingSaveReason = "";
+        readProgressTrackingState.pendingSaveScheduledAt = 0;
+      }
+    };
+    const clearReadProgressPersistTimer = () => {
+      if (readProgressPersistTimeout) {
+        clearTimeout(readProgressPersistTimeout);
+        readProgressPersistTimeout = null;
+      }
+      if (readProgressTrackingState) {
+        readProgressTrackingState.pendingPersistDueAt = 0;
+      }
+    };
+    const getReadProgressProbeGuardState = () => {
+      const now = Date.now();
+      const pendingWriteCount = Object.keys(pendingThreadProgressWrites).length;
+      return {
+        stage:
+          readProgressTrackingState?.stage || READ_PROGRESS_STAGE_OBSERVER_READY,
+        hasPendingWrite: Boolean(
+          readProgressSaveTimeout ||
+            readProgressPersistTimeout ||
+            pendingWriteCount > 0
+        ),
+        hasPendingSaveTimer: Boolean(readProgressSaveTimeout),
+        pendingSaveDueAt: readProgressSaveDueAt,
+        pendingSaveReason: readProgressTrackingState?.pendingSaveReason || "",
+        pendingSaveScheduledAt:
+          Number(readProgressTrackingState?.pendingSaveScheduledAt) || 0,
+        hasPendingPersist: Boolean(readProgressPersistTimeout || pendingWriteCount > 0),
+        pendingPersistDueAt: Number(readProgressTrackingState?.pendingPersistDueAt) || 0,
+        isInSyncDebounceWindow: getReadProgressSyncDebounceDueAt() > now,
+        syncDebounceDueAt: getReadProgressSyncDebounceDueAt(),
+        syncDebounceReason: getReadProgressSyncDebounceReason() || "",
+        hasConfirmedVisiblePost:
+          readProgressTrackingState?.hasConfirmedVisiblePost === true,
+        hasConfirmedReading: readProgressTrackingState?.hasConfirmedReading === true,
+        initiatedWhileHidden: readProgressTrackingState?.initiatedWhileHidden === true,
+        passiveBackgroundOpened:
+          readProgressTrackingState?.passiveBackgroundOpened === true,
+        lastPersistedAt: Number(readProgressTrackingState?.lastPersistedAt) || 0,
+        lastPersistWasInitializationNoise:
+          readProgressTrackingState?.lastPersistedWasInitializationNoise === true,
+        lastPersistedProvenance: isObjectRecord(
+          readProgressTrackingState?.lastPersistedProvenance
+        )
+          ? { ...readProgressTrackingState.lastPersistedProvenance }
+          : null,
+      };
+    };
+    const buildReadProgressStartupSummarySessionKey = ({
+      threadId = "",
+      page = "",
+    } = {}) => {
+      const normalizedTabId =
+        normalizeSyncDiagnosticText(SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID, 80) ||
+        "tab";
+      const normalizedThreadId =
+        normalizeNumericId(threadId || readProgressContext?.threadId) || "no_thread";
+      const normalizedPage =
+        normalizeSyncDiagnosticText(page || readProgressContext?.currentPage, 24) ||
+        "no_page";
+      const startedAt = Math.max(
+        0,
+        Math.floor(Number(readProgressTrackingState?.startedAt) || 0)
+      );
+      return startedAt
+        ? `${normalizedTabId}:${normalizedThreadId}:${normalizedPage}:${startedAt}`
+        : "";
+    };
+    const buildReadProgressStartupSummaryPatch = (
+      patch = {},
+      { eventType = "" } = {}
+    ) => {
+      const source = sanitizeRecordObject(patch);
+      const sessionKey =
+        normalizeSyncDiagnosticText(source.sessionKey, 180) ||
+        normalizeSyncDiagnosticText(
+          readProgressTrackingState?.startupSummarySessionKey,
+          180
+        ) ||
+        buildReadProgressStartupSummarySessionKey({
+          threadId: source.threadId,
+          page: source.page,
+        });
+      if (!sessionKey) {
+        return null;
+      }
+      return {
+        ...source,
+        sessionKey,
+        tabId:
+          normalizeSyncDiagnosticText(source.tabId, 80) ||
+          normalizeSyncDiagnosticText(SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID, 80),
+        threadId:
+          normalizeNumericId(source.threadId) ||
+          normalizeNumericId(readProgressContext?.threadId) ||
+          "",
+        page:
+          normalizeSyncDiagnosticText(source.page, 24) ||
+          normalizeSyncDiagnosticText(readProgressContext?.currentPage, 24) ||
+          "",
+        startedAt: Math.max(
+          0,
+          Math.floor(
+            Number(source.startedAt) ||
+              Number(readProgressTrackingState?.startedAt) ||
+              0
+          )
+        ),
+        updatedAt: Math.max(
+          0,
+          Math.floor(Number(source.updatedAt) || Date.now())
+        ),
+        initiatedWhileHidden:
+          source.initiatedWhileHidden === true ||
+          readProgressTrackingState?.initiatedWhileHidden === true,
+        passiveBackgroundOpened:
+          source.passiveBackgroundOpened === true ||
+          readProgressTrackingState?.passiveBackgroundOpened === true,
+        lastEventType:
+          normalizeSyncDiagnosticText(source.lastEventType, 80) ||
+          normalizeSyncDiagnosticText(eventType, 80),
+      };
+    };
+    const recordReadProgressTrackingDebugEvent = (
+      eventType,
+      detail = "",
+      options = {}
+    ) => {
+      const stage = readProgressTrackingState?.stage || READ_PROGRESS_STAGE_OBSERVER_READY;
+      const initHidden = readProgressTrackingState?.initiatedWhileHidden === true
+        ? "yes"
+        : "no";
+      const passiveBackground =
+        readProgressTrackingState?.passiveBackgroundOpened === true ? "yes" : "no";
+      const normalizedDetail = String(detail || "").trim();
+      const detailParts = normalizedDetail ? [normalizedDetail] : [];
+      detailParts.push(`stage=${stage}`);
+      detailParts.push(`initHidden=${initHidden}`);
+      detailParts.push(`passiveBg=${passiveBackground}`);
+      const startupSummaryPatch = Object.prototype.hasOwnProperty.call(
+        options,
+        "startupSummaryPatch"
+      )
+        ? buildReadProgressStartupSummaryPatch(options.startupSummaryPatch, {
+            eventType,
+          })
+        : null;
+      recordReadProgressDebugEvent(eventType, {
+        ...options,
+        threadId: options.threadId || readProgressContext?.threadId || "",
+        startupSummaryPatch,
+        hadConfirmedVisiblePost:
+          Object.prototype.hasOwnProperty.call(
+            options,
+            "hadConfirmedVisiblePost"
+          )
+            ? options.hadConfirmedVisiblePost
+            : readProgressTrackingState?.hasConfirmedVisiblePost === true,
+        detail: detailParts.join(", "),
+      });
+    };
+    const refreshReadProgressFirstPostId = () => {
+      const firstPostTable = document.querySelector('#postlist table[id^="pid"]');
+      readProgressFirstPostId = getPostIdFromPostTable(firstPostTable);
+      return readProgressFirstPostId;
+    };
+    const markReadProgressVisibleRecord = (record) => {
+      if (!isValidReadProgressRecord(record)) {
+        return;
+      }
+      const isFirstCandidate = !readProgressTrackingState.firstCandidateAt;
+      if (isFirstCandidate) {
+        readProgressTrackingState.firstCandidateAt = Date.now();
+      }
+      readProgressTrackingState.hasConfirmedVisiblePost = true;
+      if (!readProgressTrackingState.hasConfirmedReading) {
+        readProgressTrackingState.stage = READ_PROGRESS_STAGE_CANDIDATE_PENDING;
+      }
+      if (isFirstCandidate) {
+        recordReadProgressTrackingDebugEvent(
+          "rp_candidate_visible",
+          `candidate=${formatReadProgressDebugCandidateRecord(record)}`,
+          {
+            startupSummaryPatch: {
+              firstVisibleCandidate: formatReadProgressDebugCandidateRecord(record),
+              firstVisibleCandidateAt:
+                Number(readProgressTrackingState.firstCandidateAt) || Date.now(),
+            },
+          }
+        );
+      }
+    };
+    const resolveReadProgressCandidateRecord = () => {
+      let maxFloor = 0;
+      let finalPostId = null;
+      readProgressVisiblePosts.forEach((floor, postId) => {
+        if (floor > maxFloor) {
+          maxFloor = floor;
+          finalPostId = postId;
+        }
+      });
+
+      if (finalPostId && maxFloor > 0) {
+        return { postId: finalPostId, floor: maxFloor };
+      }
+
+      if (isValidReadProgressRecord(readProgressLastVisibleRecord)) {
+        return {
+          postId: readProgressLastVisibleRecord.postId,
+          floor: readProgressLastVisibleRecord.floor,
+        };
+      }
+      return null;
+    };
+    const updateThreadProgress = (
+      threadId,
+      postId,
+      page,
+      lastReadFloor,
+      provenanceOptions = {}
+    ) => {
+      if (!postId || !page || !lastReadFloor) return;
+
+      const nextPageNumber = parseInt(page, 10);
+      const nextFloorNumber = parseInt(lastReadFloor, 10);
+      if (
+        !Number.isFinite(nextPageNumber) ||
+        nextPageNumber <= 0 ||
+        !Number.isFinite(nextFloorNumber) ||
+        nextFloorNumber <= 0
+      ) {
+        return;
+      }
+
+      const pendingProgress = pendingThreadProgressWrites[threadId] || null;
+      const currentProgress = pendingProgress || getReadProgress()[threadId];
+      if (
+        !shouldAdvanceThreadProgress(currentProgress, nextPageNumber, nextFloorNumber)
+      ) {
+        recordReadProgressTrackingDebugEvent(
+          "rp_queue_skipped_not_newer",
+          `page=${nextPageNumber}, floor=${nextFloorNumber}`
+        );
+        return;
+      }
+
+      const createdAt = Date.now();
+      pendingThreadProgressWrites[threadId] = {
+        postId: String(postId),
+        page: String(nextPageNumber),
+        timestamp: createdAt,
+        lastReadFloor: String(nextFloorNumber),
+        provenance: buildReadProgressProvenance(String(threadId), String(nextPageNumber), {
+          ...provenanceOptions,
+          createdAt,
+        }),
+      };
+      recordReadProgressTrackingDebugEvent(
+        "rp_queue_write",
+        `page=${nextPageNumber}, floor=${nextFloorNumber}, reason=${pendingThreadProgressWrites[threadId].provenance?.saveReason || "unknown"}`,
+        {
+          startupSummaryPatch: {
+            queuedWrite: true,
+            queuedWriteAt: createdAt,
+          },
+        }
+      );
+      schedulePendingThreadProgressPersist();
+    };
+    const flushPendingThreadProgressWrites = ({ suppressSyncTrigger = false } = {}) => {
+      clearReadProgressPersistTimer();
+
+      const pendingThreadIds = Object.keys(pendingThreadProgressWrites);
+      if (pendingThreadIds.length === 0) {
+        return false;
+      }
+
+      const progress = { ...getReadProgress() };
+      let hasChanges = false;
+      let appliedWriteCount = 0;
+      let lastPersistedProvenance = null;
+
+      pendingThreadIds.forEach((threadId) => {
+        const pendingRecord = pendingThreadProgressWrites[threadId];
+        if (!pendingRecord) return;
+
+        const pendingPageNumber = parseInt(pendingRecord.page, 10);
+        const pendingFloorNumber = parseInt(pendingRecord.lastReadFloor, 10);
+        if (
+          !Number.isFinite(pendingPageNumber) ||
+          pendingPageNumber <= 0 ||
+          !Number.isFinite(pendingFloorNumber) ||
+          pendingFloorNumber <= 0
+        ) {
+          return;
+        }
+
+        const currentProgress = progress[threadId];
+        if (
+          !shouldAdvanceThreadProgress(
+            currentProgress,
+            pendingPageNumber,
+            pendingFloorNumber
+          )
+        ) {
+          return;
+        }
+
+        progress[threadId] = pendingRecord;
+        hasChanges = true;
+        appliedWriteCount += 1;
+        lastPersistedProvenance = isObjectRecord(pendingRecord.provenance)
+          ? { ...pendingRecord.provenance }
+          : null;
+      });
+
+      pendingThreadProgressWrites = {};
+
+      if (hasChanges) {
+        recordReadProgressTrackingDebugEvent(
+          "rp_persist_flush",
+          `writes=${appliedWriteCount}, suppressSync=${suppressSyncTrigger ? "yes" : "no"}, provenance=${lastPersistedProvenance?.saveReason || "unknown"}`
+        );
+        saveReadProgress(progress, suppressSyncTrigger);
+        if (readProgressTrackingState) {
+          readProgressTrackingState.lastPersistedAt = Date.now();
+          readProgressTrackingState.lastPersistedProvenance = lastPersistedProvenance;
+          readProgressTrackingState.lastPersistedWasInitializationNoise =
+            lastPersistedProvenance?.saveKind === "initialization_noise";
+        }
+        return true;
+      }
+      return false;
+    };
+    const schedulePendingThreadProgressPersist = () => {
+      if (readProgressPersistTimeout) return;
+      // LAN 传输下没有 GitHub 频率压力，落盘去抖降到 1s，让进度更快进入推送链路；
+      // 关闭 LAN 时保持原有 5s，行为不变。
+      const persistDebounceMs = isLanSyncTransportActive()
+        ? READ_PROGRESS_PERSIST_DEBOUNCE_LAN_MS
+        : READ_PROGRESS_PERSIST_DEBOUNCE_MS;
+      if (readProgressTrackingState) {
+        readProgressTrackingState.pendingPersistDueAt =
+          Date.now() + persistDebounceMs;
+      }
+      recordReadProgressTrackingDebugEvent(
+        "rp_persist_scheduled",
+        `dueIn=${persistDebounceMs}ms`
+      );
+      readProgressPersistTimeout = setTimeout(() => {
+        readProgressPersistTimeout = null;
+        if (readProgressTrackingState) {
+          readProgressTrackingState.pendingPersistDueAt = 0;
+        }
+        flushPendingThreadProgressWrites();
+      }, persistDebounceMs);
+    };
+    const isReadProgressInteractionTarget = (target) =>
+      target instanceof Element &&
+      Boolean(
+        target.closest(
+          "input, textarea, select, [contenteditable=''], [contenteditable='true']"
+        )
+      );
+    const markReadProgressReadingConfirmed = (reason) => {
+      if (!readProgressTrackingState) {
+        resetReadProgressTrackingState();
+      }
+      if (!readProgressTrackingState.hasConfirmedReading) {
+        readProgressTrackingState.hasConfirmedReading = true;
+        readProgressTrackingState.confirmedAt = Date.now();
+      }
+      readProgressTrackingState.confirmationReason =
+        normalizeReadProgressSaveReason(reason) ||
+        READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE;
+      readProgressTrackingState.stage = READ_PROGRESS_STAGE_READING_CONFIRMED;
+      recordReadProgressTrackingDebugEvent(
+        "rp_reading_confirmed",
+        `reason=${readProgressTrackingState.confirmationReason}`,
+        {
+          confirmationReason: readProgressTrackingState.confirmationReason,
+          confirmationTimestamp: readProgressTrackingState.confirmedAt,
+          startupSummaryPatch: {
+            firstConfirmationReason: readProgressTrackingState.confirmationReason,
+            firstConfirmationAt: readProgressTrackingState.confirmedAt,
+          },
+        }
+      );
+    };
+    const requiresExplicitInteractionForReadProgressConfirmation = () =>
+      Boolean(
+        readProgressTrackingState?.initiatedWhileHidden === true ||
+          readProgressTrackingState?.passiveBackgroundOpened === true
+      );
+    const hasFocusedReadProgressSession = () =>
+      typeof document.hasFocus === "function" ? document.hasFocus() === true : false;
+    const resolveReadProgressConfirmationReason = (preferredReason = "") => {
+      if (!readProgressTrackingState?.hasConfirmedVisiblePost) {
+        return "";
+      }
+      const normalizedPreferredReason =
+        normalizeReadProgressSaveReason(preferredReason);
+      const requiresExplicitInteraction =
+        requiresExplicitInteractionForReadProgressConfirmation();
+      const visibleSince = Number(readProgressTrackingState.visibleSince) || 0;
+      const hasStableVisibleWindow =
+        document.visibilityState === "visible" &&
+        visibleSince > 0 &&
+        Date.now() - visibleSince >= READ_PROGRESS_CONFIRM_VISIBLE_MS;
+      if (requiresExplicitInteraction) {
+        if (
+          (
+            readProgressTrackingState.lastInteractionAt > 0 ||
+            hasFocusedReadProgressSession()
+          ) &&
+          hasStableVisibleWindow
+        ) {
+          return readProgressTrackingState.lastInteractionAt > 0
+            ? READ_PROGRESS_SAVE_REASON_USER_INTERACTION
+            : READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE;
+        }
+        return "";
+      }
+      if (
+        normalizedPreferredReason === READ_PROGRESS_SAVE_REASON_USER_INTERACTION &&
+        readProgressTrackingState.lastInteractionAt > 0
+      ) {
+        return normalizedPreferredReason;
+      }
+      if (readProgressTrackingState.lastInteractionAt > 0) {
+        return READ_PROGRESS_SAVE_REASON_USER_INTERACTION;
+      }
+      if (hasStableVisibleWindow) {
+        return READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE;
+      }
+      return "";
+    };
+    const saveCurrentReadProgress = ({ reason = "" } = {}) => {
+      if (!readProgressContext) return;
+
+      const candidateRecord = resolveReadProgressCandidateRecord();
+      if (!candidateRecord) return;
+
+      const { postId: finalPostId, floor: maxFloor } = candidateRecord;
+      readProgressLastVisibleRecord = { postId: finalPostId, floor: maxFloor };
+
+      const normalizedReason = normalizeReadProgressSaveReason(reason);
+      const isFlushReason = normalizedReason.endsWith("_flush");
+      if (!readProgressTrackingState?.hasConfirmedReading) {
+        const confirmationReason =
+          resolveReadProgressConfirmationReason(normalizedReason);
+        if (!confirmationReason) {
+          const visibleSince = Number(readProgressTrackingState?.visibleSince) || 0;
+          const visibleForMs =
+            visibleSince > 0 ? Math.max(0, Date.now() - visibleSince) : 0;
+          recordReadProgressTrackingDebugEvent(
+            "rp_save_blocked",
+            `requested=${normalizedReason || "none"}, candidate=${formatReadProgressDebugCandidateRecord(candidateRecord)}, visibleFor=${visibleForMs}ms, lastInteraction=${readProgressTrackingState?.lastInteractionType || "none"}, requiresInteraction=${requiresExplicitInteractionForReadProgressConfirmation() ? "yes" : "no"}`
+          );
+          return;
+        }
+        markReadProgressReadingConfirmed(confirmationReason);
+      } else if (
+        document.visibilityState !== "visible" &&
+        !isFlushReason
+      ) {
+        recordReadProgressTrackingDebugEvent(
+          "rp_save_blocked_hidden",
+          `requested=${normalizedReason || "none"}, candidate=${formatReadProgressDebugCandidateRecord(candidateRecord)}`
+        );
+        return;
+      }
+
+      const effectiveSaveReason = isFlushReason
+        ? normalizedReason
+        : readProgressTrackingState.confirmationReason ||
+          READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE;
+
+      if (
+        document.visibilityState === "visible" &&
+        getSettings().showReadIndicator
+      ) {
+        updateReadIndicatorUI(finalPostId);
+      }
+      updateThreadProgress(
+        readProgressContext.threadId,
+        finalPostId,
+        readProgressContext.currentPage,
+        maxFloor,
+        {
+          saveReason: effectiveSaveReason,
+          documentVisibilityState: document.visibilityState,
+          hadConfirmedVisiblePost:
+            readProgressTrackingState.hasConfirmedVisiblePost === true,
+          initiatedWhileHidden:
+            readProgressTrackingState.initiatedWhileHidden === true,
+        }
+      );
+    };
+    const flushReadProgressSave = ({
+      reason = READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH,
+      allowSessionFinalize = false,
+    } = {}) => {
+      clearReadProgressSaveTimer();
+      if (allowSessionFinalize) {
+        saveCurrentReadProgress({ reason });
+      }
+      flushPendingThreadProgressWrites();
+    };
+    const handleLifecycle = ({ phase = "", event = null } = {}) => {
+      const hasTrackingContext = Boolean(readProgressContext || pageObserver);
+      if (phase === "hidden") {
+        if (hasTrackingContext) {
+          handleReadProgressVisibilityChange();
+        } else {
+          flushReadProgressSave({
+            reason: READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH,
+            allowSessionFinalize: true,
+          });
+        }
+        return {
+          status: "completed",
+          reason: READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH,
+        };
+      }
+      if (phase === "visible") {
+        if (!hasTrackingContext) {
+          return { status: "skipped", reason: "no_tracking_context" };
+        }
+        handleReadProgressVisibilityChange();
+        return { status: "completed", reason: "visibility_visible" };
+      }
+      if (phase === "pageshow") {
+        if (!hasTrackingContext) {
+          return { status: "skipped", reason: "no_tracking_context" };
+        }
+        handleReadProgressPageShowForDebug(event);
+        return { status: "completed", reason: "pageshow" };
+      }
+      if (!["pagehide", "beforeunload"].includes(phase)) {
+        return { status: "skipped", reason: "unsupported_phase" };
+      }
+      const reason =
+        phase === "pagehide"
+          ? READ_PROGRESS_SAVE_REASON_PAGEHIDE_FLUSH
+          : phase === "beforeunload"
+            ? READ_PROGRESS_SAVE_REASON_BEFOREUNLOAD_FLUSH
+            : READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH;
+      flushReadProgressSave({
+        reason,
+        allowSessionFinalize: true,
+      });
+      return { status: "completed", reason };
+    };
+    const scheduleReadProgressSave = (reason = READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE) => {
+      if (!readProgressContext) {
+        return;
+      }
+      const candidateRecord = resolveReadProgressCandidateRecord();
+      if (document.visibilityState !== "visible") {
+        if (candidateRecord) {
+          recordReadProgressTrackingDebugEvent(
+            "rp_save_schedule_skipped_hidden",
+            `requested=${normalizeReadProgressSaveReason(reason) || READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE}, candidate=${formatReadProgressDebugCandidateRecord(candidateRecord)}`
+          );
+        }
+        return;
+      }
+      if (!candidateRecord) {
+        return;
+      }
+      clearReadProgressSaveTimer();
+      const normalizedReason =
+        normalizeReadProgressSaveReason(reason) ||
+        READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE;
+      const dueAt = Date.now() + READ_PROGRESS_CONFIRM_VISIBLE_MS;
+      readProgressSaveDueAt = dueAt;
+      if (readProgressTrackingState) {
+        readProgressTrackingState.pendingSaveReason = normalizedReason;
+        readProgressTrackingState.pendingSaveScheduledAt = Date.now();
+      }
+      recordReadProgressTrackingDebugEvent(
+        "rp_save_scheduled",
+        `reason=${normalizedReason}, candidate=${formatReadProgressDebugCandidateRecord(candidateRecord)}, dueIn=${READ_PROGRESS_CONFIRM_VISIBLE_MS}ms`
+      );
+      readProgressSaveTimeout = setTimeout(() => {
+        readProgressSaveTimeout = null;
+        readProgressSaveDueAt = 0;
+        if (readProgressTrackingState) {
+          readProgressTrackingState.pendingSaveScheduledAt = 0;
+        }
+        saveCurrentReadProgress({ reason: normalizedReason });
+      }, READ_PROGRESS_CONFIRM_VISIBLE_MS);
+    };
+    const handleReadProgressUserInteraction = (interactionType) => {
+      if (!readProgressContext || document.visibilityState !== "visible") {
+        return;
+      }
+      if (!readProgressTrackingState) {
+        resetReadProgressTrackingState();
+      }
+      readProgressTrackingState.lastInteractionAt = Date.now();
+      readProgressTrackingState.lastInteractionType = String(interactionType || "").trim();
+      recordReadProgressTrackingDebugEvent(
+        "rp_interaction",
+        `type=${readProgressTrackingState.lastInteractionType || "unknown"}`
+      );
+      if (resolveReadProgressCandidateRecord()) {
+        scheduleReadProgressSave(READ_PROGRESS_SAVE_REASON_USER_INTERACTION);
+      }
+    };
+    const handleReadProgressWheel = () => {
+      handleReadProgressUserInteraction("wheel");
+    };
+    const handleReadProgressTouchStart = () => {
+      handleReadProgressUserInteraction("touchstart");
+    };
+    const handleReadProgressKeydown = (event) => {
+      if (
+        !event ||
+        event.defaultPrevented ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        isReadProgressInteractionTarget(event.target) ||
+        !READ_PROGRESS_INTERACTION_CONFIRM_KEYS.has(event.key)
+      ) {
+        return;
+      }
+      handleReadProgressUserInteraction("keydown");
+    };
+    const handleReadProgressVisibilityChange = () => {
+      recordReadProgressTrackingDebugEvent(
+        "rp_visibilitychange",
+        `next=${document.visibilityState}`,
+        {
+          startupSummaryPatch: {
+            firstVisibilityChange: document.visibilityState,
+            firstVisibilityChangeAt: Date.now(),
+          },
+        }
+      );
+      if (document.visibilityState === "hidden") {
+        if (readProgressTrackingState) {
+          readProgressTrackingState.visibleSince = 0;
+        }
+        flushReadProgressSave({
+          reason: READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH,
+          allowSessionFinalize: true,
+        });
+        return;
+      }
+      if (!readProgressTrackingState) {
+        resetReadProgressTrackingState();
+      }
+      readProgressTrackingState.visibleSince = Date.now();
+      const candidateRecord = resolveReadProgressCandidateRecord();
+      if (candidateRecord) {
+        markReadProgressVisibleRecord(candidateRecord);
+        scheduleReadProgressSave(READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE);
+      }
+    };
+    const handleReadProgressPageShowForDebug = (event) => {
+      recordReadProgressTrackingDebugEvent(
+        "rp_pageshow",
+        `persisted=${event?.persisted === true ? "yes" : "no"}`,
+        {
+          startupSummaryPatch: {
+            firstPageshowKind: event?.persisted === true ? "persisted" : "normal",
+            firstPageshowAt: Date.now(),
+          },
+        }
+      );
+    };
+    const handleReadProgressWindowFocus = () => {
+      recordReadProgressTrackingDebugEvent("rp_focus", "", {
+        startupSummaryPatch: {
+          firstFocusAt: Date.now(),
+        },
+      });
+    };
+    const handleReadProgressWindowBlur = () => {
+      recordReadProgressTrackingDebugEvent("rp_blur");
+    };
+    const resetReadProgressObserver = ({
+      clearObservedMarkers = false,
+      flushPendingProgress = false,
+    } = {}) => {
+      if (flushPendingProgress) {
+        flushReadProgressSave({
+          reason: READ_PROGRESS_SAVE_REASON_PAGEHIDE_FLUSH,
+          allowSessionFinalize: true,
+        });
+      } else {
+        clearReadProgressSaveTimer();
+        clearReadProgressPersistTimer();
+        pendingThreadProgressWrites = {};
+      }
+      if (pageObserver) {
+        pageObserver.disconnect();
+        pageObserver = null;
+      }
+      readProgressVisiblePosts.clear();
+      readProgressLastVisibleRecord = null;
+      readProgressFirstPostId = null;
+      readProgressContext = null;
+      resetReadProgressTrackingState();
+      window.removeEventListener("focus", handleReadProgressWindowFocus);
+      window.removeEventListener("blur", handleReadProgressWindowBlur);
+      document.removeEventListener("wheel", handleReadProgressWheel);
+      document.removeEventListener("touchstart", handleReadProgressTouchStart);
+      document.removeEventListener("keydown", handleReadProgressKeydown);
+      if (clearObservedMarkers) {
+        s1pReadProgressObserverStats.observeCalls = 0;
+        s1pReadProgressObserverStats.callbacks = 0;
+        s1pReadProgressObserverStats.parseFailures = 0;
+        document
+          .querySelectorAll('table[id^="pid"][data-s1p-observed]')
+          .forEach((el) => {
+            el.removeAttribute("data-s1p-observed");
+          });
+      }
+    };
+    const trackReadProgressInThread = (postTables = null) => {
+      const settings = getSettings();
+      const postListElement = document.getElementById("postlist");
+      if (
+        settings.enableGeneralSettings !== true ||
+        settings.enableReadProgress !== true ||
+        !postListElement
+      ) {
+        if (
+          pageObserver ||
+          readProgressSaveTimeout ||
+          readProgressPersistTimeout ||
+          readProgressContext ||
+          Object.keys(pendingThreadProgressWrites).length > 0
+        ) {
+          resetReadProgressObserver({
+            clearObservedMarkers: true,
+            flushPendingProgress: true,
+          });
+        }
+        return;
+      }
+
+      let threadId = null;
+      const threadIdMatch = window.location.href.match(/thread-(\d+)-/);
+      if (threadIdMatch) {
+        threadId = threadIdMatch[1];
+      } else {
+        const params = new URLSearchParams(window.location.search);
+        threadId = params.get("tid") || params.get("ptid");
+      }
+      if (!threadId) {
+        const tidInput = document.querySelector('input[name="tid"]#tid');
+        if (tidInput) {
+          threadId = tidInput.value;
+        }
+      }
+      if (!threadId) return;
+
+      let currentPage = "1";
+      const threadPageMatch = window.location.href.match(/thread-\d+-(\d+)-/);
+      const params = new URLSearchParams(window.location.search);
+      if (threadPageMatch) {
+        currentPage = threadPageMatch[1];
+      } else if (params.has("page")) {
+        currentPage = params.get("page");
+      } else {
+        const currentPageElement = document.querySelector("div.pg strong");
+        if (currentPageElement && !isNaN(currentPageElement.textContent.trim())) {
+          currentPage = currentPageElement.textContent.trim();
+        }
+      }
+
+      const hasContextChanged =
+        !readProgressContext ||
+        readProgressContext.threadId !== threadId ||
+        readProgressContext.currentPage !== currentPage;
+      if (hasContextChanged) {
+        readProgressVisiblePosts.clear();
+        readProgressLastVisibleRecord = null;
+        readProgressFirstPostId = null;
+        clearReadProgressSaveTimer();
+        resetReadProgressTrackingState();
+      }
+      readProgressContext = { threadId, currentPage };
+      if (readProgressTrackingState) {
+        readProgressTrackingState.startupSummarySessionKey =
+          buildReadProgressStartupSummarySessionKey({
+            threadId,
+            page: currentPage,
+          });
+      }
+      let backgroundOpenHint = null;
+      if (hasContextChanged) {
+        backgroundOpenHint = consumeBackgroundOpenThreadHint({
+          threadId,
+          page: currentPage,
+        });
+        if (backgroundOpenHint && readProgressTrackingState) {
+          readProgressTrackingState.passiveBackgroundOpened = true;
+          readProgressTrackingState.backgroundOpenSessionId =
+            backgroundOpenHint.sessionId || "";
+        }
+      }
+      refreshReadProgressFirstPostId();
+      const initialVisibility = document.visibilityState;
+      const initialHasFocus =
+        typeof document.hasFocus === "function" ? document.hasFocus() : null;
+      const readProgressContextDebugOptions = hasContextChanged
+        ? {
+            startupSnapshot: `page=${currentPage}, vis=${initialVisibility}, focus=${initialHasFocus === true ? "yes" : initialHasFocus === false ? "no" : "unknown"}`,
+            startupSummaryPatch: {
+              initialVisibility,
+              initialFocus: initialHasFocus,
+              page: currentPage,
+              startedAt: Number(readProgressTrackingState?.startedAt) || Date.now(),
+              passiveBackgroundOpened:
+                readProgressTrackingState?.passiveBackgroundOpened === true,
+            },
+          }
+        : {};
+      recordReadProgressTrackingDebugEvent(
+        hasContextChanged ? "rp_context_init" : "rp_context_refresh",
+        `page=${currentPage}, initVisibility=${initialVisibility}, hasFocus=${initialHasFocus === true ? "yes" : initialHasFocus === false ? "no" : "unknown"}`,
+        readProgressContextDebugOptions
+      );
+
+      // --- [核心修改] 确保 pageObserver 只初始化一次，并能监控后续新增的元素 ---
+      if (!pageObserver) {
+        recordReadProgressTrackingDebugEvent("rp_observer_bound");
+        pageObserver = new IntersectionObserver(
+          (entries) => {
+            s1pReadProgressObserverStats.callbacks += 1;
+            entries.forEach((entry) => {
+              const record = getReadProgressRecordFromPostTable(entry.target, {
+                fallbackToFirstPostFloor: true,
+                firstPostIdHint: readProgressFirstPostId,
+              });
+              const postId = record?.postId || getPostIdFromPostTable(entry.target);
+              if (!postId) {
+                return;
+              }
+              if (entry.isIntersecting && !record) {
+                s1pReadProgressObserverStats.parseFailures += 1;
+              }
+              if (entry.isIntersecting) {
+                if (record && record.floor > 0) {
+                  readProgressVisiblePosts.set(postId, record.floor);
+                  // 记录最近一次进入可见范围的楼层，用于可见集合暂时为空时的兜底。
+                  readProgressLastVisibleRecord = {
+                    postId: record.postId,
+                    floor: record.floor,
+                  };
+                  if (document.visibilityState === "visible") {
+                    markReadProgressVisibleRecord(record);
+                  }
+                } else {
+                  readProgressVisiblePosts.delete(postId);
+                }
+              } else {
+                readProgressVisiblePosts.delete(postId);
+              }
+            });
+            scheduleReadProgressSave(READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE);
+          },
+          { threshold: 0.3 }
+        );
+
+        window.removeEventListener("focus", handleReadProgressWindowFocus);
+        window.removeEventListener("blur", handleReadProgressWindowBlur);
+        document.removeEventListener("wheel", handleReadProgressWheel);
+        document.removeEventListener("touchstart", handleReadProgressTouchStart);
+        document.removeEventListener("keydown", handleReadProgressKeydown);
+        window.addEventListener("focus", handleReadProgressWindowFocus);
+        window.addEventListener("blur", handleReadProgressWindowBlur);
+        document.addEventListener("wheel", handleReadProgressWheel, { passive: true });
+        document.addEventListener("touchstart", handleReadProgressTouchStart, {
+          passive: true,
+        });
+        document.addEventListener("keydown", handleReadProgressKeydown);
+      }
+
+      const scopedRoots = normalizeScopeRoots(postTables);
+      const targetPostTables =
+        scopedRoots === null
+          ? Array.from(document.querySelectorAll('table[id^="pid"]'))
+          : collectNodesByScope(scopedRoots, 'table[id^="pid"]');
+
+      // [新增] 每次函数运行时（包括页面动态变化后），都检查并添加未被监控的帖子
+      targetPostTables.forEach((el) => {
+        // 使用一个自定义属性来避免重复添加监控
+        if (!el.dataset.s1pObserved) {
+          s1pReadProgressObserverStats.observeCalls += 1;
+          pageObserver.observe(el);
+          el.dataset.s1pObserved = "true";
+        }
+      });
+    };
+
+    const discard = (threadId) => {
+      const normalizedThreadId = normalizeNumericId(threadId);
+      if (
+        !normalizedThreadId ||
+        !Object.prototype.hasOwnProperty.call(
+          pendingThreadProgressWrites,
+          normalizedThreadId
+        )
+      ) {
+        return false;
+      }
+      delete pendingThreadProgressWrites[normalizedThreadId];
+      return true;
+    };
+    const readState = () => ({
+      active: Boolean(readProgressContext || pageObserver),
+      context: readProgressContext ? { ...readProgressContext } : null,
+      guard: getReadProgressProbeGuardState(),
+    });
+    const recordLocalMutation = ({ phase = "", triggerSync = true } = {}) => {
+      const eventTimestamp = Date.now();
+      recordReadProgressDebugEvent("rp_last_modified", {
+        detail: `phase=${phase}, triggerSync=${triggerSync ? "yes" : "no"}, pendingReason=${triggerSync ? "read_progress" : "timestamp_only"}`,
+        timestamp: eventTimestamp,
+        threadId: readProgressContext?.threadId || "",
+        hadConfirmedVisiblePost:
+          readProgressTrackingState?.hasConfirmedVisiblePost === true,
+        startupSummaryPatch: buildReadProgressStartupSummaryPatch(
+          {
+            lastModifiedTriggered: true,
+            lastModifiedAt: eventTimestamp,
+            updatedAt: eventTimestamp,
+          },
+          { eventType: "rp_last_modified" }
+        ),
+      });
+    };
+
+    return Object.freeze({
+      attach: trackReadProgressInThread,
+      discard,
+      handleLifecycle,
+      readState,
+      recordLocalMutation,
+      reset: resetReadProgressObserver,
+    });
+  })();
+
+  registerSyncLifecycleLocalMutationFinalizer(
+    "read_progress",
+    (input) => s1pReadingProgressSession.handleLifecycle(input)
+  );
+
+
+
+  return {
+    isThreadListPage,
+    scheduleProgressJumpButtonsRefresh,
+    initializeReadProgressCrossTabRefresh,
+    addProgressJumpButtons,
+    addProgressJumpButtonsForRows,
+    updateReadIndicatorUI,
+    getCurrentLoggedInUid,
+    parsePostFloorFromTable,
+    s1pReadingProgressSession,
+  };
+};
+
+const createUiPostActionsModule = ({
+  TOOLBAR_ICONS,
+  blockPost,
+  blockUser,
+  buildBookmarkContentPreview,
+  buildConfirmationMarkup,
+  buildUserBlockConfirmText,
+  createInlineConfirmMenu,
+  dismissToolbarSecondaryPopups,
+  extractUidFromSpaceUrl,
+  getBlockedPosts,
+  getBlockedUsers,
+  getBookmarkedReplies,
+  getCurrentLoggedInUid,
+  getPostTableById,
+  getS1pLayoutViewportWidth,
+  getSettings,
+  getUserTags,
+  markAsPostToolbarPopup,
+  normalizeNumericId,
+  normalizeUsernameInput,
+  parsePostFloorFromTable,
+  refreshUserPostsOnPage,
+  saveBookmarkedReplies,
+  saveUserTags,
+  setSanitizedIconHtml,
+  showMessage,
+  showUserBlockResultMessage,
+  unblockUser,
+}) => {
+  const resetAuthiLayoutState = (authiDiv) => {
+    if (!authiDiv) return;
+
+    authiDiv.classList.remove("s1p-authi-layout");
+
+    const piContainer = authiDiv.closest(".pi");
+    if (!piContainer) return;
+
+    piContainer.classList.remove("s1p-authi-layout");
+
+    const spacer = piContainer.querySelector(".s1p-layout-spacer");
+    if (spacer) {
+      spacer.remove();
+    }
+
+    const floorNumberEl = piContainer.querySelector("strong.s1p-layout-ready");
+    if (floorNumberEl) {
+      floorNumberEl.classList.remove("s1p-layout-ready");
+    }
+  };
+
+  const detachAuthiContainer = (container) => {
+    if (!container) return;
+
+    const parent = container.parentElement;
+    const authiDiv = container.querySelector(".authi");
+    if (authiDiv && parent) {
+      const actionsWrapper = container.querySelector(".s1p-authi-actions-wrapper");
+      if (actionsWrapper) {
+        actionsWrapper.querySelectorAll("a:not(.s1p-authi-action)").forEach((link) => {
+          authiDiv.appendChild(link);
+        });
+      }
+      // 将原生 .authi 元素移回其原始位置（即总容器的前面）
+      parent.insertBefore(authiDiv, container);
+      resetAuthiLayoutState(authiDiv);
+    }
+    // 彻底移除脚本创建的总容器，这样里面的脚本按钮（.s1p-authi-actions-wrapper）也会一并被移除
+    container.remove();
+  };
+
+  const refreshAllAuthiActions = () => {
+    // 遍历每个由脚本创建的、用于包裹原生按钮和脚本按钮的总容器
+    document.querySelectorAll(".s1p-authi-container").forEach(detachAuthiContainer);
+
+    // 在完成彻底的清理后，重新调用主函数，根据当前最新的设置来添加按钮
+    addActionsToPostFooter();
+  };
+
+  const refreshSinglePostActions = (postId) => {
+    const postTable = getPostTableById(postId);
+    if (!postTable) return;
+
+    const container = postTable.querySelector(".s1p-authi-container");
+    detachAuthiContainer(container);
+    addActionsToSinglePost(postTable);
+  };
+
+  const createTagDeleteConfirmMenu = (anchorElement, tagOptionsAnchor) => {
+    // 清理任何已存在的确认菜单
+    const existingConfirmMenu = document.querySelector(
+      ".s1p-inline-confirm-menu[data-s1p-confirm-for-tag]"
+    );
+    if (existingConfirmMenu) {
+      if (
+        existingConfirmMenu.s1p_api &&
+        typeof existingConfirmMenu.s1p_api.destroy === "function"
+      ) {
+        existingConfirmMenu.s1p_api.destroy({ immediate: true });
+      } else {
+        existingConfirmMenu.remove();
+      }
+    }
+
+    const { userId, userName } = tagOptionsAnchor.dataset;
+
+    const menu = document.createElement("div");
+    menu.className = "s1p-options-menu s1p-inline-confirm-menu s1p-confirm-wrapper";
+    menu.dataset.s1pConfirmForTag = "true"; // 添加唯一标识
+    markAsPostToolbarPopup(menu);
+    menu.style.width = "max-content";
+
+    const content = buildConfirmationMarkup("确认删除？", {
+      actionLayout: "text-first",
+    });
+    menu.appendChild(content);
+    document.body.appendChild(menu);
+
+    const cancelBtn = menu.querySelector(".s1p-cancel");
+    const confirmBtn = menu.querySelector(".s1p-confirm");
+
+    // --- [修正] 智能定位 (修正垂直对齐逻辑) ---
+    const anchorRect = anchorElement.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+
+    // 直接将确认菜单的顶部与触发它的“删除标记”按钮的顶部对齐
+    const top = anchorRect.top + window.scrollY - 2;
+
+    let left;
+    const spaceOnRight = getS1pLayoutViewportWidth() - anchorRect.right;
+    const requiredSpace = menuRect.width + 10;
+
+    if (spaceOnRight >= requiredSpace) {
+      // 右侧定位: 在按钮右侧留出 10px 间距
+      left = anchorRect.right + window.scrollX + 8;
+    } else {
+      // [最终修正 V2] 左侧定位:
+      // 在理论值 17px 的基础上，增加 7px 的安全边距，总偏移量为 24px。
+      // 这足以覆盖浏览器渲染时产生的未知布局偏差。
+      left = anchorRect.left + window.scrollX - menuRect.width - 28;
+    }
+
+    if (left < window.scrollX) {
+      left = window.scrollX + 8;
+    }
+
+    menu.style.top = `${top}px`;
+    menu.style.left = `${left}px`;
+
+    // --- 交互逻辑 ---
+    let isClosing = false;
+    let bindDocumentClickTimer = null;
+    const optionsMenu = anchorElement.closest(".s1p-tag-options-menu");
+    const destroyConfirmMenu = ({ immediate = false } = {}) => {
+      if (isClosing) return;
+      isClosing = true;
+      if (bindDocumentClickTimer) {
+        clearTimeout(bindDocumentClickTimer);
+        bindDocumentClickTimer = null;
+      }
+      document.removeEventListener("click", closeAllMenusOnClick);
+      if (immediate) {
+        menu.remove();
+        return;
+      }
+      menu.classList.remove("visible");
+      setTimeout(() => menu.remove(), 200);
+    };
+
+    const closeAllMenus = () => {
+      destroyConfirmMenu();
+      if (optionsMenu) {
+        if (optionsMenu.s1p_api && typeof optionsMenu.s1p_api.destroy === "function") {
+          optionsMenu.s1p_api.destroy();
+        } else {
+          optionsMenu.remove();
+        }
+      }
+    };
+
+    const closeAllMenusOnClick = (e) => {
+      if (
+        !e.target.closest(
+          ".s1p-tag-options-menu, .s1p-inline-confirm-menu[data-s1p-confirm-for-tag]"
+        )
+      ) {
+        closeAllMenus();
+      }
+    };
+
+    menu.querySelector(".s1p-confirm").addEventListener("click", (e) => {
+      e.stopPropagation();
+      const tags = getUserTags();
+      delete tags[userId];
+      saveUserTags(tags);
+      refreshUserPostsOnPage(userId);
+      closeAllMenus();
+    });
+
+    menu.querySelector(".s1p-cancel").addEventListener("click", (e) => {
+      e.stopPropagation();
+      closeAllMenus();
+    });
+
+    menu.s1p_api = { destroy: destroyConfirmMenu };
+
+    // 让确认菜单也参与到主菜单的悬停逻辑中
+    if (optionsMenu && optionsMenu.s1p_api) {
+      menu.addEventListener("mouseenter", optionsMenu.s1p_api.cancelHideTimer);
+      menu.addEventListener("mouseleave", optionsMenu.s1p_api.startHideTimer);
+    }
+
+    // 添加全局点击监听器，用于在点击空白处时关闭所有菜单
+    bindDocumentClickTimer = setTimeout(() => {
+      bindDocumentClickTimer = null;
+      if (!isClosing) {
+        document.addEventListener("click", closeAllMenusOnClick);
+      }
+    }, 0);
+
+    // 动画入场
+    requestAnimationFrame(() => menu.classList.add("visible"));
+  };
+
+  const NATIVE_POST_EDIT_LINK_SELECTOR =
+    'a.editp, .pob a[href*="action=edit"], .po.hin a[href*="action=edit"], a[onclick*="showWindow"][onclick*="edit"]';
+
+  const createPostEditToolbarLink = (postTable) => {
+    const nativeEditLink = postTable.querySelector(NATIVE_POST_EDIT_LINK_SELECTOR);
+    if (!nativeEditLink) {
+      return null;
+    }
+    const editLink = nativeEditLink.cloneNode(true);
+    editLink.className =
+      "s1p-authi-action s1p-toolbar-icon-btn s1p-edit-post-in-authi s1p-has-tooltip";
+    setSanitizedIconHtml(editLink, TOOLBAR_ICONS.editPost);
+    editLink.dataset.fullTag = "编辑当前回复";
+    editLink.removeAttribute("id");
+    editLink.removeAttribute("title");
+    return editLink;
+  };
+
+  const createOptionsMenu = (anchorElement) => {
+    // 如果菜单已存在，则取消其隐藏计时器，防止因快速移入移出导致闪烁
+    const existingMenu = document.querySelector(".s1p-tag-options-menu");
+    if (existingMenu) {
+      if (existingMenu.__s1pAnchorElement === anchorElement) {
+        if (existingMenu.s1p_api) existingMenu.s1p_api.cancelHideTimer();
+        return;
+      }
+      if (
+        existingMenu.s1p_api &&
+        typeof existingMenu.s1p_api.destroy === "function"
+      ) {
+        existingMenu.s1p_api.destroy();
+      } else {
+        existingMenu.remove();
+      }
+    }
+
+    // 打开用户标记二级菜单前，先清空其他类型的二级弹窗，避免叠窗。
+    dismissToolbarSecondaryPopups();
+
+    // 在创建新菜单前，清理所有可能残留的菜单
+    const existingConfirmMenu = document.querySelector(
+      ".s1p-inline-confirm-menu[data-s1p-confirm-for-tag]"
+    );
+    if (existingConfirmMenu) {
+      if (
+        existingConfirmMenu.s1p_api &&
+        typeof existingConfirmMenu.s1p_api.destroy === "function"
+      ) {
+        existingConfirmMenu.s1p_api.destroy({ immediate: true });
+      } else {
+        existingConfirmMenu.remove();
+      }
+    }
+
+    const { userId, userName } = anchorElement.dataset;
+    const menu = document.createElement("div");
+    menu.className = "s1p-tag-options-menu";
+    markAsPostToolbarPopup(menu);
+
+    const editBtn = document.createElement("button");
+    editBtn.dataset.action = "edit";
+    editBtn.textContent = "编辑标记";
+    menu.appendChild(editBtn);
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.dataset.action = "delete";
+    deleteBtn.className = "s1p-delete";
+    deleteBtn.textContent = "删除标记";
+    menu.appendChild(deleteBtn);
+
+    document.body.appendChild(menu);
+
+    // --- 悬停与计时器逻辑 ---
+    let hideTimeout;
+    let isMenuClosed = false;
+    const detachHoverListeners = () => {
+      anchorElement.removeEventListener("mouseleave", startHideTimer);
+      menu.removeEventListener("mouseenter", cancelHideTimer);
+      menu.removeEventListener("mouseleave", startHideTimer);
+    };
+    const closeAllMenus = () => {
+      if (isMenuClosed) return;
+      isMenuClosed = true;
+      cancelHideTimer();
+      detachHoverListeners();
+      menu.remove();
+      const confirmMenu = document.querySelector(
+        ".s1p-inline-confirm-menu[data-s1p-confirm-for-tag]"
+      );
+      if (confirmMenu) {
+        if (
+          confirmMenu.s1p_api &&
+          typeof confirmMenu.s1p_api.destroy === "function"
+        ) {
+          confirmMenu.s1p_api.destroy({ immediate: true });
+        } else {
+          confirmMenu.remove();
+        }
+      }
+    };
+
+    const startHideTimer = () => {
+      clearTimeout(hideTimeout);
+      hideTimeout = setTimeout(() => {
+        const confirmMenu = document.querySelector(
+          ".s1p-inline-confirm-menu[data-s1p-confirm-for-tag]"
+        );
+        // 如果鼠标不在触发点、选项菜单或确认菜单上，则关闭所有
+        if (
+          !anchorElement.matches(":hover") &&
+          !menu.matches(":hover") &&
+          (!confirmMenu || !confirmMenu.matches(":hover"))
+        ) {
+          closeAllMenus();
+        }
+      }, 300);
+    };
+
+    const cancelHideTimer = () => clearTimeout(hideTimeout);
+
+    // 将API附加到菜单元素上，以便其他部分（如确认菜单）可以调用
+    menu.__s1pAnchorElement = anchorElement;
+    menu.s1p_api = { startHideTimer, cancelHideTimer, destroy: closeAllMenus };
+
+    anchorElement.addEventListener("mouseleave", startHideTimer);
+    menu.addEventListener("mouseenter", cancelHideTimer);
+    menu.addEventListener("mouseleave", startHideTimer);
+
+    // --- 定位 ---
+    const rect = anchorElement.getBoundingClientRect();
+    menu.style.top = `${rect.bottom + window.scrollY + 2}px`;
+    menu.style.left = `${rect.right + window.scrollX - menu.offsetWidth}px`;
+
+    // --- 按钮事件 ---
+    menu.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const targetButton = e.target.closest("button");
+      if (!targetButton) return;
+      const action = targetButton.dataset.action;
+
+      if (action === "edit") {
+        const popover = document.getElementById("s1p-tag-popover-main");
+        if (popover && popover.show) {
+          popover.show(anchorElement, userId, userName);
+        }
+        closeAllMenus();
+      } else if (action === "delete") {
+        // 点击删除时，取消隐藏计时器并弹出确认菜单
+        cancelHideTimer();
+        createTagDeleteConfirmMenu(targetButton, anchorElement);
+      }
+    });
+
+    // 初始调用，防止鼠标快速划过时意外触发关闭
+    cancelHideTimer();
+  };
+
+  /**
+   * [修改] 帖子楼层内操作按钮注入 (V2 - 增加当前用户判断)
+   * * @param {HTMLElement} postTable - 帖子的 <table> DOM 元素
+   */
+  const addActionsToSinglePost = (postTable) => {
+    const settings = getSettings();
+    const authiDiv = postTable.querySelector(".plc .authi");
+    if (!authiDiv) return;
+
+    // --- [核心修改] 将 pi 容器作为操作目标 ---
+    const piContainer = authiDiv.closest(".pi");
+    if (!piContainer) return;
+
+    // 标记为脚本接管布局，避免样式影响到其他 .pi/.authi 区块
+    piContainer.classList.add("s1p-authi-layout");
+    authiDiv.classList.add("s1p-authi-layout");
+
+    // --- [这里是新增的“伸缩器”逻辑] ---
+    // 检查并添加永久的布局伸缩器，确保布局稳定
+    if (!piContainer.querySelector(".s1p-layout-spacer")) {
+      const spacer = document.createElement("div");
+      spacer.className = "s1p-layout-spacer";
+      piContainer.appendChild(spacer);
+    }
+    // --- [新增逻辑结束] ---
+
+    if (authiDiv.parentElement.classList.contains("s1p-authi-container")) {
+      // --- [新增] 即使容器已存在，也要确保楼层号可见 ---
+      const floorNumberEl = piContainer.querySelector("strong");
+      if (floorNumberEl) {
+        floorNumberEl.classList.add("s1p-layout-ready");
+      }
+      return;
+    }
+
+    const plsCell = postTable.querySelector("td.pls");
+    if (!plsCell) return;
+    const userProfileLink = plsCell.querySelector('a[href*="space-uid-"]');
+    if (!userProfileLink) return;
+    const uidMatch = userProfileLink.href.match(/space-uid-(\d+)\.html/);
+    const userId = uidMatch ? uidMatch[1] : null; // 这是帖子作者的 UID
+    if (!userId) return;
+
+    // --- [新增] 获取当前登录用户的UID，并进行比较 ---
+    const loggedInUid = getCurrentLoggedInUid();
+    const isCurrentUserPost = loggedInUid && loggedInUid === userId;
+    // ------------------------------------------
+
+    const postId = postTable.id.replace("pid", "");
+    const floor = parsePostFloorFromTable(postTable, {
+      fallbackToFirstPostFloor: true,
+    });
+    const userName = userProfileLink.textContent.trim();
+    const userAvatar = plsCell.querySelector(".avatar img")?.src;
+
+    const newContainer = document.createElement("div");
+    newContainer.className = "s1p-authi-container";
+    const scriptActionsWrapper = document.createElement("span");
+    scriptActionsWrapper.className = "s1p-authi-actions-wrapper";
+    scriptActionsWrapper.addEventListener(
+      "click",
+      (event) => {
+        const clickTarget = event.target instanceof Element ? event.target : null;
+        if (!clickTarget || !clickTarget.closest("a, .s1p-user-tag-options")) {
+          return;
+        }
+        dismissToolbarSecondaryPopups();
+      },
+      true
+    );
+
+    // --- [新增] 将原生的“只看该作者”、“显示全部楼层”和“倒序/正序浏览”按钮移动到脚本的操作栏中 ---
+    // 收集需要移动的按钮，以便我们可以控制它们的排列顺序
+    const nativeLinks = {
+      order: null,    // 倒序/正序浏览 (排第一)
+      author: null,   // 只看该作者 (排第二)
+      showAll: null   // 显示全部楼层 (排第三)
+    };
+
+    authiDiv.querySelectorAll('a').forEach(link => {
+      const linkText = link.textContent.trim();
+      const tooltipText = String(link.dataset.fullTag || link.title || "").trim();
+      const isAuthorLink =
+        link.href.includes('authorid=') &&
+        (linkText === "只看该作者" ||
+          linkText === "只看该用户" ||
+          tooltipText === "只看该用户" ||
+          link.querySelector('svg'));
+      const isShowAllLink =
+        linkText === "显示全部楼层" || tooltipText === "显示全部楼层";
+      const isOrderLink =
+        linkText.includes("倒序") ||
+        linkText.includes("正序") ||
+        tooltipText.includes("倒序") ||
+        tooltipText.includes("正序");
+
+      if (isAuthorLink) nativeLinks.author = link;
+      else if (isShowAllLink) nativeLinks.showAll = link;
+      else if (isOrderLink) nativeLinks.order = link;
+
+      if (isAuthorLink || isShowAllLink || isOrderLink) {
+        // 移除原 authiDiv 中紧跟在该链接之前的分隔符 (pipe)
+        const prev = link.previousElementSibling;
+        if (prev && (prev.classList.contains('pipe') || (prev.tagName === 'SPAN' && prev.textContent.trim() === '|'))) {
+          prev.remove();
+        }
+      }
+    });
+
+    // 按指定顺序添加到脚本操作栏
+    if (nativeLinks.order) scriptActionsWrapper.appendChild(nativeLinks.order);
+    if (nativeLinks.author) scriptActionsWrapper.appendChild(nativeLinks.author);
+    if (nativeLinks.showAll) scriptActionsWrapper.appendChild(nativeLinks.showAll);
+
+    // 仅在“当前楼层属于本人”时尝试创建编辑按钮；若论坛未提供原生编辑入口则返回 null
+    const pendingEditLink = isCurrentUserPost
+      ? createPostEditToolbarLink(postTable)
+      : null;
+
+    if (settings.enableBookmarkReplies) {
+      const bookmarkedReplies = getBookmarkedReplies();
+      const isBookmarked = !!bookmarkedReplies[postId];
+
+      const bookmarkLink = document.createElement("a");
+      bookmarkLink.href = "javascript:void(0);";
+      bookmarkLink.className = "s1p-authi-action s1p-toolbar-icon-btn s1p-bookmark-reply s1p-has-tooltip";
+      if (isBookmarked) {
+        bookmarkLink.classList.add("s1p-bookmarked");
+      }
+      setSanitizedIconHtml(
+        bookmarkLink,
+        isBookmarked ? TOOLBAR_ICONS.bookmarked : TOOLBAR_ICONS.bookmark
+      );
+      bookmarkLink.dataset.fullTag = isBookmarked ? "取消收藏" : "收藏该回复";
+      bookmarkLink.addEventListener("click", (e) => {
+        e.preventDefault();
+        const currentBookmarks = getBookmarkedReplies();
+        const wasBookmarked = !!currentBookmarks[postId];
+        if (wasBookmarked) {
+          delete currentBookmarks[postId];
+          saveBookmarkedReplies(currentBookmarks);
+          setSanitizedIconHtml(bookmarkLink, TOOLBAR_ICONS.bookmark);
+          bookmarkLink.dataset.fullTag = "收藏该回复";
+          bookmarkLink.classList.remove("s1p-bookmarked");
+          showMessage("已取消收藏该回复。", true);
+        } else {
+          const threadTitleEl = document.querySelector("#thread_subject");
+          const threadTitle = threadTitleEl
+            ? threadTitleEl.textContent.trim()
+            : "未知标题";
+          const threadIdMatch = window.location.href.match(/thread-(\d+)-/);
+          const params = new URLSearchParams(window.location.search);
+          const threadId = threadIdMatch
+            ? threadIdMatch[1]
+            : params.get("tid") || params.get("ptid");
+          const contentEl = postTable.querySelector("td.t_f");
+
+          let postContent = "无法获取内容";
+          if (contentEl) {
+            const contentClone = contentEl.cloneNode(true);
+            contentClone
+              .querySelectorAll(
+                ".pstatus, .quote, .s1p-image-toggle-all-container, .s1p-quote-placeholder"
+              )
+              .forEach((el) => el.remove());
+            postContent = contentClone.innerText
+              .trim()
+              .replace(/\n{3,}/g, "\n\n");
+          }
+
+          if (!threadId) {
+            showMessage("无法获取帖子ID，收藏失败。", false);
+            return;
+          }
+          currentBookmarks[postId] = {
+            postId,
+            threadId,
+            threadTitle,
+            floor,
+            authorId: userId,
+            authorName: userName,
+            contentPreview: buildBookmarkContentPreview(postContent),
+            postContent: postContent,
+            timestamp: Date.now(),
+          };
+          saveBookmarkedReplies(currentBookmarks);
+          setSanitizedIconHtml(bookmarkLink, TOOLBAR_ICONS.bookmarked);
+          bookmarkLink.dataset.fullTag = "取消收藏";
+          bookmarkLink.classList.add("s1p-bookmarked");
+          showMessage("已收藏该回复。", true);
+        }
+      });
+      scriptActionsWrapper.appendChild(bookmarkLink);
+    }
+
+    if (!isCurrentUserPost) {
+      if (settings.enableUserBlocking) {
+
+        const blockLink = document.createElement("a");
+        blockLink.href = "javascript:void(0);";
+        blockLink.className = "s1p-authi-action s1p-toolbar-icon-btn s1p-block-user-in-authi s1p-has-tooltip";
+        setSanitizedIconHtml(blockLink, TOOLBAR_ICONS.blockUser);
+        blockLink.dataset.fullTag = "屏蔽该用户";
+        blockLink.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+
+          // 将 e.currentTarget (即被点击的 a 标签)作为第一个参数传入
+          createInlineConfirmMenu(
+            e.currentTarget,
+            buildUserBlockConfirmText(getSettings()),
+            async (remark) => {
+              const nativeSyncSucceeded = await blockUser(userId, userName, remark);
+              showUserBlockResultMessage(
+                userName,
+                nativeSyncSucceeded,
+                getSettings()
+              );
+            },
+            { inputPlaceholder: "添加备注 (可选)" }
+          );
+        });
+        scriptActionsWrapper.appendChild(blockLink);
+      }
+
+      // [NEW] Block specific post/floor
+      if (settings.enablePostBlocking) {
+        const blockedPosts = getBlockedPosts();
+        const isPostBlocked = !!blockedPosts[postId];
+
+        if (!isPostBlocked) {
+
+          const blockPostLink = document.createElement("a");
+          blockPostLink.href = "javascript:void(0);";
+          blockPostLink.className = "s1p-authi-action s1p-toolbar-icon-btn s1p-block-post-in-authi s1p-has-tooltip";
+          setSanitizedIconHtml(blockPostLink, TOOLBAR_ICONS.blockPost);
+          blockPostLink.dataset.fullTag = "屏蔽该楼层";
+          blockPostLink.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+
+            // Get thread information
+            const threadTitleEl = document.querySelector("#thread_subject");
+            const threadTitle = threadTitleEl
+              ? threadTitleEl.textContent.trim()
+              : "未知标题";
+            const threadIdMatch = window.location.href.match(/thread-(\d+)-/);
+            const params = new URLSearchParams(window.location.search);
+            const threadId = threadIdMatch
+              ? threadIdMatch[1]
+              : params.get("tid") || params.get("ptid");
+
+            // Get post content
+            const contentEl = postTable.querySelector("td.t_f");
+            let postContent = "无法获取内容";
+            if (contentEl) {
+              const contentClone = contentEl.cloneNode(true);
+              contentClone
+                .querySelectorAll(
+                  ".pstatus, .quote, .s1p-image-toggle-all-container, .s1p-quote-placeholder"
+                )
+                .forEach((el) => el.remove());
+              postContent = contentClone.innerText
+                .trim()
+                .replace(/\n{3,}/g, "\n\n");
+            }
+
+            createInlineConfirmMenu(e.currentTarget, "确认屏蔽该楼层？", () => {
+              blockPost(postId, threadId, threadTitle, floor, userId, userName, postContent);
+              showMessage(`已屏蔽第 ${floor} 楼。`, true);
+            });
+          });
+          scriptActionsWrapper.appendChild(blockPostLink);
+        }
+      }
+
+      if (settings.enableUserTagging) {
+        const userTags = getUserTags();
+        const userTag = userTags[userId];
+
+        if (userTag && userTag.tag) {
+          const tagContainer = document.createElement("span");
+          tagContainer.className = "s1p-authi-action s1p-user-tag-container";
+          // 应用用户选择的颜色
+          if (userTag.color) {
+            tagContainer.classList.add(`s1p-tag-color-${userTag.color}`);
+          }
+          const fullTagText = userTag.tag;
+          const tagDisplay = document.createElement("span");
+          tagDisplay.className = "s1p-user-tag-display";
+          tagDisplay.textContent = `用户标记：${fullTagText}`;
+          tagDisplay.dataset.fullTag = fullTagText;
+          tagDisplay.removeAttribute("title");
+          const optionsIcon = document.createElement("span");
+          optionsIcon.className = "s1p-user-tag-options";
+          optionsIcon.textContent = "\u22EE";
+          optionsIcon.dataset.userId = userId;
+          optionsIcon.dataset.userName = userName;
+          optionsIcon.addEventListener("mouseenter", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            createOptionsMenu(e.currentTarget);
+          });
+          tagContainer.appendChild(tagDisplay);
+          tagContainer.appendChild(optionsIcon);
+          scriptActionsWrapper.appendChild(tagContainer);
+        } else {
+          const tagLink = document.createElement("a");
+          tagLink.href = "javascript:void(0);";
+          tagLink.className = "s1p-authi-action s1p-toolbar-icon-btn s1p-tag-user-in-authi s1p-has-tooltip";
+          setSanitizedIconHtml(tagLink, TOOLBAR_ICONS.tagUser);
+          tagLink.dataset.fullTag = "标记该用户";
+          tagLink.addEventListener("click", (e) => {
+            e.preventDefault();
+            const popover = document.getElementById("s1p-tag-popover-main");
+            if (popover && popover.show) {
+              popover.show(e.currentTarget, userId, userName, userAvatar);
+            }
+          });
+          scriptActionsWrapper.appendChild(tagLink);
+        }
+      }
+    }
+
+    // 按需求固定放在工具栏最后
+    if (pendingEditLink) {
+      scriptActionsWrapper.appendChild(pendingEditLink);
+    }
+
+
+
+    if (scriptActionsWrapper.hasChildNodes()) {
+      authiDiv.parentElement.insertBefore(newContainer, authiDiv);
+      newContainer.appendChild(authiDiv);
+      newContainer.appendChild(scriptActionsWrapper);
+    }
+
+    const floorNumberEl = piContainer.querySelector("strong");
+    if (floorNumberEl) {
+      floorNumberEl.classList.add("s1p-layout-ready");
+    }
+  };
+
+  const addActionsToPostFooter = () => {
+    const settings = getSettings();
+    if (
+      !settings.enableUserBlocking &&
+      !settings.enableUserTagging &&
+      !settings.enableBookmarkReplies &&
+      !settings.enablePostBlocking
+    )
+      return;
+    document
+      .querySelectorAll('table[id^="pid"]')
+      .forEach(addActionsToSinglePost);
+  };
+
+  const PROFILE_HEADER_SELECTOR = "#uhd .h.cl";
+  const PROFILE_HEADER_FALLBACK_SELECTOR = ".h.cl";
+  const PROFILE_HEADER_USER_LINK_SELECTOR =
+    '.icn.avt a[href*="space-uid-"], .icn.avt a[href*="uid="]';
+
+  const findProfileHeader = () =>
+    document.querySelector(PROFILE_HEADER_SELECTOR) ||
+    Array.from(document.querySelectorAll(PROFILE_HEADER_FALLBACK_SELECTOR)).find(
+      (header) =>
+        header.querySelector(".icn.avt") &&
+        header.querySelector("h2.mt") &&
+        header.querySelector(PROFILE_HEADER_USER_LINK_SELECTOR)
+    );
+
+  const resolveProfileHeaderIdentity = (profileHeader) => {
+    if (!(profileHeader instanceof Element)) {
+      return { userId: "", userName: "" };
+    }
+
+    const searchParams = new URLSearchParams(window.location.search);
+    const profileLink = profileHeader.querySelector(
+      PROFILE_HEADER_USER_LINK_SELECTOR
+    );
+    const shortUidMatch = window.location.search.match(/^\?(\d+)$/);
+    const uidFromSummaryTextMatch =
+      profileHeader.textContent.match(/\(UID[:：]\s*(\d+)\)/i) ||
+      document.body.textContent.match(/\(UID[:：]\s*(\d+)\)/i);
+
+    const userId =
+      extractUidFromSpaceUrl(profileLink?.href || "") ||
+      normalizeNumericId(searchParams.get("uid")) ||
+      normalizeNumericId(shortUidMatch && shortUidMatch[1]) ||
+      extractUidFromSpaceUrl(window.location.href) ||
+      normalizeNumericId(uidFromSummaryTextMatch && uidFromSummaryTextMatch[1]);
+    const userName = normalizeUsernameInput(
+      profileHeader.querySelector("h2.mt")?.textContent?.trim() || ""
+    );
+    return { userId, userName };
+  };
+
+  let profileHeaderBlockButtonRetryTimer = null;
+  const scheduleProfileHeaderBlockButtonRefresh = (delayMs = 700) => {
+    if (profileHeaderBlockButtonRetryTimer) {
+      clearTimeout(profileHeaderBlockButtonRetryTimer);
+    }
+    profileHeaderBlockButtonRetryTimer = setTimeout(() => {
+      profileHeaderBlockButtonRetryTimer = null;
+      addBlockButtonToUserProfileHeader();
+    }, Math.max(0, Number(delayMs) || 0));
+  };
+
+  const addBlockButtonToUserProfileHeader = () => {
+    const profileHeader = findProfileHeader();
+    if (!profileHeader) {
+      return false;
+    }
+    profileHeader
+      .querySelectorAll(".s1p-profile-block-user-wrap")
+      .forEach((node) => node.remove());
+
+    const settings = getSettings();
+    if (!settings.enableUserBlocking) {
+      return true;
+    }
+
+    const { userId, userName } = resolveProfileHeaderIdentity(profileHeader);
+    if (!userId || !userName) {
+      return false;
+    }
+
+    const loggedInUid = getCurrentLoggedInUid();
+    if (loggedInUid && loggedInUid === userId) {
+      return true;
+    }
+
+    const actionWrap = document.createElement("span");
+    actionWrap.className = "s1p-profile-block-user-wrap";
+    actionWrap.style.cssText = "display:inline-block; vertical-align:middle; margin-left:10px;";
+
+    const titleEl = profileHeader.querySelector("h2.mt");
+    if (titleEl) {
+      titleEl.style.display = "inline-block";
+      titleEl.style.verticalAlign = "middle";
+    }
+
+    const blockBtn = document.createElement("button");
+    blockBtn.type = "button";
+    blockBtn.className = "s1p-btn s1p-profile-block-user-btn";
+
+    const blockedUsers = getBlockedUsers();
+    const alreadyBlocked = Boolean(blockedUsers[userId]);
+    blockBtn.textContent = alreadyBlocked ? "已屏蔽该用户" : "屏蔽该用户";
+    if (alreadyBlocked) {
+      blockBtn.classList.add("is-blocked");
+    }
+
+    actionWrap.appendChild(blockBtn);
+    if (titleEl) {
+      titleEl.insertAdjacentElement("afterend", actionWrap);
+    } else {
+      profileHeader.appendChild(actionWrap);
+    }
+
+    blockBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      const isCurrentlyBlocked = blockBtn.classList.contains("is-blocked");
+
+      if (isCurrentlyBlocked) {
+        createInlineConfirmMenu(
+          blockBtn,
+          `确认解除对 ${userName} 的屏蔽？`,
+          async () => {
+            const blockedUsers = getBlockedUsers();
+            const wasSynced =
+              blockedUsers[userId]?.addedToNativeBlacklist === true;
+            const success = await unblockUser(userId);
+            if (success) {
+              addBlockButtonToUserProfileHeader();
+              showMessage(`已解除对 ${userName} 的屏蔽。`, true);
+            } else {
+              showMessage(
+                wasSynced
+                  ? "取消失败：无法从论坛黑名单移除，已保留本地屏蔽状态。"
+                  : "取消失败：请稍后重试。",
+                false
+              );
+            }
+          }
+        );
+      } else {
+        createInlineConfirmMenu(
+          blockBtn,
+          buildUserBlockConfirmText(getSettings()),
+          async (remark) => {
+            const nativeSyncSucceeded = await blockUser(userId, userName, remark);
+            addBlockButtonToUserProfileHeader();
+            showUserBlockResultMessage(
+              userName,
+              nativeSyncSucceeded,
+              getSettings()
+            );
+          },
+          { inputPlaceholder: "添加备注 (可选)" }
+        );
+      }
+    });
+    return true;
+  };
+
+  // [新增] S1 NUX 安装推荐函数
+
+  return {
+    refreshAllAuthiActions,
+    refreshSinglePostActions,
+    addActionsToSinglePost,
+    addActionsToPostFooter,
+    scheduleProfileHeaderBlockButtonRefresh,
+    addBlockButtonToUserProfileHeader,
+  };
+};
+
   const {
     imageViewer,
     settings,
@@ -11431,3200 +14754,123 @@ const createUiFloatingControlsModule = ({
     );
   };
 
-  const initializeTaggingPopover = () => {
-    let popover = document.getElementById("s1p-tag-popover-main");
-    if (!popover) {
-      popover = document.createElement("div");
-      popover.id = "s1p-tag-popover-main";
-      popover.className = "s1p-tag-popover";
-      document.body.appendChild(popover);
-    }
-    markAsPostToolbarPopup(popover);
-
-    // 确保主点击监听只绑定一次，避免 applyChanges 反复调用导致监听器累积。
-    if (popover.dataset.s1pInitialized === "true") {
-      return;
-    }
-    popover.dataset.s1pInitialized = "true";
-
-    // --- [S1P-FIX START] 优化交互逻辑为“点击外部关闭” ---
-    let currentAnchor = null; // 保存触发弹窗的锚点元素
-
-    const closePopover = () => {
-      popover.classList.remove("visible");
-      // 移除全局点击监听器，避免内存泄漏
-      document.removeEventListener("click", handleOutsideClick);
-      currentAnchor = null;
-    };
-
-    const handleOutsideClick = (e) => {
-      // 如果点击事件发生在弹窗内部，或者发生在触发弹窗的原始锚点上，则不关闭
-      if (
-        popover.contains(e.target) ||
-        (currentAnchor && currentAnchor.contains(e.target))
-      ) {
-        return;
-      }
-      closePopover();
-    };
-    // --- [S1P-FIX END] ---
-
-    const repositionPopover = (anchorElement) => {
-      if (!anchorElement) return;
-      const rect = anchorElement.getBoundingClientRect();
-      const popoverRect = popover.getBoundingClientRect();
-
-      let top = rect.bottom + window.scrollY + 5;
-      let left = rect.left + window.scrollX;
-
-      const layoutViewportWidth = getS1pLayoutViewportWidth();
-      if (left + popoverRect.width > layoutViewportWidth - 10) {
-        left = layoutViewportWidth - popoverRect.width - 10;
-      }
-      if (left < 10) {
-        left = 10;
-      }
-
-      popover.style.top = `${top}px`;
-      popover.style.left = `${left}px`;
-    };
-
-    const renderEditMode = (userName, userId, currentTag = "", currentColor = "") => {
-      const colors = ["", "red", "orange", "yellow", "green", "blue", "purple"];
-      const checkSvg = SVG_ICON_CHECK;
-
-      // 生成历史标记列表（显示所有不同用户的标记，不去重）
-      const allTags = getUserTags();
-      const historyTags = Object.entries(allTags)
-        .filter(([id]) => id !== userId) // 排除当前用户
-        .map(([, data]) => data)
-        .slice(0, 50); // 限制显示数量
-
-      popover.textContent = "";
-
-      const content = document.createElement("div");
-      content.className = "s1p-popover-content";
-
-      const header = document.createElement("div");
-      header.className = "s1p-edit-mode-header";
-      header.appendChild(document.createTextNode("为 "));
-
-      const userNameHighlight = document.createElement("span");
-      userNameHighlight.className = "s1p-username-highlight";
-      userNameHighlight.textContent = String(userName ?? "");
-      header.appendChild(userNameHighlight);
-      header.appendChild(
-        document.createTextNode(currentTag ? " 编辑标记" : " 添加标记")
-      );
-      content.appendChild(header);
-
-      const textarea = document.createElement("textarea");
-      textarea.className = "s1p-input s1p-textarea s1p-edit-mode-textarea";
-      textarea.placeholder = "输入标记内容...";
-      textarea.autocomplete = "off";
-      textarea.value = String(currentTag ?? "");
-      content.appendChild(textarea);
-
-      const colorPicker = document.createElement("div");
-      colorPicker.className = "s1p-color-picker";
-
-      const colorPickerLabel = document.createElement("span");
-      colorPickerLabel.className = "s1p-color-picker-label";
-      colorPickerLabel.textContent = "标记颜色：";
-      colorPicker.appendChild(colorPickerLabel);
-
-      const colorOptions = document.createElement("div");
-      colorOptions.className = "s1p-color-options";
-      colors.forEach((color) => {
-        const option = document.createElement("span");
-        option.className = "s1p-color-option";
-        option.dataset.color = color;
-        if (color === currentColor) {
-          option.classList.add("selected");
-        }
-        setSanitizedIconHtml(option, checkSvg);
-        colorOptions.appendChild(option);
-      });
-      colorPicker.appendChild(colorOptions);
-      content.appendChild(colorPicker);
-
-      if (historyTags.length > 0) {
-        const historyContainer = document.createElement("div");
-        historyContainer.className = "s1p-history-tags-container";
-
-        const historyLabel = document.createElement("div");
-        historyLabel.className = "s1p-history-tags-label";
-        historyLabel.textContent = `历史标记（${historyTags.length}）：`;
-        historyContainer.appendChild(historyLabel);
-
-        const historyList = document.createElement("div");
-        historyList.className = "s1p-history-tags-list";
-        historyTags.forEach((item) => {
-          const tagValue = String(item?.tag ?? "");
-          const colorValue = String(item?.color ?? "");
-          const historyItem = document.createElement("span");
-          historyItem.className = "s1p-history-tag-item";
-          historyItem.dataset.tag = tagValue;
-          historyItem.dataset.color = colorValue;
-          historyItem.dataset.fullTag = tagValue;
-          historyItem.textContent = tagValue;
-          historyList.appendChild(historyItem);
-        });
-        historyContainer.appendChild(historyList);
-        content.appendChild(historyContainer);
-      }
-
-      const actions = document.createElement("div");
-      actions.className = "s1p-edit-mode-actions";
-
-      const cancelBtn = document.createElement("button");
-      cancelBtn.className = "s1p-btn";
-      cancelBtn.dataset.action = "cancel-edit";
-      cancelBtn.textContent = "取消";
-      actions.appendChild(cancelBtn);
-
-      const saveBtn = document.createElement("button");
-      saveBtn.className = "s1p-btn";
-      saveBtn.dataset.action = "save";
-      saveBtn.textContent = "保存";
-      actions.appendChild(saveBtn);
-
-      content.appendChild(actions);
-      popover.appendChild(content);
-
-      // 颜色选择器点击事件
-      popover.querySelectorAll(".s1p-color-option").forEach((opt) => {
-        opt.addEventListener("click", () => {
-          popover
-            .querySelectorAll(".s1p-color-option")
-            .forEach((o) => o.classList.remove("selected"));
-          opt.classList.add("selected");
-        });
-      });
-
-      // 历史标记点击事件
-      popover.querySelectorAll(".s1p-history-tag-item").forEach((item) => {
-        item.addEventListener("click", () => {
-          textarea.value = item.dataset.tag || "";
-
-          // 同时更新颜色选择
-          const color = item.dataset.color || "";
-          popover.querySelectorAll(".s1p-color-option").forEach((opt) => {
-            opt.classList.toggle("selected", opt.dataset.color === color);
-          });
-
-          textarea.focus();
-        });
-      });
-
-      textarea.focus();
-    };
-
-    const show = (anchorElement, userId, userName) => {
-      // --- [S1P-FIX START] 更新显示逻辑 ---
-      // 如果弹窗已显示且由同一个锚点触发，则不执行任何操作（防止重复打开）
-      if (
-        popover.classList.contains("visible") &&
-        currentAnchor === anchorElement
-      ) {
-        return;
-      }
-
-      currentAnchor = anchorElement; // 保存当前触发的锚点
-
-      popover.dataset.userId = userId;
-      popover.dataset.userName = userName;
-
-      const userTags = getUserTags();
-      const userTag = userTags[userId];
-      renderEditMode(userName, userId, userTag?.tag || "", userTag?.color || "");
-
-      popover.classList.add("visible");
-      repositionPopover(anchorElement);
-
-      // 延迟添加全局监听器，以防止触发弹窗的同一次点击事件立即将其关闭
-      setTimeout(() => {
-        document.addEventListener("click", handleOutsideClick);
-      }, 0);
-      // --- [S1P-FIX END] ---
-    };
-
-    popover.show = show;
-    popover.hide = closePopover;
-    popover.s1p_api = { show, hide: closePopover };
-
-    popover.addEventListener("click", (e) => {
-      const target = e.target.closest("button[data-action]");
-      if (!target) return;
-
-      const { userId, userName } = popover.dataset;
-      const userTags = getUserTags();
-
-      switch (target.dataset.action) {
-        case "save":
-          const newTag = popover.querySelector("textarea").value.trim();
-          const selectedColorOpt = popover.querySelector(".s1p-color-option.selected");
-          const newColor = selectedColorOpt ? selectedColorOpt.dataset.color : "";
-          if (newTag) {
-            userTags[userId] = {
-              name: userName,
-              tag: newTag,
-              color: newColor,
-              timestamp: Date.now(),
-            };
-          } else {
-            delete userTags[userId];
-          }
-          saveUserTags(userTags);
-          refreshUserPostsOnPage(userId);
-          closePopover(); // [S1P-FIX] 改为调用新的关闭函数
-          break;
-        case "cancel-edit":
-          closePopover(); // [S1P-FIX] 改为调用新的关闭函数
-          break;
-      }
-    });
-  };
-
-  const initializeGenericDisplayPopover = () => {
-    let popover = document.getElementById("s1p-generic-display-popover");
-    if (!popover) {
-      popover = document.createElement("div");
-      popover.id = "s1p-generic-display-popover";
-      popover.className = "s1p-generic-display-popover";
-      document.body.appendChild(popover);
-    }
-    if (popover.dataset.s1pInitialized === "true") {
-      return;
-    }
-    popover.dataset.s1pInitialized = "true";
-
-    let showTimeout;
-    let pendingShowToken = 0;
-    let activeTooltipAnchor = null;
-    let activeTooltipBehavior = null;
-    let repositionRafId = 0;
-    let anchorHealthCheckTimer = 0;
-    let anchorMutationObserver = null;
-    const tooltipTemplateDocCache = new Map();
-    const templateMeasuredWidthCache = new Map();
-    const pruneTemplateMeasuredWidthCache = () => {
-      while (
-        templateMeasuredWidthCache.size > GENERIC_TOOLTIP_TEMPLATE_WIDTH_CACHE_LIMIT
-      ) {
-        const oldestKey = templateMeasuredWidthCache.keys().next().value;
-        if (!oldestKey) {
-          break;
-        }
-        templateMeasuredWidthCache.delete(oldestKey);
-      }
-    };
-    const clearTemplateMeasuredWidthCache = () => {
-      templateMeasuredWidthCache.clear();
-    };
-    const tooltipVariantClassByKind = {
-      [GENERIC_TOOLTIP_KIND_COMPACT]: "s1p-generic-display-popover-compact",
-      [GENERIC_TOOLTIP_KIND_OVERFLOW]: "s1p-generic-display-popover-overflow",
-      [GENERIC_TOOLTIP_KIND_DOC]: "s1p-generic-display-popover-doc",
-    };
-    const getTooltipTemplateId = (anchor) =>
-      String(anchor?.dataset?.s1pTooltipTemplate || "").trim();
-    const getTooltipMaxWidth = (anchor) =>
-      String(anchor?.dataset?.s1pTooltipMaxWidth || "").trim();
-    const getTooltipDefaultKind = (anchor) =>
-      anchor?.classList?.contains("s1p-has-tooltip")
-        ? GENERIC_TOOLTIP_KIND_COMPACT
-        : GENERIC_TOOLTIP_KIND_OVERFLOW;
-    const clearActiveTooltipContext = () => {
-      activeTooltipAnchor = null;
-      activeTooltipBehavior = null;
-    };
-    const setActiveTooltipContext = (anchor, behavior) => {
-      activeTooltipAnchor = anchor instanceof Element ? anchor : null;
-      activeTooltipBehavior = behavior || null;
-    };
-    const isTooltipPopoverVisible = () => popover.classList.contains("visible");
-    const getActiveTooltipBehavior = () =>
-      activeTooltipBehavior || resolveTooltipBehavior(activeTooltipAnchor);
-    const cancelTooltipReposition = () => {
-      if (!repositionRafId) {
-        return;
-      }
-      cancelAnimationFrame(repositionRafId);
-      repositionRafId = 0;
-    };
-    const stopTooltipAnchorMonitor = () => {
-      if (anchorHealthCheckTimer) {
-        clearTimeout(anchorHealthCheckTimer);
-        anchorHealthCheckTimer = 0;
-      }
-      if (anchorMutationObserver) {
-        anchorMutationObserver.disconnect();
-        anchorMutationObserver = null;
-      }
-    };
-    const isTooltipAnchorAvailable = (
-      anchor,
-      behavior = activeTooltipBehavior
-    ) => {
-      if (!(anchor instanceof Element) || !anchor.isConnected) {
-        return false;
-      }
-      const computedStyle = window.getComputedStyle(anchor);
-      if (
-        computedStyle.display === "none" ||
-        computedStyle.visibility === "hidden"
-      ) {
-        return false;
-      }
-      if (
-        behavior?.hideOnPointerEventsNone &&
-        computedStyle.pointerEvents === "none"
-      ) {
-        return false;
-      }
-      return anchor.getClientRects().length > 0;
-    };
-    const runTooltipAnchorHealthCheck = () => {
-      if (!isTooltipPopoverVisible()) {
-        return;
-      }
-      const behavior = getActiveTooltipBehavior();
-      if (!isTooltipAnchorAvailable(activeTooltipAnchor, behavior)) {
-        hide();
-        return;
-      }
-      repositionActiveTooltip();
-    };
-    const scheduleTooltipAnchorHealthCheck = ({
-      repeat = false,
-      delayMs = GENERIC_TOOLTIP_ANCHOR_HEALTHCHECK_MS,
-    } = {}) => {
-      const normalizedDelayMs = Math.max(0, Number(delayMs) || 0);
-      if (anchorHealthCheckTimer) {
-        if (normalizedDelayMs > 0) {
-          return;
-        }
-        clearTimeout(anchorHealthCheckTimer);
-        anchorHealthCheckTimer = 0;
-      }
-      if (!isTooltipPopoverVisible() && normalizedDelayMs > 0) {
-        return;
-      }
-      anchorHealthCheckTimer = setTimeout(() => {
-        anchorHealthCheckTimer = 0;
-        runTooltipAnchorHealthCheck();
-        if (repeat && isTooltipPopoverVisible()) {
-          scheduleTooltipAnchorHealthCheck({ repeat: true });
-        }
-      }, normalizedDelayMs);
-    };
-    const startTooltipAnchorMonitor = () => {
-      stopTooltipAnchorMonitor();
-      if (typeof MutationObserver === "function" && document.body) {
-        anchorMutationObserver = new MutationObserver(() => {
-          scheduleTooltipAnchorHealthCheck({ delayMs: 0 });
-        });
-        anchorMutationObserver.observe(document.body, {
-          childList: true,
-          subtree: true,
-          attributes: true,
-          attributeFilter: ["class", "style", "hidden", "aria-hidden"],
-        });
-      }
-      scheduleTooltipAnchorHealthCheck({ repeat: true });
-    };
-    const buildTooltipDocFromTemplate = (templateSections = []) => {
-      const doc = document.createElement("div");
-      doc.className = "s1p-tooltip-doc";
-
-      templateSections.forEach((sectionDescriptor) => {
-        const section = document.createElement("section");
-        section.className = "s1p-tooltip-doc-section";
-
-        const title = document.createElement("div");
-        title.className = "s1p-tooltip-doc-title";
-        title.textContent = sectionDescriptor.title;
-        section.appendChild(title);
-
-        const list = document.createElement("div");
-        list.className = "s1p-tooltip-doc-list";
-
-        sectionDescriptor.items.forEach((itemDescriptor) => {
-          const item = document.createElement("div");
-          item.className = "s1p-tooltip-doc-item";
-
-          const head = document.createElement("div");
-          head.className = "s1p-tooltip-doc-item-head";
-
-          if (itemDescriptor.index) {
-            const index = document.createElement("span");
-            index.className = "s1p-tooltip-doc-item-index";
-            index.textContent = itemDescriptor.index;
-            head.appendChild(index);
-          }
-
-          const label = document.createElement("span");
-          label.className = "s1p-tooltip-doc-item-label";
-          label.textContent = itemDescriptor.label;
-          head.appendChild(label);
-          item.appendChild(head);
-
-          if (itemDescriptor.body) {
-            const body = document.createElement("div");
-            body.className = "s1p-tooltip-doc-item-body";
-            body.textContent = itemDescriptor.body;
-            item.appendChild(body);
-          }
-
-          list.appendChild(item);
-        });
-
-        section.appendChild(list);
-        doc.appendChild(section);
-      });
-      return doc;
-    };
-    const getTooltipDocFromTemplate = (templateId, templateSections = []) => {
-      if (!tooltipTemplateDocCache.has(templateId)) {
-        tooltipTemplateDocCache.set(
-          templateId,
-          buildTooltipDocFromTemplate(templateSections)
-        );
-      }
-      return tooltipTemplateDocCache.get(templateId);
-    };
-    const buildDocTooltipTemplateConfig = (templateId, templateSections) => ({
-      kind: GENERIC_TOOLTIP_KIND_DOC,
-      position: GENERIC_TOOLTIP_POSITION_SIDE,
-      waitForFonts: true,
-      preserveOnPopoverHover: true,
-      constrainHeight: true,
-      measureWidth: true,
-      renderContent: () =>
-        getTooltipDocFromTemplate(templateId, templateSections).cloneNode(true),
-    });
-    const tooltipTemplateConfigs = {
-      [LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID]: buildDocTooltipTemplateConfig(
-        LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
-        LINK_OPEN_MODE_TOOLTIP_TEMPLATE
-      ),
-      [SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID]: buildDocTooltipTemplateConfig(
-        SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID,
-        SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE
-      ),
-    };
-    const resolveTooltipBehavior = (anchor) => {
-      const templateId = getTooltipTemplateId(anchor);
-      const templateConfig = tooltipTemplateConfigs[templateId];
-      const baseBehavior = {
-        ...DEFAULT_GENERIC_TOOLTIP_BEHAVIOR,
-        templateId,
-        kind: getTooltipDefaultKind(anchor),
-        maxWidth: getTooltipMaxWidth(anchor),
-      };
-      if (templateConfig) {
-        return {
-          ...baseBehavior,
-          ...templateConfig,
-        };
-      }
-      return baseBehavior;
-    };
-    const applyTooltipVariantClass = (kind) => {
-      Object.values(tooltipVariantClassByKind).forEach((className) =>
-        popover.classList.remove(className)
-      );
-      const variantClassName = tooltipVariantClassByKind[kind];
-      if (variantClassName) {
-        popover.classList.add(variantClassName);
-      }
-    };
-    const resetTooltipPopoverPresentation = () => {
-      stopTooltipAnchorMonitor();
-      popover.classList.remove("visible");
-      Object.values(tooltipVariantClassByKind).forEach((className) =>
-        popover.classList.remove(className)
-      );
-      popover.style.display = "";
-      popover.style.width = "";
-      popover.style.maxWidth = "";
-      popover.style.maxHeight = "";
-      popover.scrollTop = 0;
-      clearActiveTooltipContext();
-      popover.replaceChildren();
-    };
-    const renderTooltipContent = (behavior, text) => {
-      applyTooltipVariantClass(behavior.kind);
-      if (typeof behavior.renderContent === "function") {
-        popover.replaceChildren(behavior.renderContent());
-        return;
-      }
-      popover.textContent = text;
-    };
-    const resolveTooltipWidthCacheKey = (behavior) => {
-      if (!behavior?.measureWidth || !behavior.templateId) {
-        return "";
-      }
-      return `${behavior.templateId}::${behavior.maxWidth}::${getS1pLayoutViewportWidth()}`;
-    };
-    const applyTooltipMeasuredWidth = (
-      behavior,
-      widthCacheKey,
-      { forceRemeasure = false } = {}
-    ) => {
-      if (!behavior?.measureWidth) {
-        popover.style.width = "";
-        return;
-      }
-      if (!forceRemeasure) {
-        const cachedWidth = widthCacheKey
-          ? templateMeasuredWidthCache.get(widthCacheKey)
-          : 0;
-        if (cachedWidth) {
-          popover.style.width = `${cachedWidth}px`;
-          return;
-        }
-      }
-
-      popover.style.width = "max-content";
-      const measuredWidth = Math.ceil(popover.getBoundingClientRect().width);
-      if (measuredWidth > 0) {
-        popover.style.width = `${measuredWidth}px`;
-        if (widthCacheKey) {
-          templateMeasuredWidthCache.set(widthCacheKey, measuredWidth);
-          pruneTemplateMeasuredWidthCache();
-        }
-      }
-    };
-    const applyTooltipHeightConstraint = (behavior) => {
-      if (behavior?.constrainHeight) {
-        popover.style.maxHeight = `${Math.max(
-          120,
-          window.innerHeight - GENERIC_TOOLTIP_VIEWPORT_PADDING_PX * 2
-        )}px`;
-        return;
-      }
-      popover.style.maxHeight = "";
-    };
-    const positionTooltipPopover = (anchor, behavior) => {
-      const rect = anchor.getBoundingClientRect();
-      const tooltipWidth = popover.offsetWidth;
-      const tooltipHeight = popover.offsetHeight;
-      const viewportPadding = GENERIC_TOOLTIP_VIEWPORT_PADDING_PX;
-      const tooltipGap = GENERIC_TOOLTIP_GAP_PX;
-      const shouldOpenAtSide =
-        behavior?.position === GENERIC_TOOLTIP_POSITION_SIDE;
-      const viewportTop = window.scrollY;
-      const viewportLeft = window.scrollX;
-      const layoutViewportWidth = getS1pLayoutViewportWidth();
-      const layoutViewportHeight = getS1pLayoutViewportHeight();
-      const viewportRight = viewportLeft + layoutViewportWidth;
-      const viewportBottom = viewportTop + layoutViewportHeight;
-      let top;
-      let left;
-
-      if (shouldOpenAtSide) {
-        top =
-          rect.top + window.scrollY + rect.height / 2 - tooltipHeight / 2;
-        left = rect.right + window.scrollX + tooltipGap;
-
-        if (left + tooltipWidth > viewportRight - viewportPadding) {
-          left = rect.left + window.scrollX - tooltipWidth - tooltipGap;
-        }
-      } else {
-        top = rect.top + window.scrollY - tooltipHeight - 6;
-        left = rect.left + window.scrollX + rect.width / 2 - tooltipWidth / 2;
-
-        if (top < window.scrollY + 6) {
-          top = rect.bottom + window.scrollY + 6;
-        }
-      }
-
-      const minTop = viewportTop + viewportPadding;
-      const maxTop = viewportBottom - tooltipHeight - viewportPadding;
-      const minLeft = viewportLeft + viewportPadding;
-      const maxLeft = viewportRight - tooltipWidth - viewportPadding;
-
-      top = Math.min(Math.max(top, minTop), Math.max(minTop, maxTop));
-      left = Math.min(Math.max(left, minLeft), Math.max(minLeft, maxLeft));
-      popover.style.top = `${top}px`;
-      popover.style.left = `${left}px`;
-    };
-    const applyTooltipLayout = (
-      anchor,
-      behavior,
-      { forceRemeasure = false } = {}
-    ) => {
-      popover.style.maxWidth = behavior?.maxWidth || "";
-      applyTooltipHeightConstraint(behavior);
-      applyTooltipMeasuredWidth(
-        behavior,
-        resolveTooltipWidthCacheKey(behavior),
-        { forceRemeasure }
-      );
-      positionTooltipPopover(anchor, behavior);
-    };
-    const showTooltipPopover = (anchor, text, showToken, behavior) => {
-      if (
-        showToken !== pendingShowToken ||
-        !isTooltipAnchorAvailable(anchor, behavior)
-      ) {
-        return;
-      }
-
-      applyPostToolbarPopupScope(popover, anchor);
-      const resolvedBehavior = behavior || resolveTooltipBehavior(anchor);
-      renderTooltipContent(resolvedBehavior, text);
-
-      popover.classList.remove("visible");
-      popover.style.display = "block";
-      popover.style.left = "0px";
-      popover.style.top = "0px";
-      popover.scrollTop = 0;
-      setActiveTooltipContext(anchor, resolvedBehavior);
-      applyTooltipLayout(anchor, resolvedBehavior, { forceRemeasure: true });
-
-      requestAnimationFrame(() => {
-        if (showToken !== pendingShowToken) {
-          return;
-        }
-        popover.classList.add("visible");
-        startTooltipAnchorMonitor();
-      });
-    };
-    const maybeWaitForTooltipFonts = (behavior, callback) => {
-      if (
-        behavior?.waitForFonts &&
-        document.fonts &&
-        typeof document.fonts.ready?.then === "function" &&
-        document.fonts.status !== "loaded"
-      ) {
-        document.fonts.ready.then(callback, callback);
-        return;
-      }
-      callback();
-    };
-    const resolveTooltipTarget = (node) =>
-      node instanceof Element ? node.closest(GENERIC_TOOLTIP_TARGET_SELECTOR) : null;
-    const repositionActiveTooltip = ({ forceRemeasure = false } = {}) => {
-      cancelTooltipReposition();
-      repositionRafId = requestAnimationFrame(() => {
-        repositionRafId = 0;
-        if (!isTooltipPopoverVisible()) {
-          return;
-        }
-        const behavior = getActiveTooltipBehavior();
-        if (!isTooltipAnchorAvailable(activeTooltipAnchor, behavior)) {
-          hide();
-          return;
-        }
-        setActiveTooltipContext(activeTooltipAnchor, behavior);
-        applyTooltipLayout(activeTooltipAnchor, behavior, { forceRemeasure });
-      });
-    };
-
-    const show = (anchor, text, delay = 50) => {
-      clearTimeout(showTimeout);
-      const showToken = ++pendingShowToken;
-      const behavior = resolveTooltipBehavior(anchor);
-      showTimeout = setTimeout(() => {
-        if (!isTooltipAnchorAvailable(anchor, behavior)) {
-          return;
-        }
-        maybeWaitForTooltipFonts(behavior, () => {
-          showTooltipPopover(anchor, text, showToken, behavior);
-        });
-      }, delay);
-    };
-
-    const hide = () => {
-      pendingShowToken += 1;
-      clearTimeout(showTimeout);
-      cancelTooltipReposition();
-      resetTooltipPopoverPresentation();
-    };
-
-    // [MODIFIED] Attach API to the element for external use
-    if (!popover.s1p_api) {
-      popover.s1p_api = { show, hide };
-    }
-    window.addEventListener("resize", () => {
-      clearTemplateMeasuredWidthCache();
-      repositionActiveTooltip({ forceRemeasure: true });
-    });
-    document.addEventListener("scroll", () => repositionActiveTooltip(), true);
-    const resolveTooltipDelay = (target, isTooltip) => {
-      if (!isTooltip) {
-        return 50;
-      }
-      const configuredTooltipDelay = parseInt(
-        String(target?.dataset?.s1pTooltipDelay || ""),
-        10
-      );
-      if (!Number.isFinite(configuredTooltipDelay)) {
-        return DEFAULT_TOOLBAR_TOOLTIP_DELAY_MS;
-      }
-      return Math.max(0, configuredTooltipDelay);
-    };
-
-    // Keep existing listeners for user tags and add support for user remarks and history tags
-    document.body.addEventListener("mouseover", (e) => {
-      const target = resolveTooltipTarget(e.target);
-      const tooltipText = target?.dataset?.fullTag;
-      if (!target || !tooltipText) {
-        return;
-      }
-      // 如果是文本展示类，则需要检测是否溢出；如果是强制工具提示类，则直接显示
-      const isTooltip = target.classList.contains("s1p-has-tooltip");
-      if (isTooltip || target.scrollWidth > target.clientWidth) {
-        const delay = resolveTooltipDelay(target, isTooltip);
-        show(target, tooltipText, delay);
-      }
-    });
-
-    document.body.addEventListener("mouseout", (e) => {
-      const target = resolveTooltipTarget(e.target);
-      if (!target) {
-        return;
-      }
-      const relatedTarget = e.relatedTarget;
-      if (
-        resolveTooltipBehavior(target).preserveOnPopoverHover &&
-        relatedTarget instanceof Element &&
-        (relatedTarget === popover || popover.contains(relatedTarget))
-      ) {
-        return;
-      }
-      if (
-        relatedTarget instanceof Element &&
-        (target === relatedTarget || target.contains(relatedTarget))
-      ) {
-        return;
-      }
-      const nextHoverTarget = resolveTooltipTarget(relatedTarget);
-      if (nextHoverTarget === target) {
-        return;
-      }
-      hide();
-    });
-    popover.addEventListener("mouseleave", (e) => {
-      if (!activeTooltipBehavior?.preserveOnPopoverHover) {
-        return;
-      }
-      const relatedTarget = e.relatedTarget;
-      if (
-        relatedTarget instanceof Element &&
-        activeTooltipAnchor &&
-        (relatedTarget === activeTooltipAnchor ||
-          activeTooltipAnchor.contains(relatedTarget))
-      ) {
-        return;
-      }
-      hide();
-    });
-  };
-
-  const getTimeBasedColor = (hours) => {
-    if (hours <= 1) return "var(--s1p-progress-hot)";
-    if (hours <= 24)
-      return `rgb(${Math.round(192 - hours * 4)}, ${Math.round(
-        51 + hours * 2
-      )}, ${Math.round(34 + hours * 2)})`;
-    if (hours <= 168)
-      return `rgb(${Math.round(100 - (hours - 24) / 3)}, ${Math.round(
-        100 + (hours - 24) / 4
-      )}, ${Math.round(80 + (hours - 24) / 4)})`;
-    return "var(--s1p-progress-cold)";
-  };
-
-  // 帖子列表行选择器：阅读进度按钮仅在列表场景下渲染/刷新。
-  const THREAD_LIST_ROW_SELECTOR =
-    'tbody[id^="normalthread_"], tbody[id^="stickthread_"]';
-  const isThreadListPage = () => Boolean(document.querySelector(THREAD_LIST_ROW_SELECTOR));
-
-  const normalizeReadProgressPayload = (payload) =>
-    payload && typeof payload === "object" && !Array.isArray(payload)
-      ? payload
-      : {};
-
-  const getThreadIdFromListRow = (row) => {
-    const threadIdMatch = row.id.match(/(?:normalthread_|stickthread_)(\d+)/);
-    return threadIdMatch ? threadIdMatch[1] : null;
-  };
-
-  const upsertProgressJumpButtonForRow = (row, progressData, now) => {
-    const container = row.querySelector("th");
-    if (!container) return;
-
-    const threadId = getThreadIdFromListRow(row);
-    if (!threadId) return;
-
-    const progress = progressData[threadId];
-    let progressContainer = container.querySelector(".s1p-progress-container");
-    if (!progress || !progress.page || !progress.postId) {
-      if (progressContainer) {
-        if (progressContainer.__s1pDeleteRevealTimer) {
-          clearTimeout(progressContainer.__s1pDeleteRevealTimer);
-          progressContainer.__s1pDeleteRevealTimer = null;
-        }
-        progressContainer.remove();
-      }
-      return;
-    }
-
-    const postId = String(progress.postId);
-    const page = String(progress.page);
-    const timestamp = Number(progress.timestamp) || 0;
-    const savedFloorText =
-      progress.lastReadFloor !== undefined &&
-        progress.lastReadFloor !== null &&
-        String(progress.lastReadFloor).trim() !== ""
-        ? String(progress.lastReadFloor)
-        : "";
-    const savedFloorNumber = parseInt(savedFloorText, 10);
-    const hasSavedFloor = Number.isFinite(savedFloorNumber) && savedFloorNumber > 0;
-    const hoursDiff = (now - timestamp) / 3600000;
-    const fcolor = getTimeBasedColor(hoursDiff);
-
-    const replyEl = row.querySelector("td.num a.xi2");
-    const currentReplies = replyEl
-      ? parseInt(replyEl.textContent.replace(/,/g, ""), 10) || 0
-      : 0;
-    const latestFloor = currentReplies + 1;
-    const newReplies =
-      hasSavedFloor && latestFloor > savedFloorNumber
-        ? latestFloor - savedFloorNumber
-        : 0;
-    const dataSignature = [postId, page, savedFloorText, newReplies].join("|");
-    const previousDataSignature = progressContainer
-      ? progressContainer.dataset.dataSignature || ""
-      : "";
-
-    const renderSignature = [
-      postId,
-      page,
-      savedFloorText,
-      newReplies,
-      fcolor,
-    ].join("|");
-
-    if (progressContainer && progressContainer.dataset.renderSignature === renderSignature) {
-      return;
-    }
-
-    if (!progressContainer) {
-      progressContainer = document.createElement("span");
-      progressContainer.className = "s1p-progress-container";
-      progressContainer.addEventListener("mouseleave", () => {
-        if (progressContainer.__s1pDeleteRevealTimer) {
-          clearTimeout(progressContainer.__s1pDeleteRevealTimer);
-          progressContainer.__s1pDeleteRevealTimer = null;
-        }
-        progressContainer.classList.remove("s1p-show-delete-btn");
-      });
-      container.appendChild(progressContainer);
-    }
-    if (progressContainer.__s1pDeleteRevealTimer) {
-      clearTimeout(progressContainer.__s1pDeleteRevealTimer);
-      progressContainer.__s1pDeleteRevealTimer = null;
-    }
-    progressContainer.classList.remove("s1p-show-delete-btn");
-    progressContainer.dataset.renderSignature = renderSignature;
-    progressContainer.dataset.dataSignature = dataSignature;
-    progressContainer.replaceChildren();
-
-    const jumpBtn = document.createElement("a");
-    jumpBtn.className = "s1p-progress-jump-btn";
-    if (hasSavedFloor) {
-      jumpBtn.textContent = `P${page}-#${savedFloorText}`;
-      setCustomTooltip(jumpBtn, `跳转至上次离开的第 ${page} 页，第 ${savedFloorText} 楼`);
-    } else {
-      jumpBtn.textContent = `P${page}`;
-      setCustomTooltip(jumpBtn, `跳转至上次离开的第 ${page} 页`);
-    }
-
-    jumpBtn.href = `forum.php?mod=redirect&goto=findpost&ptid=${threadId}&pid=${postId}`;
-    // 保持按钮自有字色，避免被 NUX 的全局链接 !important 规则覆盖。
-    jumpBtn.style.setProperty("color", fcolor, "important");
-    jumpBtn.style.borderColor = fcolor;
-
-    jumpBtn.addEventListener("mouseover", () => {
-      jumpBtn.style.backgroundColor = fcolor;
-      jumpBtn.style.setProperty("color", "var(--s1p-white)", "important");
-    });
-    jumpBtn.addEventListener("mouseout", () => {
-      jumpBtn.style.backgroundColor = "transparent";
-      jumpBtn.style.setProperty("color", fcolor, "important");
-    });
-    jumpBtn.addEventListener("mouseenter", () => {
-      if (progressContainer.__s1pDeleteRevealTimer) {
-        clearTimeout(progressContainer.__s1pDeleteRevealTimer);
-      }
-      progressContainer.__s1pDeleteRevealTimer = setTimeout(() => {
-        progressContainer.classList.add("s1p-show-delete-btn");
-        progressContainer.__s1pDeleteRevealTimer = null;
-      }, READ_PROGRESS_DELETE_REVEAL_DELAY_MS);
-    });
-    jumpBtn.addEventListener("mouseleave", () => {
-      if (progressContainer.__s1pDeleteRevealTimer) {
-        clearTimeout(progressContainer.__s1pDeleteRevealTimer);
-        progressContainer.__s1pDeleteRevealTimer = null;
-      }
-    });
-
-    progressContainer.appendChild(jumpBtn);
-
-    if (newReplies > 0) {
-      const newRepliesBadge = document.createElement("span");
-      newRepliesBadge.className = "s1p-new-replies-badge";
-      newRepliesBadge.textContent = `+${newReplies}`;
-      setCustomTooltip(newRepliesBadge, `有 ${newReplies} 条新回复`);
-      newRepliesBadge.style.backgroundColor = fcolor;
-      newRepliesBadge.style.borderColor = fcolor;
-      progressContainer.appendChild(newRepliesBadge);
-      jumpBtn.style.borderTopRightRadius = "0";
-      jumpBtn.style.borderBottomRightRadius = "0";
-    } else {
-      jumpBtn.style.borderTopRightRadius = "";
-      jumpBtn.style.borderBottomRightRadius = "";
-    }
-
-    const deleteBtn = document.createElement("button");
-    deleteBtn.type = "button";
-    deleteBtn.className = "s1p-progress-delete-btn";
-    deleteBtn.textContent = "删除";
-    setCustomTooltip(deleteBtn, "删除该帖阅读记录");
-    deleteBtn.addEventListener("click", async (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      if (await deleteThreadReadProgress(threadId)) {
-        showMessage("已删除该帖阅读记录", true);
-      } else {
-        showMessage("该帖暂无可删除的阅读记录", true);
-      }
-    });
-    progressContainer.appendChild(deleteBtn);
-
-    if (previousDataSignature && previousDataSignature !== dataSignature) {
-      progressContainer.classList.remove("s1p-progress-refresh-flash");
-      if (progressContainer.__s1pRefreshAnimCleanupTimer) {
-        clearTimeout(progressContainer.__s1pRefreshAnimCleanupTimer);
-      }
-      // 先禁用子元素 transition 让发光瞬间出现
-      const flashTargets = progressContainer.querySelectorAll(
-        ".s1p-progress-jump-btn, .s1p-new-replies-badge"
-      );
-      flashTargets.forEach((el) => (el.style.transition = "none"));
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          progressContainer.classList.add("s1p-progress-refresh-flash");
-          // 发光保持短暂停留后，恢复 transition 并移除 class 触发柔和消退
-          progressContainer.__s1pRefreshAnimCleanupTimer = setTimeout(() => {
-            flashTargets.forEach((el) => (el.style.transition = ""));
-            progressContainer.classList.remove("s1p-progress-refresh-flash");
-            progressContainer.__s1pRefreshAnimCleanupTimer = null;
-          }, 350);
-        });
-      });
-    }
-  };
-
-  const scheduleProgressJumpButtonsRefresh = (progressDataOverride = null) => {
-    if (
-      progressDataOverride &&
-      typeof progressDataOverride === "object" &&
-      !Array.isArray(progressDataOverride)
-    ) {
-      setPendingReadProgressDataForRefresh(progressDataOverride);
-    }
-
-    if (getReadProgressListRefreshTimer()) {
-      clearTimeout(getReadProgressListRefreshTimer());
-    }
-    setReadProgressListRefreshTimer(
-      setTimeout(() => {
-        setReadProgressListRefreshTimer(null);
-        const settings = getSettings();
-        if (
-          settings.enableGeneralSettings !== true ||
-          settings.enableReadProgress !== true
-        ) {
-          return;
-        }
-        if (!isThreadListPage()) {
-          return;
-        }
-
-        const progressDataToUse = getPendingReadProgressDataForRefresh();
-        setPendingReadProgressDataForRefresh(null);
-        addProgressJumpButtons(progressDataToUse);
-      }, READ_PROGRESS_LIST_REFRESH_DEBOUNCE_MS)
-    );
-  };
-
-  const initializeReadProgressCrossTabRefresh = () => {
-    if (window.__s1pReadProgressCrossTabRefreshBound) {
-      return;
-    }
-    window.__s1pReadProgressCrossTabRefreshBound = true;
-
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && isThreadListPage()) {
-        scheduleProgressJumpButtonsRefresh();
-      }
-    });
-  };
-
-  const addProgressJumpButtons = (progressDataOverride = null) => {
-    const settings = getSettings();
-    if (
-      settings.enableGeneralSettings !== true ||
-      settings.enableReadProgress !== true
-    ) {
-      return;
-    }
-    const progressData =
-      progressDataOverride === null
-        ? getReadProgress()
-        : normalizeReadProgressPayload(progressDataOverride);
-
-    const now = Date.now();
-
-    document
-      .querySelectorAll(THREAD_LIST_ROW_SELECTOR)
-      .forEach((row) => {
-        upsertProgressJumpButtonForRow(row, progressData, now);
-      });
-  };
-
-  const addProgressJumpButtonsForRows = (rows, progressDataOverride = null) => {
-    if (!Array.isArray(rows) || rows.length === 0) return;
-    const settings = getSettings();
-    if (
-      settings.enableGeneralSettings !== true ||
-      settings.enableReadProgress !== true
-    ) {
-      return;
-    }
-    const progressData =
-      progressDataOverride === null
-        ? getReadProgress()
-        : normalizeReadProgressPayload(progressDataOverride);
-    const now = Date.now();
-    rows.forEach((row) => {
-      if (!(row instanceof Element) || !row.isConnected) return;
-      upsertProgressJumpButtonForRow(row, progressData, now);
-    });
-  };
-
-  const updateReadIndicatorUI = (targetPostId) => {
-    // [核心修复] 在函数入口处直接检查设置状态
-    // 如果开关关闭，则强制将目标ID设为null，这将触发后续的隐藏逻辑
-    const settings = getSettings();
-    if (
-      settings.enableGeneralSettings !== true ||
-      settings.showReadIndicator !== true
-    ) {
-      targetPostId = null;
-    }
-
-    if (!readIndicatorElement) {
-      readIndicatorElement = document.createElement("div");
-      readIndicatorElement.className = "s1p-read-indicator";
-      const indicatorIcon = document.createElement("span");
-      indicatorIcon.className = "s1p-read-indicator-icon";
-      const indicatorText = document.createElement("span");
-      indicatorText.textContent = "当前阅读位置";
-      readIndicatorElement.appendChild(indicatorIcon);
-      readIndicatorElement.appendChild(indicatorText);
-    }
-    const indicator = readIndicatorElement;
-    const currentPostId = currentIndicatorParent
-      ?.closest('table[id^="pid"]')
-      ?.id.replace("pid", "");
-
-    if (targetPostId === currentPostId) {
-      return;
-    }
-
-    const oldParentPi = currentIndicatorParent;
-    const isVisible = !!currentIndicatorParent;
-
-    if (isVisible) {
-      indicator.classList.remove("s1p-anim-appear");
-      indicator.classList.add("s1p-anim-disappear");
-    }
-
-    setTimeout(
-      () => {
-        let indicatorWidth = 0;
-        if (oldParentPi) {
-          const oldPti = oldParentPi.querySelector(".pti");
-          if (oldPti) {
-            oldPti.style.paddingRight = "";
-          }
-        }
-        if (indicator.parentElement) {
-          indicatorWidth = indicator.offsetWidth;
-          indicator.parentElement.removeChild(indicator);
-        }
-        currentIndicatorParent = null;
-
-        if (targetPostId) {
-          const postTable = document.getElementById(`pid${targetPostId}`);
-          const newParentPi = postTable?.querySelector("td.plc .pi");
-          if (newParentPi) {
-            if (indicatorWidth === 0) {
-              newParentPi.appendChild(indicator);
-              indicatorWidth = indicator.offsetWidth;
-            }
-            const newPti = newParentPi.querySelector(".pti");
-            if (newPti && indicatorWidth > 0) {
-              newPti.style.paddingRight =
-                `${indicatorWidth + READ_INDICATOR_CONTENT_GAP_PX}px`;
-            }
-            if (!indicator.parentElement) {
-              newParentPi.appendChild(indicator);
-            }
-            const floorEl = newParentPi.querySelector("strong");
-            const actionsEl = newParentPi.querySelector("#fj");
-            const rightOffset =
-              (floorEl ? floorEl.offsetWidth : 0) +
-              (actionsEl ? actionsEl.offsetWidth : 0) +
-              READ_INDICATOR_RIGHT_SAFE_GAP_PX;
-            indicator.style.right = `${rightOffset}px`;
-            currentIndicatorParent = newParentPi;
-
-            indicator.classList.remove("s1p-anim-disappear");
-            requestAnimationFrame(() => {
-              indicator.classList.add("s1p-anim-appear");
-            });
-          }
-        }
-      },
-      isVisible ? 300 : 0
-    );
-  };
-
-  let readIndicatorElement = null;
-  let currentIndicatorParent = null;
-
-  let currentLoggedInUid = null; // [新增] 缓存当前登录用户的UID
-  /**
-   * [新增 & 修正] 获取当前登录用户的UID
-   * (根据用户提供的HTML片段修正了选择器和正则表达式)
-   * @returns {string|null} 当前登录用户的UID，如果未找到则返回null
-   */
-  const getCurrentLoggedInUid = (forceRefresh = false) => {
-    if (!forceRefresh && currentLoggedInUid) {
-      return currentLoggedInUid;
-    }
-    if (forceRefresh) {
-      currentLoggedInUid = null;
-    }
-
-    // 方案 1: 查找 #um strong.vwmy a (来自用户截图)
-    // <strong class="vwmy"><a href="space-uid-425635.html" ...>moekyo</a></strong>
-    let userSpaceLink = document.querySelector(
-      '#um strong.vwmy a[href*="space-uid-"]'
-    );
-    if (userSpaceLink) {
-      const match = userSpaceLink.href.match(/space-uid-(\d+)/);
-      if (match && match[1]) {
-        currentLoggedInUid = match[1];
-        // console.log("S1 Plus: 当前登录用户 UID (vwmy) ->", currentLoggedInUid);
-        return currentLoggedInUid;
-      }
-    }
-
-    console.warn(
-      "S1 Plus: 无法确定当前登录用户的 UID。屏蔽/标记按钮可能也会显示在自己的帖子上。"
-    );
-    return null;
-  };
-
-  const logReadProgressParseDebug = (message, details = null) => {
-    if (!READ_PROGRESS_PARSE_DEBUG && Date.now() >= getS1pVerboseUntil()) return;
-    s1pRecordDiagnosticEvent("reading.parse", { module: "reading", level: "debug",
-      message, details: details || {}, verbose: !READ_PROGRESS_PARSE_DEBUG });
-    if (details) {
-      console.debug(`S1 Plus (ReadProgress): ${message}`, details);
-      return;
-    }
-    console.debug(`S1 Plus (ReadProgress): ${message}`);
-  };
-  const getPostIdFromPostTable = (postTable) => {
-    if (!(postTable instanceof Element) || !postTable.id) {
-      return null;
-    }
-    const postIdMatch = postTable.id.match(/^pid(\d+)$/);
-    return postIdMatch && postIdMatch[1] ? postIdMatch[1] : null;
-  };
-  const parsePostFloorFromTable = (
-    postTable,
-    { fallbackToFirstPostFloor = false, firstPostIdHint = null } = {}
-  ) => {
-    if (!(postTable instanceof Element)) {
-      return 0;
-    }
-
-    const postId = getPostIdFromPostTable(postTable);
-    // 楼层号就在 #postnum<pid> 上：普通楼层是 <em>2</em><sup>#</sup>，主楼是“楼主”文本。
-    // 不能回退到 .pi em——那里最先命中的是发帖时间（“发表于 2026-11-27 …”），
-    // 会被解析成 2026 楼，把该帖进度永久顶到无法再前进的位置。
-    const floorAnchor = postId
-      ? postTable.querySelector(`#postnum${postId}`)
-      : postTable.querySelector("#postnum");
-    const floorElement = floorAnchor
-      ? floorAnchor.querySelector("em") || floorAnchor
-      : null;
-    const floorText = floorElement ? String(floorElement.textContent || "").trim() : "";
-    const parsedFloor = parseInt(floorText, 10);
-    if (Number.isFinite(parsedFloor) && parsedFloor > 0) {
-      return parsedFloor;
-    }
-
-    const matchedFloorNumber = floorText.match(/(\d+)/);
-    if (matchedFloorNumber && matchedFloorNumber[1]) {
-      const normalizedFloor = parseInt(matchedFloorNumber[1], 10);
-      if (Number.isFinite(normalizedFloor) && normalizedFloor > 0) {
-        return normalizedFloor;
-      }
-    }
-
-    if (!fallbackToFirstPostFloor) {
-      logReadProgressParseDebug("楼层解析失败，未启用主楼兜底。", {
-        postId,
-        floorText,
-      });
-      return 0;
-    }
-
-    const fallbackFirstPostId =
-      String(firstPostIdHint || "").trim() ||
-      getPostIdFromPostTable(
-        document.querySelector('#postlist table[id^="pid"]')
-      );
-    if (fallbackFirstPostId && postId && fallbackFirstPostId === postId) {
-      logReadProgressParseDebug("主楼楼层解析失败，已兜底为 1 楼。", {
-        postId,
-        floorText,
-      });
-      return 1;
-    }
-
-    logReadProgressParseDebug("楼层解析失败，且未命中主楼兜底。", {
-      postId,
-      floorText,
-      firstPostId: fallbackFirstPostId || null,
-    });
-    return 0;
-  };
-  const getReadProgressRecordFromPostTable = (
-    postTable,
-    { fallbackToFirstPostFloor = false, firstPostIdHint = null } = {}
-  ) => {
-    const postId = getPostIdFromPostTable(postTable);
-    if (!postId) {
-      return null;
-    }
-    const floor = parsePostFloorFromTable(postTable, {
-      fallbackToFirstPostFloor,
-      firstPostIdHint,
-    });
-    if (!Number.isFinite(floor) || floor <= 0) {
-      return null;
-    }
-    return { postId, floor };
-  };
-  const isValidReadProgressRecord = (record) =>
-    Boolean(
-      record &&
-        record.postId &&
-        Number.isFinite(record.floor) &&
-        record.floor > 0
-    );
-  const formatReadProgressDebugCandidateRecord = (record) =>
-    isValidReadProgressRecord(record)
-      ? `${record.postId}@${record.floor}`
-      : "none";
-
-  const s1pReadingProgressSession = (() => {
-    let pageObserver = null;
-    let readProgressVisiblePosts = new Map();
-    let readProgressLastVisibleRecord = null;
-    let readProgressFirstPostId = null;
-    let readProgressSaveTimeout = null;
-    let readProgressPersistTimeout = null;
-    let pendingThreadProgressWrites = {};
-    let readProgressContext = null;
-    let readProgressSaveDueAt = 0;
-    const READ_PROGRESS_STAGE_OBSERVER_READY = "observer_initialized";
-    const READ_PROGRESS_STAGE_CANDIDATE_PENDING = "candidate_pending";
-    const READ_PROGRESS_STAGE_READING_CONFIRMED = "reading_confirmed";
-    const READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE = "visible_stable";
-    const READ_PROGRESS_SAVE_REASON_USER_INTERACTION = "user_interaction";
-    const READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH =
-      "visibility_hidden_flush";
-    const READ_PROGRESS_SAVE_REASON_PAGEHIDE_FLUSH = "pagehide_flush";
-    const READ_PROGRESS_SAVE_REASON_BEFOREUNLOAD_FLUSH =
-      "beforeunload_flush";
-    const createReadProgressTrackingState = () => {
-      const now = Date.now();
-      return {
-        stage: READ_PROGRESS_STAGE_OBSERVER_READY,
-        startedAt: now,
-        startupSummarySessionKey: "",
-        visibleSince: document.visibilityState === "visible" ? now : 0,
-        initiatedWhileHidden: document.visibilityState !== "visible",
-        passiveBackgroundOpened: false,
-        backgroundOpenSessionId: "",
-        firstCandidateAt: 0,
-        hasConfirmedVisiblePost: false,
-        hasConfirmedReading: false,
-        confirmationReason: "",
-        confirmedAt: 0,
-        lastInteractionAt: 0,
-        lastInteractionType: "",
-        pendingSaveReason: "",
-        pendingSaveScheduledAt: 0,
-        pendingPersistDueAt: 0,
-        lastPersistedAt: 0,
-        lastPersistedProvenance: null,
-        lastPersistedWasInitializationNoise: false,
-      };
-    };
-    let readProgressTrackingState = createReadProgressTrackingState();
-    const resetReadProgressTrackingState = () => {
-      readProgressTrackingState = createReadProgressTrackingState();
-      readProgressSaveDueAt = 0;
-    };
-    const clearReadProgressSaveTimer = () => {
-      if (readProgressSaveTimeout) {
-        clearTimeout(readProgressSaveTimeout);
-        readProgressSaveTimeout = null;
-      }
-      readProgressSaveDueAt = 0;
-      if (readProgressTrackingState) {
-        readProgressTrackingState.pendingSaveReason = "";
-        readProgressTrackingState.pendingSaveScheduledAt = 0;
-      }
-    };
-    const clearReadProgressPersistTimer = () => {
-      if (readProgressPersistTimeout) {
-        clearTimeout(readProgressPersistTimeout);
-        readProgressPersistTimeout = null;
-      }
-      if (readProgressTrackingState) {
-        readProgressTrackingState.pendingPersistDueAt = 0;
-      }
-    };
-    const getReadProgressProbeGuardState = () => {
-      const now = Date.now();
-      const pendingWriteCount = Object.keys(pendingThreadProgressWrites).length;
-      return {
-        stage:
-          readProgressTrackingState?.stage || READ_PROGRESS_STAGE_OBSERVER_READY,
-        hasPendingWrite: Boolean(
-          readProgressSaveTimeout ||
-            readProgressPersistTimeout ||
-            pendingWriteCount > 0
-        ),
-        hasPendingSaveTimer: Boolean(readProgressSaveTimeout),
-        pendingSaveDueAt: readProgressSaveDueAt,
-        pendingSaveReason: readProgressTrackingState?.pendingSaveReason || "",
-        pendingSaveScheduledAt:
-          Number(readProgressTrackingState?.pendingSaveScheduledAt) || 0,
-        hasPendingPersist: Boolean(readProgressPersistTimeout || pendingWriteCount > 0),
-        pendingPersistDueAt: Number(readProgressTrackingState?.pendingPersistDueAt) || 0,
-        isInSyncDebounceWindow: getReadProgressSyncDebounceDueAt() > now,
-        syncDebounceDueAt: getReadProgressSyncDebounceDueAt(),
-        syncDebounceReason: getReadProgressSyncDebounceReason() || "",
-        hasConfirmedVisiblePost:
-          readProgressTrackingState?.hasConfirmedVisiblePost === true,
-        hasConfirmedReading: readProgressTrackingState?.hasConfirmedReading === true,
-        initiatedWhileHidden: readProgressTrackingState?.initiatedWhileHidden === true,
-        passiveBackgroundOpened:
-          readProgressTrackingState?.passiveBackgroundOpened === true,
-        lastPersistedAt: Number(readProgressTrackingState?.lastPersistedAt) || 0,
-        lastPersistWasInitializationNoise:
-          readProgressTrackingState?.lastPersistedWasInitializationNoise === true,
-        lastPersistedProvenance: isObjectRecord(
-          readProgressTrackingState?.lastPersistedProvenance
-        )
-          ? { ...readProgressTrackingState.lastPersistedProvenance }
-          : null,
-      };
-    };
-    const buildReadProgressStartupSummarySessionKey = ({
-      threadId = "",
-      page = "",
-    } = {}) => {
-      const normalizedTabId =
-        normalizeSyncDiagnosticText(SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID, 80) ||
-        "tab";
-      const normalizedThreadId =
-        normalizeNumericId(threadId || readProgressContext?.threadId) || "no_thread";
-      const normalizedPage =
-        normalizeSyncDiagnosticText(page || readProgressContext?.currentPage, 24) ||
-        "no_page";
-      const startedAt = Math.max(
-        0,
-        Math.floor(Number(readProgressTrackingState?.startedAt) || 0)
-      );
-      return startedAt
-        ? `${normalizedTabId}:${normalizedThreadId}:${normalizedPage}:${startedAt}`
-        : "";
-    };
-    const buildReadProgressStartupSummaryPatch = (
-      patch = {},
-      { eventType = "" } = {}
-    ) => {
-      const source = sanitizeRecordObject(patch);
-      const sessionKey =
-        normalizeSyncDiagnosticText(source.sessionKey, 180) ||
-        normalizeSyncDiagnosticText(
-          readProgressTrackingState?.startupSummarySessionKey,
-          180
-        ) ||
-        buildReadProgressStartupSummarySessionKey({
-          threadId: source.threadId,
-          page: source.page,
-        });
-      if (!sessionKey) {
-        return null;
-      }
-      return {
-        ...source,
-        sessionKey,
-        tabId:
-          normalizeSyncDiagnosticText(source.tabId, 80) ||
-          normalizeSyncDiagnosticText(SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID, 80),
-        threadId:
-          normalizeNumericId(source.threadId) ||
-          normalizeNumericId(readProgressContext?.threadId) ||
-          "",
-        page:
-          normalizeSyncDiagnosticText(source.page, 24) ||
-          normalizeSyncDiagnosticText(readProgressContext?.currentPage, 24) ||
-          "",
-        startedAt: Math.max(
-          0,
-          Math.floor(
-            Number(source.startedAt) ||
-              Number(readProgressTrackingState?.startedAt) ||
-              0
-          )
-        ),
-        updatedAt: Math.max(
-          0,
-          Math.floor(Number(source.updatedAt) || Date.now())
-        ),
-        initiatedWhileHidden:
-          source.initiatedWhileHidden === true ||
-          readProgressTrackingState?.initiatedWhileHidden === true,
-        passiveBackgroundOpened:
-          source.passiveBackgroundOpened === true ||
-          readProgressTrackingState?.passiveBackgroundOpened === true,
-        lastEventType:
-          normalizeSyncDiagnosticText(source.lastEventType, 80) ||
-          normalizeSyncDiagnosticText(eventType, 80),
-      };
-    };
-    const recordReadProgressTrackingDebugEvent = (
-      eventType,
-      detail = "",
-      options = {}
-    ) => {
-      const stage = readProgressTrackingState?.stage || READ_PROGRESS_STAGE_OBSERVER_READY;
-      const initHidden = readProgressTrackingState?.initiatedWhileHidden === true
-        ? "yes"
-        : "no";
-      const passiveBackground =
-        readProgressTrackingState?.passiveBackgroundOpened === true ? "yes" : "no";
-      const normalizedDetail = String(detail || "").trim();
-      const detailParts = normalizedDetail ? [normalizedDetail] : [];
-      detailParts.push(`stage=${stage}`);
-      detailParts.push(`initHidden=${initHidden}`);
-      detailParts.push(`passiveBg=${passiveBackground}`);
-      const startupSummaryPatch = Object.prototype.hasOwnProperty.call(
-        options,
-        "startupSummaryPatch"
-      )
-        ? buildReadProgressStartupSummaryPatch(options.startupSummaryPatch, {
-            eventType,
-          })
-        : null;
-      recordReadProgressDebugEvent(eventType, {
-        ...options,
-        threadId: options.threadId || readProgressContext?.threadId || "",
-        startupSummaryPatch,
-        hadConfirmedVisiblePost:
-          Object.prototype.hasOwnProperty.call(
-            options,
-            "hadConfirmedVisiblePost"
-          )
-            ? options.hadConfirmedVisiblePost
-            : readProgressTrackingState?.hasConfirmedVisiblePost === true,
-        detail: detailParts.join(", "),
-      });
-    };
-    const refreshReadProgressFirstPostId = () => {
-      const firstPostTable = document.querySelector('#postlist table[id^="pid"]');
-      readProgressFirstPostId = getPostIdFromPostTable(firstPostTable);
-      return readProgressFirstPostId;
-    };
-    const markReadProgressVisibleRecord = (record) => {
-      if (!isValidReadProgressRecord(record)) {
-        return;
-      }
-      const isFirstCandidate = !readProgressTrackingState.firstCandidateAt;
-      if (isFirstCandidate) {
-        readProgressTrackingState.firstCandidateAt = Date.now();
-      }
-      readProgressTrackingState.hasConfirmedVisiblePost = true;
-      if (!readProgressTrackingState.hasConfirmedReading) {
-        readProgressTrackingState.stage = READ_PROGRESS_STAGE_CANDIDATE_PENDING;
-      }
-      if (isFirstCandidate) {
-        recordReadProgressTrackingDebugEvent(
-          "rp_candidate_visible",
-          `candidate=${formatReadProgressDebugCandidateRecord(record)}`,
-          {
-            startupSummaryPatch: {
-              firstVisibleCandidate: formatReadProgressDebugCandidateRecord(record),
-              firstVisibleCandidateAt:
-                Number(readProgressTrackingState.firstCandidateAt) || Date.now(),
-            },
-          }
-        );
-      }
-    };
-    const resolveReadProgressCandidateRecord = () => {
-      let maxFloor = 0;
-      let finalPostId = null;
-      readProgressVisiblePosts.forEach((floor, postId) => {
-        if (floor > maxFloor) {
-          maxFloor = floor;
-          finalPostId = postId;
-        }
-      });
-
-      if (finalPostId && maxFloor > 0) {
-        return { postId: finalPostId, floor: maxFloor };
-      }
-
-      if (isValidReadProgressRecord(readProgressLastVisibleRecord)) {
-        return {
-          postId: readProgressLastVisibleRecord.postId,
-          floor: readProgressLastVisibleRecord.floor,
-        };
-      }
-      return null;
-    };
-    const updateThreadProgress = (
-      threadId,
-      postId,
-      page,
-      lastReadFloor,
-      provenanceOptions = {}
-    ) => {
-      if (!postId || !page || !lastReadFloor) return;
-
-      const nextPageNumber = parseInt(page, 10);
-      const nextFloorNumber = parseInt(lastReadFloor, 10);
-      if (
-        !Number.isFinite(nextPageNumber) ||
-        nextPageNumber <= 0 ||
-        !Number.isFinite(nextFloorNumber) ||
-        nextFloorNumber <= 0
-      ) {
-        return;
-      }
-
-      const pendingProgress = pendingThreadProgressWrites[threadId] || null;
-      const currentProgress = pendingProgress || getReadProgress()[threadId];
-      if (
-        !shouldAdvanceThreadProgress(currentProgress, nextPageNumber, nextFloorNumber)
-      ) {
-        recordReadProgressTrackingDebugEvent(
-          "rp_queue_skipped_not_newer",
-          `page=${nextPageNumber}, floor=${nextFloorNumber}`
-        );
-        return;
-      }
-
-      const createdAt = Date.now();
-      pendingThreadProgressWrites[threadId] = {
-        postId: String(postId),
-        page: String(nextPageNumber),
-        timestamp: createdAt,
-        lastReadFloor: String(nextFloorNumber),
-        provenance: buildReadProgressProvenance(String(threadId), String(nextPageNumber), {
-          ...provenanceOptions,
-          createdAt,
-        }),
-      };
-      recordReadProgressTrackingDebugEvent(
-        "rp_queue_write",
-        `page=${nextPageNumber}, floor=${nextFloorNumber}, reason=${pendingThreadProgressWrites[threadId].provenance?.saveReason || "unknown"}`,
-        {
-          startupSummaryPatch: {
-            queuedWrite: true,
-            queuedWriteAt: createdAt,
-          },
-        }
-      );
-      schedulePendingThreadProgressPersist();
-    };
-    const flushPendingThreadProgressWrites = ({ suppressSyncTrigger = false } = {}) => {
-      clearReadProgressPersistTimer();
-
-      const pendingThreadIds = Object.keys(pendingThreadProgressWrites);
-      if (pendingThreadIds.length === 0) {
-        return false;
-      }
-
-      const progress = { ...getReadProgress() };
-      let hasChanges = false;
-      let appliedWriteCount = 0;
-      let lastPersistedProvenance = null;
-
-      pendingThreadIds.forEach((threadId) => {
-        const pendingRecord = pendingThreadProgressWrites[threadId];
-        if (!pendingRecord) return;
-
-        const pendingPageNumber = parseInt(pendingRecord.page, 10);
-        const pendingFloorNumber = parseInt(pendingRecord.lastReadFloor, 10);
-        if (
-          !Number.isFinite(pendingPageNumber) ||
-          pendingPageNumber <= 0 ||
-          !Number.isFinite(pendingFloorNumber) ||
-          pendingFloorNumber <= 0
-        ) {
-          return;
-        }
-
-        const currentProgress = progress[threadId];
-        if (
-          !shouldAdvanceThreadProgress(
-            currentProgress,
-            pendingPageNumber,
-            pendingFloorNumber
-          )
-        ) {
-          return;
-        }
-
-        progress[threadId] = pendingRecord;
-        hasChanges = true;
-        appliedWriteCount += 1;
-        lastPersistedProvenance = isObjectRecord(pendingRecord.provenance)
-          ? { ...pendingRecord.provenance }
-          : null;
-      });
-
-      pendingThreadProgressWrites = {};
-
-      if (hasChanges) {
-        recordReadProgressTrackingDebugEvent(
-          "rp_persist_flush",
-          `writes=${appliedWriteCount}, suppressSync=${suppressSyncTrigger ? "yes" : "no"}, provenance=${lastPersistedProvenance?.saveReason || "unknown"}`
-        );
-        saveReadProgress(progress, suppressSyncTrigger);
-        if (readProgressTrackingState) {
-          readProgressTrackingState.lastPersistedAt = Date.now();
-          readProgressTrackingState.lastPersistedProvenance = lastPersistedProvenance;
-          readProgressTrackingState.lastPersistedWasInitializationNoise =
-            lastPersistedProvenance?.saveKind === "initialization_noise";
-        }
-        return true;
-      }
-      return false;
-    };
-    const schedulePendingThreadProgressPersist = () => {
-      if (readProgressPersistTimeout) return;
-      // LAN 传输下没有 GitHub 频率压力，落盘去抖降到 1s，让进度更快进入推送链路；
-      // 关闭 LAN 时保持原有 5s，行为不变。
-      const persistDebounceMs = isLanSyncTransportActive()
-        ? READ_PROGRESS_PERSIST_DEBOUNCE_LAN_MS
-        : READ_PROGRESS_PERSIST_DEBOUNCE_MS;
-      if (readProgressTrackingState) {
-        readProgressTrackingState.pendingPersistDueAt =
-          Date.now() + persistDebounceMs;
-      }
-      recordReadProgressTrackingDebugEvent(
-        "rp_persist_scheduled",
-        `dueIn=${persistDebounceMs}ms`
-      );
-      readProgressPersistTimeout = setTimeout(() => {
-        readProgressPersistTimeout = null;
-        if (readProgressTrackingState) {
-          readProgressTrackingState.pendingPersistDueAt = 0;
-        }
-        flushPendingThreadProgressWrites();
-      }, persistDebounceMs);
-    };
-    const isReadProgressInteractionTarget = (target) =>
-      target instanceof Element &&
-      Boolean(
-        target.closest(
-          "input, textarea, select, [contenteditable=''], [contenteditable='true']"
-        )
-      );
-    const markReadProgressReadingConfirmed = (reason) => {
-      if (!readProgressTrackingState) {
-        resetReadProgressTrackingState();
-      }
-      if (!readProgressTrackingState.hasConfirmedReading) {
-        readProgressTrackingState.hasConfirmedReading = true;
-        readProgressTrackingState.confirmedAt = Date.now();
-      }
-      readProgressTrackingState.confirmationReason =
-        normalizeReadProgressSaveReason(reason) ||
-        READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE;
-      readProgressTrackingState.stage = READ_PROGRESS_STAGE_READING_CONFIRMED;
-      recordReadProgressTrackingDebugEvent(
-        "rp_reading_confirmed",
-        `reason=${readProgressTrackingState.confirmationReason}`,
-        {
-          confirmationReason: readProgressTrackingState.confirmationReason,
-          confirmationTimestamp: readProgressTrackingState.confirmedAt,
-          startupSummaryPatch: {
-            firstConfirmationReason: readProgressTrackingState.confirmationReason,
-            firstConfirmationAt: readProgressTrackingState.confirmedAt,
-          },
-        }
-      );
-    };
-    const requiresExplicitInteractionForReadProgressConfirmation = () =>
-      Boolean(
-        readProgressTrackingState?.initiatedWhileHidden === true ||
-          readProgressTrackingState?.passiveBackgroundOpened === true
-      );
-    const hasFocusedReadProgressSession = () =>
-      typeof document.hasFocus === "function" ? document.hasFocus() === true : false;
-    const resolveReadProgressConfirmationReason = (preferredReason = "") => {
-      if (!readProgressTrackingState?.hasConfirmedVisiblePost) {
-        return "";
-      }
-      const normalizedPreferredReason =
-        normalizeReadProgressSaveReason(preferredReason);
-      const requiresExplicitInteraction =
-        requiresExplicitInteractionForReadProgressConfirmation();
-      const visibleSince = Number(readProgressTrackingState.visibleSince) || 0;
-      const hasStableVisibleWindow =
-        document.visibilityState === "visible" &&
-        visibleSince > 0 &&
-        Date.now() - visibleSince >= READ_PROGRESS_CONFIRM_VISIBLE_MS;
-      if (requiresExplicitInteraction) {
-        if (
-          (
-            readProgressTrackingState.lastInteractionAt > 0 ||
-            hasFocusedReadProgressSession()
-          ) &&
-          hasStableVisibleWindow
-        ) {
-          return readProgressTrackingState.lastInteractionAt > 0
-            ? READ_PROGRESS_SAVE_REASON_USER_INTERACTION
-            : READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE;
-        }
-        return "";
-      }
-      if (
-        normalizedPreferredReason === READ_PROGRESS_SAVE_REASON_USER_INTERACTION &&
-        readProgressTrackingState.lastInteractionAt > 0
-      ) {
-        return normalizedPreferredReason;
-      }
-      if (readProgressTrackingState.lastInteractionAt > 0) {
-        return READ_PROGRESS_SAVE_REASON_USER_INTERACTION;
-      }
-      if (hasStableVisibleWindow) {
-        return READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE;
-      }
-      return "";
-    };
-    const saveCurrentReadProgress = ({ reason = "" } = {}) => {
-      if (!readProgressContext) return;
-
-      const candidateRecord = resolveReadProgressCandidateRecord();
-      if (!candidateRecord) return;
-
-      const { postId: finalPostId, floor: maxFloor } = candidateRecord;
-      readProgressLastVisibleRecord = { postId: finalPostId, floor: maxFloor };
-
-      const normalizedReason = normalizeReadProgressSaveReason(reason);
-      const isFlushReason = normalizedReason.endsWith("_flush");
-      if (!readProgressTrackingState?.hasConfirmedReading) {
-        const confirmationReason =
-          resolveReadProgressConfirmationReason(normalizedReason);
-        if (!confirmationReason) {
-          const visibleSince = Number(readProgressTrackingState?.visibleSince) || 0;
-          const visibleForMs =
-            visibleSince > 0 ? Math.max(0, Date.now() - visibleSince) : 0;
-          recordReadProgressTrackingDebugEvent(
-            "rp_save_blocked",
-            `requested=${normalizedReason || "none"}, candidate=${formatReadProgressDebugCandidateRecord(candidateRecord)}, visibleFor=${visibleForMs}ms, lastInteraction=${readProgressTrackingState?.lastInteractionType || "none"}, requiresInteraction=${requiresExplicitInteractionForReadProgressConfirmation() ? "yes" : "no"}`
-          );
-          return;
-        }
-        markReadProgressReadingConfirmed(confirmationReason);
-      } else if (
-        document.visibilityState !== "visible" &&
-        !isFlushReason
-      ) {
-        recordReadProgressTrackingDebugEvent(
-          "rp_save_blocked_hidden",
-          `requested=${normalizedReason || "none"}, candidate=${formatReadProgressDebugCandidateRecord(candidateRecord)}`
-        );
-        return;
-      }
-
-      const effectiveSaveReason = isFlushReason
-        ? normalizedReason
-        : readProgressTrackingState.confirmationReason ||
-          READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE;
-
-      if (
-        document.visibilityState === "visible" &&
-        getSettings().showReadIndicator
-      ) {
-        updateReadIndicatorUI(finalPostId);
-      }
-      updateThreadProgress(
-        readProgressContext.threadId,
-        finalPostId,
-        readProgressContext.currentPage,
-        maxFloor,
-        {
-          saveReason: effectiveSaveReason,
-          documentVisibilityState: document.visibilityState,
-          hadConfirmedVisiblePost:
-            readProgressTrackingState.hasConfirmedVisiblePost === true,
-          initiatedWhileHidden:
-            readProgressTrackingState.initiatedWhileHidden === true,
-        }
-      );
-    };
-    const flushReadProgressSave = ({
-      reason = READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH,
-      allowSessionFinalize = false,
-    } = {}) => {
-      clearReadProgressSaveTimer();
-      if (allowSessionFinalize) {
-        saveCurrentReadProgress({ reason });
-      }
-      flushPendingThreadProgressWrites();
-    };
-    const handleLifecycle = ({ phase = "", event = null } = {}) => {
-      const hasTrackingContext = Boolean(readProgressContext || pageObserver);
-      if (phase === "hidden") {
-        if (hasTrackingContext) {
-          handleReadProgressVisibilityChange();
-        } else {
-          flushReadProgressSave({
-            reason: READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH,
-            allowSessionFinalize: true,
-          });
-        }
-        return {
-          status: "completed",
-          reason: READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH,
-        };
-      }
-      if (phase === "visible") {
-        if (!hasTrackingContext) {
-          return { status: "skipped", reason: "no_tracking_context" };
-        }
-        handleReadProgressVisibilityChange();
-        return { status: "completed", reason: "visibility_visible" };
-      }
-      if (phase === "pageshow") {
-        if (!hasTrackingContext) {
-          return { status: "skipped", reason: "no_tracking_context" };
-        }
-        handleReadProgressPageShowForDebug(event);
-        return { status: "completed", reason: "pageshow" };
-      }
-      if (!["pagehide", "beforeunload"].includes(phase)) {
-        return { status: "skipped", reason: "unsupported_phase" };
-      }
-      const reason =
-        phase === "pagehide"
-          ? READ_PROGRESS_SAVE_REASON_PAGEHIDE_FLUSH
-          : phase === "beforeunload"
-            ? READ_PROGRESS_SAVE_REASON_BEFOREUNLOAD_FLUSH
-            : READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH;
-      flushReadProgressSave({
-        reason,
-        allowSessionFinalize: true,
-      });
-      return { status: "completed", reason };
-    };
-    const scheduleReadProgressSave = (reason = READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE) => {
-      if (!readProgressContext) {
-        return;
-      }
-      const candidateRecord = resolveReadProgressCandidateRecord();
-      if (document.visibilityState !== "visible") {
-        if (candidateRecord) {
-          recordReadProgressTrackingDebugEvent(
-            "rp_save_schedule_skipped_hidden",
-            `requested=${normalizeReadProgressSaveReason(reason) || READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE}, candidate=${formatReadProgressDebugCandidateRecord(candidateRecord)}`
-          );
-        }
-        return;
-      }
-      if (!candidateRecord) {
-        return;
-      }
-      clearReadProgressSaveTimer();
-      const normalizedReason =
-        normalizeReadProgressSaveReason(reason) ||
-        READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE;
-      const dueAt = Date.now() + READ_PROGRESS_CONFIRM_VISIBLE_MS;
-      readProgressSaveDueAt = dueAt;
-      if (readProgressTrackingState) {
-        readProgressTrackingState.pendingSaveReason = normalizedReason;
-        readProgressTrackingState.pendingSaveScheduledAt = Date.now();
-      }
-      recordReadProgressTrackingDebugEvent(
-        "rp_save_scheduled",
-        `reason=${normalizedReason}, candidate=${formatReadProgressDebugCandidateRecord(candidateRecord)}, dueIn=${READ_PROGRESS_CONFIRM_VISIBLE_MS}ms`
-      );
-      readProgressSaveTimeout = setTimeout(() => {
-        readProgressSaveTimeout = null;
-        readProgressSaveDueAt = 0;
-        if (readProgressTrackingState) {
-          readProgressTrackingState.pendingSaveScheduledAt = 0;
-        }
-        saveCurrentReadProgress({ reason: normalizedReason });
-      }, READ_PROGRESS_CONFIRM_VISIBLE_MS);
-    };
-    const handleReadProgressUserInteraction = (interactionType) => {
-      if (!readProgressContext || document.visibilityState !== "visible") {
-        return;
-      }
-      if (!readProgressTrackingState) {
-        resetReadProgressTrackingState();
-      }
-      readProgressTrackingState.lastInteractionAt = Date.now();
-      readProgressTrackingState.lastInteractionType = String(interactionType || "").trim();
-      recordReadProgressTrackingDebugEvent(
-        "rp_interaction",
-        `type=${readProgressTrackingState.lastInteractionType || "unknown"}`
-      );
-      if (resolveReadProgressCandidateRecord()) {
-        scheduleReadProgressSave(READ_PROGRESS_SAVE_REASON_USER_INTERACTION);
-      }
-    };
-    const handleReadProgressWheel = () => {
-      handleReadProgressUserInteraction("wheel");
-    };
-    const handleReadProgressTouchStart = () => {
-      handleReadProgressUserInteraction("touchstart");
-    };
-    const handleReadProgressKeydown = (event) => {
-      if (
-        !event ||
-        event.defaultPrevented ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        isReadProgressInteractionTarget(event.target) ||
-        !READ_PROGRESS_INTERACTION_CONFIRM_KEYS.has(event.key)
-      ) {
-        return;
-      }
-      handleReadProgressUserInteraction("keydown");
-    };
-    const handleReadProgressVisibilityChange = () => {
-      recordReadProgressTrackingDebugEvent(
-        "rp_visibilitychange",
-        `next=${document.visibilityState}`,
-        {
-          startupSummaryPatch: {
-            firstVisibilityChange: document.visibilityState,
-            firstVisibilityChangeAt: Date.now(),
-          },
-        }
-      );
-      if (document.visibilityState === "hidden") {
-        if (readProgressTrackingState) {
-          readProgressTrackingState.visibleSince = 0;
-        }
-        flushReadProgressSave({
-          reason: READ_PROGRESS_SAVE_REASON_VISIBILITY_HIDDEN_FLUSH,
-          allowSessionFinalize: true,
-        });
-        return;
-      }
-      if (!readProgressTrackingState) {
-        resetReadProgressTrackingState();
-      }
-      readProgressTrackingState.visibleSince = Date.now();
-      const candidateRecord = resolveReadProgressCandidateRecord();
-      if (candidateRecord) {
-        markReadProgressVisibleRecord(candidateRecord);
-        scheduleReadProgressSave(READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE);
-      }
-    };
-    const handleReadProgressPageShowForDebug = (event) => {
-      recordReadProgressTrackingDebugEvent(
-        "rp_pageshow",
-        `persisted=${event?.persisted === true ? "yes" : "no"}`,
-        {
-          startupSummaryPatch: {
-            firstPageshowKind: event?.persisted === true ? "persisted" : "normal",
-            firstPageshowAt: Date.now(),
-          },
-        }
-      );
-    };
-    const handleReadProgressWindowFocus = () => {
-      recordReadProgressTrackingDebugEvent("rp_focus", "", {
-        startupSummaryPatch: {
-          firstFocusAt: Date.now(),
-        },
-      });
-    };
-    const handleReadProgressWindowBlur = () => {
-      recordReadProgressTrackingDebugEvent("rp_blur");
-    };
-    const resetReadProgressObserver = ({
-      clearObservedMarkers = false,
-      flushPendingProgress = false,
-    } = {}) => {
-      if (flushPendingProgress) {
-        flushReadProgressSave({
-          reason: READ_PROGRESS_SAVE_REASON_PAGEHIDE_FLUSH,
-          allowSessionFinalize: true,
-        });
-      } else {
-        clearReadProgressSaveTimer();
-        clearReadProgressPersistTimer();
-        pendingThreadProgressWrites = {};
-      }
-      if (pageObserver) {
-        pageObserver.disconnect();
-        pageObserver = null;
-      }
-      readProgressVisiblePosts.clear();
-      readProgressLastVisibleRecord = null;
-      readProgressFirstPostId = null;
-      readProgressContext = null;
-      resetReadProgressTrackingState();
-      window.removeEventListener("focus", handleReadProgressWindowFocus);
-      window.removeEventListener("blur", handleReadProgressWindowBlur);
-      document.removeEventListener("wheel", handleReadProgressWheel);
-      document.removeEventListener("touchstart", handleReadProgressTouchStart);
-      document.removeEventListener("keydown", handleReadProgressKeydown);
-      if (clearObservedMarkers) {
-        s1pReadProgressObserverStats.observeCalls = 0;
-        s1pReadProgressObserverStats.callbacks = 0;
-        s1pReadProgressObserverStats.parseFailures = 0;
-        document
-          .querySelectorAll('table[id^="pid"][data-s1p-observed]')
-          .forEach((el) => {
-            el.removeAttribute("data-s1p-observed");
-          });
-      }
-    };
-    const trackReadProgressInThread = (postTables = null) => {
-      const settings = getSettings();
-      const postListElement = document.getElementById("postlist");
-      if (
-        settings.enableGeneralSettings !== true ||
-        settings.enableReadProgress !== true ||
-        !postListElement
-      ) {
-        if (
-          pageObserver ||
-          readProgressSaveTimeout ||
-          readProgressPersistTimeout ||
-          readProgressContext ||
-          Object.keys(pendingThreadProgressWrites).length > 0
-        ) {
-          resetReadProgressObserver({
-            clearObservedMarkers: true,
-            flushPendingProgress: true,
-          });
-        }
-        return;
-      }
-
-      let threadId = null;
-      const threadIdMatch = window.location.href.match(/thread-(\d+)-/);
-      if (threadIdMatch) {
-        threadId = threadIdMatch[1];
-      } else {
-        const params = new URLSearchParams(window.location.search);
-        threadId = params.get("tid") || params.get("ptid");
-      }
-      if (!threadId) {
-        const tidInput = document.querySelector('input[name="tid"]#tid');
-        if (tidInput) {
-          threadId = tidInput.value;
-        }
-      }
-      if (!threadId) return;
-
-      let currentPage = "1";
-      const threadPageMatch = window.location.href.match(/thread-\d+-(\d+)-/);
-      const params = new URLSearchParams(window.location.search);
-      if (threadPageMatch) {
-        currentPage = threadPageMatch[1];
-      } else if (params.has("page")) {
-        currentPage = params.get("page");
-      } else {
-        const currentPageElement = document.querySelector("div.pg strong");
-        if (currentPageElement && !isNaN(currentPageElement.textContent.trim())) {
-          currentPage = currentPageElement.textContent.trim();
-        }
-      }
-
-      const hasContextChanged =
-        !readProgressContext ||
-        readProgressContext.threadId !== threadId ||
-        readProgressContext.currentPage !== currentPage;
-      if (hasContextChanged) {
-        readProgressVisiblePosts.clear();
-        readProgressLastVisibleRecord = null;
-        readProgressFirstPostId = null;
-        clearReadProgressSaveTimer();
-        resetReadProgressTrackingState();
-      }
-      readProgressContext = { threadId, currentPage };
-      if (readProgressTrackingState) {
-        readProgressTrackingState.startupSummarySessionKey =
-          buildReadProgressStartupSummarySessionKey({
-            threadId,
-            page: currentPage,
-          });
-      }
-      let backgroundOpenHint = null;
-      if (hasContextChanged) {
-        backgroundOpenHint = consumeBackgroundOpenThreadHint({
-          threadId,
-          page: currentPage,
-        });
-        if (backgroundOpenHint && readProgressTrackingState) {
-          readProgressTrackingState.passiveBackgroundOpened = true;
-          readProgressTrackingState.backgroundOpenSessionId =
-            backgroundOpenHint.sessionId || "";
-        }
-      }
-      refreshReadProgressFirstPostId();
-      const initialVisibility = document.visibilityState;
-      const initialHasFocus =
-        typeof document.hasFocus === "function" ? document.hasFocus() : null;
-      const readProgressContextDebugOptions = hasContextChanged
-        ? {
-            startupSnapshot: `page=${currentPage}, vis=${initialVisibility}, focus=${initialHasFocus === true ? "yes" : initialHasFocus === false ? "no" : "unknown"}`,
-            startupSummaryPatch: {
-              initialVisibility,
-              initialFocus: initialHasFocus,
-              page: currentPage,
-              startedAt: Number(readProgressTrackingState?.startedAt) || Date.now(),
-              passiveBackgroundOpened:
-                readProgressTrackingState?.passiveBackgroundOpened === true,
-            },
-          }
-        : {};
-      recordReadProgressTrackingDebugEvent(
-        hasContextChanged ? "rp_context_init" : "rp_context_refresh",
-        `page=${currentPage}, initVisibility=${initialVisibility}, hasFocus=${initialHasFocus === true ? "yes" : initialHasFocus === false ? "no" : "unknown"}`,
-        readProgressContextDebugOptions
-      );
-
-      // --- [核心修改] 确保 pageObserver 只初始化一次，并能监控后续新增的元素 ---
-      if (!pageObserver) {
-        recordReadProgressTrackingDebugEvent("rp_observer_bound");
-        pageObserver = new IntersectionObserver(
-          (entries) => {
-            s1pReadProgressObserverStats.callbacks += 1;
-            entries.forEach((entry) => {
-              const record = getReadProgressRecordFromPostTable(entry.target, {
-                fallbackToFirstPostFloor: true,
-                firstPostIdHint: readProgressFirstPostId,
-              });
-              const postId = record?.postId || getPostIdFromPostTable(entry.target);
-              if (!postId) {
-                return;
-              }
-              if (entry.isIntersecting && !record) {
-                s1pReadProgressObserverStats.parseFailures += 1;
-              }
-              if (entry.isIntersecting) {
-                if (record && record.floor > 0) {
-                  readProgressVisiblePosts.set(postId, record.floor);
-                  // 记录最近一次进入可见范围的楼层，用于可见集合暂时为空时的兜底。
-                  readProgressLastVisibleRecord = {
-                    postId: record.postId,
-                    floor: record.floor,
-                  };
-                  if (document.visibilityState === "visible") {
-                    markReadProgressVisibleRecord(record);
-                  }
-                } else {
-                  readProgressVisiblePosts.delete(postId);
-                }
-              } else {
-                readProgressVisiblePosts.delete(postId);
-              }
-            });
-            scheduleReadProgressSave(READ_PROGRESS_SAVE_REASON_VISIBLE_STABLE);
-          },
-          { threshold: 0.3 }
-        );
-
-        window.removeEventListener("focus", handleReadProgressWindowFocus);
-        window.removeEventListener("blur", handleReadProgressWindowBlur);
-        document.removeEventListener("wheel", handleReadProgressWheel);
-        document.removeEventListener("touchstart", handleReadProgressTouchStart);
-        document.removeEventListener("keydown", handleReadProgressKeydown);
-        window.addEventListener("focus", handleReadProgressWindowFocus);
-        window.addEventListener("blur", handleReadProgressWindowBlur);
-        document.addEventListener("wheel", handleReadProgressWheel, { passive: true });
-        document.addEventListener("touchstart", handleReadProgressTouchStart, {
-          passive: true,
-        });
-        document.addEventListener("keydown", handleReadProgressKeydown);
-      }
-
-      const scopedRoots = normalizeScopeRoots(postTables);
-      const targetPostTables =
-        scopedRoots === null
-          ? Array.from(document.querySelectorAll('table[id^="pid"]'))
-          : collectNodesByScope(scopedRoots, 'table[id^="pid"]');
-
-      // [新增] 每次函数运行时（包括页面动态变化后），都检查并添加未被监控的帖子
-      targetPostTables.forEach((el) => {
-        // 使用一个自定义属性来避免重复添加监控
-        if (!el.dataset.s1pObserved) {
-          s1pReadProgressObserverStats.observeCalls += 1;
-          pageObserver.observe(el);
-          el.dataset.s1pObserved = "true";
-        }
-      });
-    };
-
-    const discard = (threadId) => {
-      const normalizedThreadId = normalizeNumericId(threadId);
-      if (
-        !normalizedThreadId ||
-        !Object.prototype.hasOwnProperty.call(
-          pendingThreadProgressWrites,
-          normalizedThreadId
-        )
-      ) {
-        return false;
-      }
-      delete pendingThreadProgressWrites[normalizedThreadId];
-      return true;
-    };
-    const readState = () => ({
-      active: Boolean(readProgressContext || pageObserver),
-      context: readProgressContext ? { ...readProgressContext } : null,
-      guard: getReadProgressProbeGuardState(),
-    });
-    const recordLocalMutation = ({ phase = "", triggerSync = true } = {}) => {
-      const eventTimestamp = Date.now();
-      recordReadProgressDebugEvent("rp_last_modified", {
-        detail: `phase=${phase}, triggerSync=${triggerSync ? "yes" : "no"}, pendingReason=${triggerSync ? "read_progress" : "timestamp_only"}`,
-        timestamp: eventTimestamp,
-        threadId: readProgressContext?.threadId || "",
-        hadConfirmedVisiblePost:
-          readProgressTrackingState?.hasConfirmedVisiblePost === true,
-        startupSummaryPatch: buildReadProgressStartupSummaryPatch(
-          {
-            lastModifiedTriggered: true,
-            lastModifiedAt: eventTimestamp,
-            updatedAt: eventTimestamp,
-          },
-          { eventType: "rp_last_modified" }
-        ),
-      });
-    };
-
-    return Object.freeze({
-      attach: trackReadProgressInThread,
-      discard,
-      handleLifecycle,
-      readState,
-      recordLocalMutation,
-      reset: resetReadProgressObserver,
-    });
-  })();
-
-  registerSyncLifecycleLocalMutationFinalizer(
-    "read_progress",
-    (input) => s1pReadingProgressSession.handleLifecycle(input)
-  );
-
-
-  const resetAuthiLayoutState = (authiDiv) => {
-    if (!authiDiv) return;
-
-    authiDiv.classList.remove("s1p-authi-layout");
-
-    const piContainer = authiDiv.closest(".pi");
-    if (!piContainer) return;
-
-    piContainer.classList.remove("s1p-authi-layout");
-
-    const spacer = piContainer.querySelector(".s1p-layout-spacer");
-    if (spacer) {
-      spacer.remove();
-    }
-
-    const floorNumberEl = piContainer.querySelector("strong.s1p-layout-ready");
-    if (floorNumberEl) {
-      floorNumberEl.classList.remove("s1p-layout-ready");
-    }
-  };
-
-  const detachAuthiContainer = (container) => {
-    if (!container) return;
-
-    const parent = container.parentElement;
-    const authiDiv = container.querySelector(".authi");
-    if (authiDiv && parent) {
-      const actionsWrapper = container.querySelector(".s1p-authi-actions-wrapper");
-      if (actionsWrapper) {
-        actionsWrapper.querySelectorAll("a:not(.s1p-authi-action)").forEach((link) => {
-          authiDiv.appendChild(link);
-        });
-      }
-      // 将原生 .authi 元素移回其原始位置（即总容器的前面）
-      parent.insertBefore(authiDiv, container);
-      resetAuthiLayoutState(authiDiv);
-    }
-    // 彻底移除脚本创建的总容器，这样里面的脚本按钮（.s1p-authi-actions-wrapper）也会一并被移除
-    container.remove();
-  };
-
-  const refreshAllAuthiActions = () => {
-    // 遍历每个由脚本创建的、用于包裹原生按钮和脚本按钮的总容器
-    document.querySelectorAll(".s1p-authi-container").forEach(detachAuthiContainer);
-
-    // 在完成彻底的清理后，重新调用主函数，根据当前最新的设置来添加按钮
-    addActionsToPostFooter();
-  };
-
-  const refreshSinglePostActions = (postId) => {
-    const postTable = getPostTableById(postId);
-    if (!postTable) return;
-
-    const container = postTable.querySelector(".s1p-authi-container");
-    detachAuthiContainer(container);
-    addActionsToSinglePost(postTable);
-  };
-
-  const createTagDeleteConfirmMenu = (anchorElement, tagOptionsAnchor) => {
-    // 清理任何已存在的确认菜单
-    const existingConfirmMenu = document.querySelector(
-      ".s1p-inline-confirm-menu[data-s1p-confirm-for-tag]"
-    );
-    if (existingConfirmMenu) {
-      if (
-        existingConfirmMenu.s1p_api &&
-        typeof existingConfirmMenu.s1p_api.destroy === "function"
-      ) {
-        existingConfirmMenu.s1p_api.destroy({ immediate: true });
-      } else {
-        existingConfirmMenu.remove();
-      }
-    }
-
-    const { userId, userName } = tagOptionsAnchor.dataset;
-
-    const menu = document.createElement("div");
-    menu.className = "s1p-options-menu s1p-inline-confirm-menu s1p-confirm-wrapper";
-    menu.dataset.s1pConfirmForTag = "true"; // 添加唯一标识
-    markAsPostToolbarPopup(menu);
-    menu.style.width = "max-content";
-
-    const content = buildConfirmationMarkup("确认删除？", {
-      actionLayout: "text-first",
-    });
-    menu.appendChild(content);
-    document.body.appendChild(menu);
-
-    const cancelBtn = menu.querySelector(".s1p-cancel");
-    const confirmBtn = menu.querySelector(".s1p-confirm");
-
-    // --- [修正] 智能定位 (修正垂直对齐逻辑) ---
-    const anchorRect = anchorElement.getBoundingClientRect();
-    const menuRect = menu.getBoundingClientRect();
-
-    // 直接将确认菜单的顶部与触发它的“删除标记”按钮的顶部对齐
-    const top = anchorRect.top + window.scrollY - 2;
-
-    let left;
-    const spaceOnRight = getS1pLayoutViewportWidth() - anchorRect.right;
-    const requiredSpace = menuRect.width + 10;
-
-    if (spaceOnRight >= requiredSpace) {
-      // 右侧定位: 在按钮右侧留出 10px 间距
-      left = anchorRect.right + window.scrollX + 8;
-    } else {
-      // [最终修正 V2] 左侧定位:
-      // 在理论值 17px 的基础上，增加 7px 的安全边距，总偏移量为 24px。
-      // 这足以覆盖浏览器渲染时产生的未知布局偏差。
-      left = anchorRect.left + window.scrollX - menuRect.width - 28;
-    }
-
-    if (left < window.scrollX) {
-      left = window.scrollX + 8;
-    }
-
-    menu.style.top = `${top}px`;
-    menu.style.left = `${left}px`;
-
-    // --- 交互逻辑 ---
-    let isClosing = false;
-    let bindDocumentClickTimer = null;
-    const optionsMenu = anchorElement.closest(".s1p-tag-options-menu");
-    const destroyConfirmMenu = ({ immediate = false } = {}) => {
-      if (isClosing) return;
-      isClosing = true;
-      if (bindDocumentClickTimer) {
-        clearTimeout(bindDocumentClickTimer);
-        bindDocumentClickTimer = null;
-      }
-      document.removeEventListener("click", closeAllMenusOnClick);
-      if (immediate) {
-        menu.remove();
-        return;
-      }
-      menu.classList.remove("visible");
-      setTimeout(() => menu.remove(), 200);
-    };
-
-    const closeAllMenus = () => {
-      destroyConfirmMenu();
-      if (optionsMenu) {
-        if (optionsMenu.s1p_api && typeof optionsMenu.s1p_api.destroy === "function") {
-          optionsMenu.s1p_api.destroy();
-        } else {
-          optionsMenu.remove();
-        }
-      }
-    };
-
-    const closeAllMenusOnClick = (e) => {
-      if (
-        !e.target.closest(
-          ".s1p-tag-options-menu, .s1p-inline-confirm-menu[data-s1p-confirm-for-tag]"
-        )
-      ) {
-        closeAllMenus();
-      }
-    };
-
-    menu.querySelector(".s1p-confirm").addEventListener("click", (e) => {
-      e.stopPropagation();
-      const tags = getUserTags();
-      delete tags[userId];
-      saveUserTags(tags);
-      refreshUserPostsOnPage(userId);
-      closeAllMenus();
-    });
-
-    menu.querySelector(".s1p-cancel").addEventListener("click", (e) => {
-      e.stopPropagation();
-      closeAllMenus();
-    });
-
-    menu.s1p_api = { destroy: destroyConfirmMenu };
-
-    // 让确认菜单也参与到主菜单的悬停逻辑中
-    if (optionsMenu && optionsMenu.s1p_api) {
-      menu.addEventListener("mouseenter", optionsMenu.s1p_api.cancelHideTimer);
-      menu.addEventListener("mouseleave", optionsMenu.s1p_api.startHideTimer);
-    }
-
-    // 添加全局点击监听器，用于在点击空白处时关闭所有菜单
-    bindDocumentClickTimer = setTimeout(() => {
-      bindDocumentClickTimer = null;
-      if (!isClosing) {
-        document.addEventListener("click", closeAllMenusOnClick);
-      }
-    }, 0);
-
-    // 动画入场
-    requestAnimationFrame(() => menu.classList.add("visible"));
-  };
-
-  const NATIVE_POST_EDIT_LINK_SELECTOR =
-    'a.editp, .pob a[href*="action=edit"], .po.hin a[href*="action=edit"], a[onclick*="showWindow"][onclick*="edit"]';
-
-  const createPostEditToolbarLink = (postTable) => {
-    const nativeEditLink = postTable.querySelector(NATIVE_POST_EDIT_LINK_SELECTOR);
-    if (!nativeEditLink) {
-      return null;
-    }
-    const editLink = nativeEditLink.cloneNode(true);
-    editLink.className =
-      "s1p-authi-action s1p-toolbar-icon-btn s1p-edit-post-in-authi s1p-has-tooltip";
-    setSanitizedIconHtml(editLink, TOOLBAR_ICONS.editPost);
-    editLink.dataset.fullTag = "编辑当前回复";
-    editLink.removeAttribute("id");
-    editLink.removeAttribute("title");
-    return editLink;
-  };
-
-  const createOptionsMenu = (anchorElement) => {
-    // 如果菜单已存在，则取消其隐藏计时器，防止因快速移入移出导致闪烁
-    const existingMenu = document.querySelector(".s1p-tag-options-menu");
-    if (existingMenu) {
-      if (existingMenu.__s1pAnchorElement === anchorElement) {
-        if (existingMenu.s1p_api) existingMenu.s1p_api.cancelHideTimer();
-        return;
-      }
-      if (
-        existingMenu.s1p_api &&
-        typeof existingMenu.s1p_api.destroy === "function"
-      ) {
-        existingMenu.s1p_api.destroy();
-      } else {
-        existingMenu.remove();
-      }
-    }
-
-    // 打开用户标记二级菜单前，先清空其他类型的二级弹窗，避免叠窗。
-    dismissToolbarSecondaryPopups();
-
-    // 在创建新菜单前，清理所有可能残留的菜单
-    const existingConfirmMenu = document.querySelector(
-      ".s1p-inline-confirm-menu[data-s1p-confirm-for-tag]"
-    );
-    if (existingConfirmMenu) {
-      if (
-        existingConfirmMenu.s1p_api &&
-        typeof existingConfirmMenu.s1p_api.destroy === "function"
-      ) {
-        existingConfirmMenu.s1p_api.destroy({ immediate: true });
-      } else {
-        existingConfirmMenu.remove();
-      }
-    }
-
-    const { userId, userName } = anchorElement.dataset;
-    const menu = document.createElement("div");
-    menu.className = "s1p-tag-options-menu";
-    markAsPostToolbarPopup(menu);
-
-    const editBtn = document.createElement("button");
-    editBtn.dataset.action = "edit";
-    editBtn.textContent = "编辑标记";
-    menu.appendChild(editBtn);
-
-    const deleteBtn = document.createElement("button");
-    deleteBtn.dataset.action = "delete";
-    deleteBtn.className = "s1p-delete";
-    deleteBtn.textContent = "删除标记";
-    menu.appendChild(deleteBtn);
-
-    document.body.appendChild(menu);
-
-    // --- 悬停与计时器逻辑 ---
-    let hideTimeout;
-    let isMenuClosed = false;
-    const detachHoverListeners = () => {
-      anchorElement.removeEventListener("mouseleave", startHideTimer);
-      menu.removeEventListener("mouseenter", cancelHideTimer);
-      menu.removeEventListener("mouseleave", startHideTimer);
-    };
-    const closeAllMenus = () => {
-      if (isMenuClosed) return;
-      isMenuClosed = true;
-      cancelHideTimer();
-      detachHoverListeners();
-      menu.remove();
-      const confirmMenu = document.querySelector(
-        ".s1p-inline-confirm-menu[data-s1p-confirm-for-tag]"
-      );
-      if (confirmMenu) {
-        if (
-          confirmMenu.s1p_api &&
-          typeof confirmMenu.s1p_api.destroy === "function"
-        ) {
-          confirmMenu.s1p_api.destroy({ immediate: true });
-        } else {
-          confirmMenu.remove();
-        }
-      }
-    };
-
-    const startHideTimer = () => {
-      clearTimeout(hideTimeout);
-      hideTimeout = setTimeout(() => {
-        const confirmMenu = document.querySelector(
-          ".s1p-inline-confirm-menu[data-s1p-confirm-for-tag]"
-        );
-        // 如果鼠标不在触发点、选项菜单或确认菜单上，则关闭所有
-        if (
-          !anchorElement.matches(":hover") &&
-          !menu.matches(":hover") &&
-          (!confirmMenu || !confirmMenu.matches(":hover"))
-        ) {
-          closeAllMenus();
-        }
-      }, 300);
-    };
-
-    const cancelHideTimer = () => clearTimeout(hideTimeout);
-
-    // 将API附加到菜单元素上，以便其他部分（如确认菜单）可以调用
-    menu.__s1pAnchorElement = anchorElement;
-    menu.s1p_api = { startHideTimer, cancelHideTimer, destroy: closeAllMenus };
-
-    anchorElement.addEventListener("mouseleave", startHideTimer);
-    menu.addEventListener("mouseenter", cancelHideTimer);
-    menu.addEventListener("mouseleave", startHideTimer);
-
-    // --- 定位 ---
-    const rect = anchorElement.getBoundingClientRect();
-    menu.style.top = `${rect.bottom + window.scrollY + 2}px`;
-    menu.style.left = `${rect.right + window.scrollX - menu.offsetWidth}px`;
-
-    // --- 按钮事件 ---
-    menu.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const targetButton = e.target.closest("button");
-      if (!targetButton) return;
-      const action = targetButton.dataset.action;
-
-      if (action === "edit") {
-        const popover = document.getElementById("s1p-tag-popover-main");
-        if (popover && popover.show) {
-          popover.show(anchorElement, userId, userName);
-        }
-        closeAllMenus();
-      } else if (action === "delete") {
-        // 点击删除时，取消隐藏计时器并弹出确认菜单
-        cancelHideTimer();
-        createTagDeleteConfirmMenu(targetButton, anchorElement);
-      }
-    });
-
-    // 初始调用，防止鼠标快速划过时意外触发关闭
-    cancelHideTimer();
-  };
-
-  /**
-   * [修改] 帖子楼层内操作按钮注入 (V2 - 增加当前用户判断)
-   * * @param {HTMLElement} postTable - 帖子的 <table> DOM 元素
-   */
-  const addActionsToSinglePost = (postTable) => {
-    const settings = getSettings();
-    const authiDiv = postTable.querySelector(".plc .authi");
-    if (!authiDiv) return;
-
-    // --- [核心修改] 将 pi 容器作为操作目标 ---
-    const piContainer = authiDiv.closest(".pi");
-    if (!piContainer) return;
-
-    // 标记为脚本接管布局，避免样式影响到其他 .pi/.authi 区块
-    piContainer.classList.add("s1p-authi-layout");
-    authiDiv.classList.add("s1p-authi-layout");
-
-    // --- [这里是新增的“伸缩器”逻辑] ---
-    // 检查并添加永久的布局伸缩器，确保布局稳定
-    if (!piContainer.querySelector(".s1p-layout-spacer")) {
-      const spacer = document.createElement("div");
-      spacer.className = "s1p-layout-spacer";
-      piContainer.appendChild(spacer);
-    }
-    // --- [新增逻辑结束] ---
-
-    if (authiDiv.parentElement.classList.contains("s1p-authi-container")) {
-      // --- [新增] 即使容器已存在，也要确保楼层号可见 ---
-      const floorNumberEl = piContainer.querySelector("strong");
-      if (floorNumberEl) {
-        floorNumberEl.classList.add("s1p-layout-ready");
-      }
-      return;
-    }
-
-    const plsCell = postTable.querySelector("td.pls");
-    if (!plsCell) return;
-    const userProfileLink = plsCell.querySelector('a[href*="space-uid-"]');
-    if (!userProfileLink) return;
-    const uidMatch = userProfileLink.href.match(/space-uid-(\d+)\.html/);
-    const userId = uidMatch ? uidMatch[1] : null; // 这是帖子作者的 UID
-    if (!userId) return;
-
-    // --- [新增] 获取当前登录用户的UID，并进行比较 ---
-    const loggedInUid = getCurrentLoggedInUid();
-    const isCurrentUserPost = loggedInUid && loggedInUid === userId;
-    // ------------------------------------------
-
-    const postId = postTable.id.replace("pid", "");
-    const floor = parsePostFloorFromTable(postTable, {
-      fallbackToFirstPostFloor: true,
-    });
-    const userName = userProfileLink.textContent.trim();
-    const userAvatar = plsCell.querySelector(".avatar img")?.src;
-
-    const newContainer = document.createElement("div");
-    newContainer.className = "s1p-authi-container";
-    const scriptActionsWrapper = document.createElement("span");
-    scriptActionsWrapper.className = "s1p-authi-actions-wrapper";
-    scriptActionsWrapper.addEventListener(
-      "click",
-      (event) => {
-        const clickTarget = event.target instanceof Element ? event.target : null;
-        if (!clickTarget || !clickTarget.closest("a, .s1p-user-tag-options")) {
-          return;
-        }
-        dismissToolbarSecondaryPopups();
-      },
-      true
-    );
-
-    // --- [新增] 将原生的“只看该作者”、“显示全部楼层”和“倒序/正序浏览”按钮移动到脚本的操作栏中 ---
-    // 收集需要移动的按钮，以便我们可以控制它们的排列顺序
-    const nativeLinks = {
-      order: null,    // 倒序/正序浏览 (排第一)
-      author: null,   // 只看该作者 (排第二)
-      showAll: null   // 显示全部楼层 (排第三)
-    };
-
-    authiDiv.querySelectorAll('a').forEach(link => {
-      const linkText = link.textContent.trim();
-      const tooltipText = String(link.dataset.fullTag || link.title || "").trim();
-      const isAuthorLink =
-        link.href.includes('authorid=') &&
-        (linkText === "只看该作者" ||
-          linkText === "只看该用户" ||
-          tooltipText === "只看该用户" ||
-          link.querySelector('svg'));
-      const isShowAllLink =
-        linkText === "显示全部楼层" || tooltipText === "显示全部楼层";
-      const isOrderLink =
-        linkText.includes("倒序") ||
-        linkText.includes("正序") ||
-        tooltipText.includes("倒序") ||
-        tooltipText.includes("正序");
-
-      if (isAuthorLink) nativeLinks.author = link;
-      else if (isShowAllLink) nativeLinks.showAll = link;
-      else if (isOrderLink) nativeLinks.order = link;
-
-      if (isAuthorLink || isShowAllLink || isOrderLink) {
-        // 移除原 authiDiv 中紧跟在该链接之前的分隔符 (pipe)
-        const prev = link.previousElementSibling;
-        if (prev && (prev.classList.contains('pipe') || (prev.tagName === 'SPAN' && prev.textContent.trim() === '|'))) {
-          prev.remove();
-        }
-      }
-    });
-
-    // 按指定顺序添加到脚本操作栏
-    if (nativeLinks.order) scriptActionsWrapper.appendChild(nativeLinks.order);
-    if (nativeLinks.author) scriptActionsWrapper.appendChild(nativeLinks.author);
-    if (nativeLinks.showAll) scriptActionsWrapper.appendChild(nativeLinks.showAll);
-
-    // 仅在“当前楼层属于本人”时尝试创建编辑按钮；若论坛未提供原生编辑入口则返回 null
-    const pendingEditLink = isCurrentUserPost
-      ? createPostEditToolbarLink(postTable)
-      : null;
-
-    if (settings.enableBookmarkReplies) {
-      const bookmarkedReplies = getBookmarkedReplies();
-      const isBookmarked = !!bookmarkedReplies[postId];
-
-      const bookmarkLink = document.createElement("a");
-      bookmarkLink.href = "javascript:void(0);";
-      bookmarkLink.className = "s1p-authi-action s1p-toolbar-icon-btn s1p-bookmark-reply s1p-has-tooltip";
-      if (isBookmarked) {
-        bookmarkLink.classList.add("s1p-bookmarked");
-      }
-      setSanitizedIconHtml(
-        bookmarkLink,
-        isBookmarked ? TOOLBAR_ICONS.bookmarked : TOOLBAR_ICONS.bookmark
-      );
-      bookmarkLink.dataset.fullTag = isBookmarked ? "取消收藏" : "收藏该回复";
-      bookmarkLink.addEventListener("click", (e) => {
-        e.preventDefault();
-        const currentBookmarks = getBookmarkedReplies();
-        const wasBookmarked = !!currentBookmarks[postId];
-        if (wasBookmarked) {
-          delete currentBookmarks[postId];
-          saveBookmarkedReplies(currentBookmarks);
-          setSanitizedIconHtml(bookmarkLink, TOOLBAR_ICONS.bookmark);
-          bookmarkLink.dataset.fullTag = "收藏该回复";
-          bookmarkLink.classList.remove("s1p-bookmarked");
-          showMessage("已取消收藏该回复。", true);
-        } else {
-          const threadTitleEl = document.querySelector("#thread_subject");
-          const threadTitle = threadTitleEl
-            ? threadTitleEl.textContent.trim()
-            : "未知标题";
-          const threadIdMatch = window.location.href.match(/thread-(\d+)-/);
-          const params = new URLSearchParams(window.location.search);
-          const threadId = threadIdMatch
-            ? threadIdMatch[1]
-            : params.get("tid") || params.get("ptid");
-          const contentEl = postTable.querySelector("td.t_f");
-
-          let postContent = "无法获取内容";
-          if (contentEl) {
-            const contentClone = contentEl.cloneNode(true);
-            contentClone
-              .querySelectorAll(
-                ".pstatus, .quote, .s1p-image-toggle-all-container, .s1p-quote-placeholder"
-              )
-              .forEach((el) => el.remove());
-            postContent = contentClone.innerText
-              .trim()
-              .replace(/\n{3,}/g, "\n\n");
-          }
-
-          if (!threadId) {
-            showMessage("无法获取帖子ID，收藏失败。", false);
-            return;
-          }
-          currentBookmarks[postId] = {
-            postId,
-            threadId,
-            threadTitle,
-            floor,
-            authorId: userId,
-            authorName: userName,
-            contentPreview: buildBookmarkContentPreview(postContent),
-            postContent: postContent,
-            timestamp: Date.now(),
-          };
-          saveBookmarkedReplies(currentBookmarks);
-          setSanitizedIconHtml(bookmarkLink, TOOLBAR_ICONS.bookmarked);
-          bookmarkLink.dataset.fullTag = "取消收藏";
-          bookmarkLink.classList.add("s1p-bookmarked");
-          showMessage("已收藏该回复。", true);
-        }
-      });
-      scriptActionsWrapper.appendChild(bookmarkLink);
-    }
-
-    if (!isCurrentUserPost) {
-      if (settings.enableUserBlocking) {
-
-        const blockLink = document.createElement("a");
-        blockLink.href = "javascript:void(0);";
-        blockLink.className = "s1p-authi-action s1p-toolbar-icon-btn s1p-block-user-in-authi s1p-has-tooltip";
-        setSanitizedIconHtml(blockLink, TOOLBAR_ICONS.blockUser);
-        blockLink.dataset.fullTag = "屏蔽该用户";
-        blockLink.addEventListener("click", (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-
-          // 将 e.currentTarget (即被点击的 a 标签)作为第一个参数传入
-          createInlineConfirmMenu(
-            e.currentTarget,
-            buildUserBlockConfirmText(getSettings()),
-            async (remark) => {
-              const nativeSyncSucceeded = await blockUser(userId, userName, remark);
-              showUserBlockResultMessage(
-                userName,
-                nativeSyncSucceeded,
-                getSettings()
-              );
-            },
-            { inputPlaceholder: "添加备注 (可选)" }
-          );
-        });
-        scriptActionsWrapper.appendChild(blockLink);
-      }
-
-      // [NEW] Block specific post/floor
-      if (settings.enablePostBlocking) {
-        const blockedPosts = getBlockedPosts();
-        const isPostBlocked = !!blockedPosts[postId];
-
-        if (!isPostBlocked) {
-
-          const blockPostLink = document.createElement("a");
-          blockPostLink.href = "javascript:void(0);";
-          blockPostLink.className = "s1p-authi-action s1p-toolbar-icon-btn s1p-block-post-in-authi s1p-has-tooltip";
-          setSanitizedIconHtml(blockPostLink, TOOLBAR_ICONS.blockPost);
-          blockPostLink.dataset.fullTag = "屏蔽该楼层";
-          blockPostLink.addEventListener("click", (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-
-            // Get thread information
-            const threadTitleEl = document.querySelector("#thread_subject");
-            const threadTitle = threadTitleEl
-              ? threadTitleEl.textContent.trim()
-              : "未知标题";
-            const threadIdMatch = window.location.href.match(/thread-(\d+)-/);
-            const params = new URLSearchParams(window.location.search);
-            const threadId = threadIdMatch
-              ? threadIdMatch[1]
-              : params.get("tid") || params.get("ptid");
-
-            // Get post content
-            const contentEl = postTable.querySelector("td.t_f");
-            let postContent = "无法获取内容";
-            if (contentEl) {
-              const contentClone = contentEl.cloneNode(true);
-              contentClone
-                .querySelectorAll(
-                  ".pstatus, .quote, .s1p-image-toggle-all-container, .s1p-quote-placeholder"
-                )
-                .forEach((el) => el.remove());
-              postContent = contentClone.innerText
-                .trim()
-                .replace(/\n{3,}/g, "\n\n");
-            }
-
-            createInlineConfirmMenu(e.currentTarget, "确认屏蔽该楼层？", () => {
-              blockPost(postId, threadId, threadTitle, floor, userId, userName, postContent);
-              showMessage(`已屏蔽第 ${floor} 楼。`, true);
-            });
-          });
-          scriptActionsWrapper.appendChild(blockPostLink);
-        }
-      }
-
-      if (settings.enableUserTagging) {
-        const userTags = getUserTags();
-        const userTag = userTags[userId];
-
-        if (userTag && userTag.tag) {
-          const tagContainer = document.createElement("span");
-          tagContainer.className = "s1p-authi-action s1p-user-tag-container";
-          // 应用用户选择的颜色
-          if (userTag.color) {
-            tagContainer.classList.add(`s1p-tag-color-${userTag.color}`);
-          }
-          const fullTagText = userTag.tag;
-          const tagDisplay = document.createElement("span");
-          tagDisplay.className = "s1p-user-tag-display";
-          tagDisplay.textContent = `用户标记：${fullTagText}`;
-          tagDisplay.dataset.fullTag = fullTagText;
-          tagDisplay.removeAttribute("title");
-          const optionsIcon = document.createElement("span");
-          optionsIcon.className = "s1p-user-tag-options";
-          optionsIcon.textContent = "\u22EE";
-          optionsIcon.dataset.userId = userId;
-          optionsIcon.dataset.userName = userName;
-          optionsIcon.addEventListener("mouseenter", (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            createOptionsMenu(e.currentTarget);
-          });
-          tagContainer.appendChild(tagDisplay);
-          tagContainer.appendChild(optionsIcon);
-          scriptActionsWrapper.appendChild(tagContainer);
-        } else {
-          const tagLink = document.createElement("a");
-          tagLink.href = "javascript:void(0);";
-          tagLink.className = "s1p-authi-action s1p-toolbar-icon-btn s1p-tag-user-in-authi s1p-has-tooltip";
-          setSanitizedIconHtml(tagLink, TOOLBAR_ICONS.tagUser);
-          tagLink.dataset.fullTag = "标记该用户";
-          tagLink.addEventListener("click", (e) => {
-            e.preventDefault();
-            const popover = document.getElementById("s1p-tag-popover-main");
-            if (popover && popover.show) {
-              popover.show(e.currentTarget, userId, userName, userAvatar);
-            }
-          });
-          scriptActionsWrapper.appendChild(tagLink);
-        }
-      }
-    }
-
-    // 按需求固定放在工具栏最后
-    if (pendingEditLink) {
-      scriptActionsWrapper.appendChild(pendingEditLink);
-    }
-
-
-
-    if (scriptActionsWrapper.hasChildNodes()) {
-      authiDiv.parentElement.insertBefore(newContainer, authiDiv);
-      newContainer.appendChild(authiDiv);
-      newContainer.appendChild(scriptActionsWrapper);
-    }
-
-    const floorNumberEl = piContainer.querySelector("strong");
-    if (floorNumberEl) {
-      floorNumberEl.classList.add("s1p-layout-ready");
-    }
-  };
-
-  const addActionsToPostFooter = () => {
-    const settings = getSettings();
-    if (
-      !settings.enableUserBlocking &&
-      !settings.enableUserTagging &&
-      !settings.enableBookmarkReplies &&
-      !settings.enablePostBlocking
-    )
-      return;
-    document
-      .querySelectorAll('table[id^="pid"]')
-      .forEach(addActionsToSinglePost);
-  };
-
-  const PROFILE_HEADER_SELECTOR = "#uhd .h.cl";
-  const PROFILE_HEADER_FALLBACK_SELECTOR = ".h.cl";
-  const PROFILE_HEADER_USER_LINK_SELECTOR =
-    '.icn.avt a[href*="space-uid-"], .icn.avt a[href*="uid="]';
-
-  const findProfileHeader = () =>
-    document.querySelector(PROFILE_HEADER_SELECTOR) ||
-    Array.from(document.querySelectorAll(PROFILE_HEADER_FALLBACK_SELECTOR)).find(
-      (header) =>
-        header.querySelector(".icn.avt") &&
-        header.querySelector("h2.mt") &&
-        header.querySelector(PROFILE_HEADER_USER_LINK_SELECTOR)
-    );
-
-  const resolveProfileHeaderIdentity = (profileHeader) => {
-    if (!(profileHeader instanceof Element)) {
-      return { userId: "", userName: "" };
-    }
-
-    const searchParams = new URLSearchParams(window.location.search);
-    const profileLink = profileHeader.querySelector(
-      PROFILE_HEADER_USER_LINK_SELECTOR
-    );
-    const shortUidMatch = window.location.search.match(/^\?(\d+)$/);
-    const uidFromSummaryTextMatch =
-      profileHeader.textContent.match(/\(UID[:：]\s*(\d+)\)/i) ||
-      document.body.textContent.match(/\(UID[:：]\s*(\d+)\)/i);
-
-    const userId =
-      extractUidFromSpaceUrl(profileLink?.href || "") ||
-      normalizeNumericId(searchParams.get("uid")) ||
-      normalizeNumericId(shortUidMatch && shortUidMatch[1]) ||
-      extractUidFromSpaceUrl(window.location.href) ||
-      normalizeNumericId(uidFromSummaryTextMatch && uidFromSummaryTextMatch[1]);
-    const userName = normalizeUsernameInput(
-      profileHeader.querySelector("h2.mt")?.textContent?.trim() || ""
-    );
-    return { userId, userName };
-  };
-
-  let profileHeaderBlockButtonRetryTimer = null;
-  const scheduleProfileHeaderBlockButtonRefresh = (delayMs = 700) => {
-    if (profileHeaderBlockButtonRetryTimer) {
-      clearTimeout(profileHeaderBlockButtonRetryTimer);
-    }
-    profileHeaderBlockButtonRetryTimer = setTimeout(() => {
-      profileHeaderBlockButtonRetryTimer = null;
-      addBlockButtonToUserProfileHeader();
-    }, Math.max(0, Number(delayMs) || 0));
-  };
-
-  const addBlockButtonToUserProfileHeader = () => {
-    const profileHeader = findProfileHeader();
-    if (!profileHeader) {
-      return false;
-    }
-    profileHeader
-      .querySelectorAll(".s1p-profile-block-user-wrap")
-      .forEach((node) => node.remove());
-
-    const settings = getSettings();
-    if (!settings.enableUserBlocking) {
-      return true;
-    }
-
-    const { userId, userName } = resolveProfileHeaderIdentity(profileHeader);
-    if (!userId || !userName) {
-      return false;
-    }
-
-    const loggedInUid = getCurrentLoggedInUid();
-    if (loggedInUid && loggedInUid === userId) {
-      return true;
-    }
-
-    const actionWrap = document.createElement("span");
-    actionWrap.className = "s1p-profile-block-user-wrap";
-    actionWrap.style.cssText = "display:inline-block; vertical-align:middle; margin-left:10px;";
-
-    const titleEl = profileHeader.querySelector("h2.mt");
-    if (titleEl) {
-      titleEl.style.display = "inline-block";
-      titleEl.style.verticalAlign = "middle";
-    }
-
-    const blockBtn = document.createElement("button");
-    blockBtn.type = "button";
-    blockBtn.className = "s1p-btn s1p-profile-block-user-btn";
-
-    const blockedUsers = getBlockedUsers();
-    const alreadyBlocked = Boolean(blockedUsers[userId]);
-    blockBtn.textContent = alreadyBlocked ? "已屏蔽该用户" : "屏蔽该用户";
-    if (alreadyBlocked) {
-      blockBtn.classList.add("is-blocked");
-    }
-
-    actionWrap.appendChild(blockBtn);
-    if (titleEl) {
-      titleEl.insertAdjacentElement("afterend", actionWrap);
-    } else {
-      profileHeader.appendChild(actionWrap);
-    }
-
-    blockBtn.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-
-      const isCurrentlyBlocked = blockBtn.classList.contains("is-blocked");
-
-      if (isCurrentlyBlocked) {
-        createInlineConfirmMenu(
-          blockBtn,
-          `确认解除对 ${userName} 的屏蔽？`,
-          async () => {
-            const blockedUsers = getBlockedUsers();
-            const wasSynced =
-              blockedUsers[userId]?.addedToNativeBlacklist === true;
-            const success = await unblockUser(userId);
-            if (success) {
-              addBlockButtonToUserProfileHeader();
-              showMessage(`已解除对 ${userName} 的屏蔽。`, true);
-            } else {
-              showMessage(
-                wasSynced
-                  ? "取消失败：无法从论坛黑名单移除，已保留本地屏蔽状态。"
-                  : "取消失败：请稍后重试。",
-                false
-              );
-            }
-          }
-        );
-      } else {
-        createInlineConfirmMenu(
-          blockBtn,
-          buildUserBlockConfirmText(getSettings()),
-          async (remark) => {
-            const nativeSyncSucceeded = await blockUser(userId, userName, remark);
-            addBlockButtonToUserProfileHeader();
-            showUserBlockResultMessage(
-              userName,
-              nativeSyncSucceeded,
-              getSettings()
-            );
-          },
-          { inputPlaceholder: "添加备注 (可选)" }
-        );
-      }
-    });
-    return true;
-  };
-
-  // [新增] S1 NUX 安装推荐函数
+  const {
+    initializeTaggingPopover,
+    initializeGenericDisplayPopover,
+  } = createUiPopoversModule({
+    DEFAULT_GENERIC_TOOLTIP_BEHAVIOR,
+    DEFAULT_TOOLBAR_TOOLTIP_DELAY_MS,
+    GENERIC_TOOLTIP_ANCHOR_HEALTHCHECK_MS,
+    GENERIC_TOOLTIP_GAP_PX,
+    GENERIC_TOOLTIP_KIND_COMPACT,
+    GENERIC_TOOLTIP_KIND_DOC,
+    GENERIC_TOOLTIP_KIND_OVERFLOW,
+    GENERIC_TOOLTIP_POSITION_SIDE,
+    GENERIC_TOOLTIP_TARGET_SELECTOR,
+    GENERIC_TOOLTIP_TEMPLATE_WIDTH_CACHE_LIMIT,
+    GENERIC_TOOLTIP_VIEWPORT_PADDING_PX,
+    LINK_OPEN_MODE_TOOLTIP_TEMPLATE,
+    LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
+    SVG_ICON_CHECK,
+    SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE,
+    SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID,
+    applyPostToolbarPopupScope,
+    getS1pLayoutViewportHeight,
+    getS1pLayoutViewportWidth,
+    getUserTags,
+    markAsPostToolbarPopup,
+    refreshUserPostsOnPage,
+    saveUserTags,
+    setSanitizedIconHtml,
+    showMessage,
+  });
+  const {
+    isThreadListPage,
+    scheduleProgressJumpButtonsRefresh,
+    initializeReadProgressCrossTabRefresh,
+    addProgressJumpButtons,
+    addProgressJumpButtonsForRows,
+    updateReadIndicatorUI,
+    getCurrentLoggedInUid,
+    parsePostFloorFromTable,
+    s1pReadingProgressSession,
+  } = createUiReadingProgressModule({
+    READ_INDICATOR_CONTENT_GAP_PX,
+    READ_INDICATOR_RIGHT_SAFE_GAP_PX,
+    READ_PROGRESS_CONFIRM_VISIBLE_MS,
+    READ_PROGRESS_DELETE_REVEAL_DELAY_MS,
+    READ_PROGRESS_INTERACTION_CONFIRM_KEYS,
+    READ_PROGRESS_LIST_REFRESH_DEBOUNCE_MS,
+    READ_PROGRESS_PARSE_DEBUG,
+    READ_PROGRESS_PERSIST_DEBOUNCE_LAN_MS,
+    READ_PROGRESS_PERSIST_DEBOUNCE_MS,
+    SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID,
+    buildReadProgressProvenance,
+    collectNodesByScope,
+    consumeBackgroundOpenThreadHint,
+    deleteThreadReadProgress,
+    getPendingReadProgressDataForRefresh,
+    getReadProgress,
+    getReadProgressListRefreshTimer,
+    getReadProgressSyncDebounceDueAt,
+    getReadProgressSyncDebounceReason,
+    getS1pVerboseUntil,
+    getSettings,
+    isLanSyncTransportActive,
+    isObjectRecord,
+    normalizeNumericId,
+    normalizeReadProgressSaveReason,
+    normalizeScopeRoots,
+    normalizeSyncDiagnosticText,
+    recordReadProgressDebugEvent,
+    registerSyncLifecycleLocalMutationFinalizer,
+    s1pReadProgressObserverStats,
+    s1pRecordDiagnosticEvent,
+    sanitizeRecordObject,
+    saveReadProgress,
+    setCustomTooltip,
+    setPendingReadProgressDataForRefresh,
+    setReadProgressListRefreshTimer,
+    shouldAdvanceThreadProgress,
+    showMessage,
+  });
+  const {
+    refreshAllAuthiActions,
+    refreshSinglePostActions,
+    addActionsToSinglePost,
+    addActionsToPostFooter,
+    scheduleProfileHeaderBlockButtonRefresh,
+    addBlockButtonToUserProfileHeader,
+  } = createUiPostActionsModule({
+    TOOLBAR_ICONS,
+    blockPost,
+    blockUser,
+    buildBookmarkContentPreview,
+    buildConfirmationMarkup,
+    buildUserBlockConfirmText,
+    createInlineConfirmMenu,
+    dismissToolbarSecondaryPopups,
+    extractUidFromSpaceUrl,
+    getBlockedPosts,
+    getBlockedUsers,
+    getBookmarkedReplies,
+    getCurrentLoggedInUid,
+    getPostTableById,
+    getS1pLayoutViewportWidth,
+    getSettings,
+    getUserTags,
+    markAsPostToolbarPopup,
+    normalizeNumericId,
+    normalizeUsernameInput,
+    parsePostFloorFromTable,
+    refreshUserPostsOnPage,
+    saveBookmarkedReplies,
+    saveUserTags,
+    setSanitizedIconHtml,
+    showMessage,
+    showUserBlockResultMessage,
+    unblockUser,
+  });
   const { handleNuxRecommendation, autoSign } = createUiAutoSignModule({
     REMOTE_SYNC_REQUEST_TIMEOUT_MS,
     createAdvancedConfirmationModal,
