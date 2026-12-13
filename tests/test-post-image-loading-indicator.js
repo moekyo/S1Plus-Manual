@@ -54,13 +54,13 @@ assert.ok(
   "loading 环需要用 inset + auto margin 在占位框内居中。"
 );
 assert.ok(
-  spinnerBlock.includes("width: 26px") && spinnerBlock.includes("height: 26px"),
-  "loading 环尺寸应为 26px。"
+  spinnerBlock.includes("width: 18px") && spinnerBlock.includes("height: 18px"),
+  "loading 环尺寸应为 18px（与论坛原本 16px 位图 loading.gif 的观感对齐，26px 在正文里偏大）。"
 );
 assert.ok(
   spinnerBlock.includes("max-width: 100%") &&
     spinnerBlock.includes("max-height: 100%"),
-  "小图占位框小于 26px 时，加载环需要被夹在框内，不能溢出到正文。"
+  "小图占位框小于 18px 时，加载环需要被夹在框内，不能溢出到正文。"
 );
 assert.ok(
   spinnerBlock.includes("background-color: var(--s1p-icon-arrow)"),
