@@ -45,6 +45,8 @@ export const createTitleSyncStatusModule = ({
   let lastAppliedCustomTitleSuffix = "";
   let lastAppliedTitleSyncStatusPrefix = "";
   let lastAppliedDocumentTitle = "";
+  let documentTitleObserver = null;
+  let documentTitleMutationScheduled = false;
   const titleSyncStatusTabCreatedAt = Date.now();
   const titleSyncStatusTabId = `s1p_title_tab_${titleSyncStatusTabCreatedAt}_${Math.random()
       .toString(36)
@@ -897,31 +899,377 @@ export const createTitleSyncStatusModule = ({
     ...titleSyncStatusRuntimeState,
     lastAppliedTitleSyncStatusPrefix,
   });
+  const isGenericStage1TitleBase = (value) => {
+    const rawTitle = String(value || "").trim();
+    if (!rawTitle) {
+      return false;
+    }
+    const normalized = rawTitle
+      .replace(/stage1\/s1\s*游戏动漫论坛/gi, "")
+      .replace(/stage1st(?:论坛)?/gi, "")
+      .replace(/s1(?:\s*论坛)?/gi, "")
+      .replace(/论坛/g, "")
+      .replace(/[\s\-–—:：·|]+/g, "");
+    return normalized === "";
+  };
+  const getThreadTitleBaseFromDocument = () => {
+    try {
+      const subjectEl = document.querySelector?.("#thread_subject");
+      const subject = String(subjectEl?.textContent || "").trim();
+      if (!subject) {
+        return "";
+      }
+      let forumName = "";
+      let crumbLinks = document.querySelectorAll?.("#pt .z a") || [];
+      if (!crumbLinks.length) {
+        crumbLinks = document.querySelectorAll?.("#pt a") || [];
+      }
+      for (const link of Array.from(crumbLinks)) {
+        const href = String(link?.getAttribute?.("href") || "");
+        const text = String(link?.textContent || "").trim();
+        if (!text) {
+          continue;
+        }
+        if (
+          /(?:^|[?&])mod=forumdisplay\b/i.test(href) ||
+          /(?:^|\/)forum-\d+-\d+\.html/i.test(href)
+        ) {
+          if (!isGenericStage1TitleBase(text)) {
+            forumName = text;
+            break;
+          }
+        }
+      }
+      return forumName && forumName !== subject
+        ? `${subject} - ${forumName}`
+        : subject;
+    } catch (error) {
+      return "";
+    }
+  };
+  const stripExternalTitlePrefix = (value) =>
+    String(value || "").replace(/^(?:\(\d+\)|\[\d+\])\s*/, "");
+  const stripExternalTitlePrefixWithDom = (value, domThreadBase) => {
+    const rawValue = String(value || "");
+    const strippedValue = stripExternalTitlePrefix(rawValue);
+    if (strippedValue === rawValue || !domThreadBase) {
+      return strippedValue;
+    }
+    const rawMatchesDom =
+      rawValue === domThreadBase ||
+      rawValue.startsWith(`${domThreadBase} - `) ||
+      domThreadBase.startsWith(`${rawValue} - `);
+    if (rawMatchesDom) {
+      return rawValue;
+    }
+    const strippedMatchesDom =
+      strippedValue === domThreadBase ||
+      strippedValue.startsWith(`${domThreadBase} - `) ||
+      domThreadBase.startsWith(`${strippedValue} - `);
+    return strippedMatchesDom ? strippedValue : rawValue;
+  };
+  const resolveKnownTitleBase = ({
+    candidateBase,
+    cachedBase,
+    cachedIsGeneric,
+    domThreadBase,
+  }) => {
+    if (cachedBase && !cachedIsGeneric) {
+      if (candidateBase === cachedBase) {
+        return cachedBase;
+      }
+      const cachedIsPartial = !cachedBase.includes(" - ");
+      if (
+        cachedIsPartial &&
+        (candidateBase.startsWith(`${cachedBase} - `) ||
+          candidateBase.endsWith(` - ${cachedBase}`))
+      ) {
+        return candidateBase;
+      }
+      if (domThreadBase) {
+        if (domThreadBase === candidateBase) {
+          return candidateBase;
+        }
+        if (domThreadBase.startsWith(`${candidateBase} - `)) {
+          return domThreadBase;
+        }
+        if (domThreadBase.startsWith(`${cachedBase} - `)) {
+          return domThreadBase;
+        }
+      }
+      return cachedBase;
+    }
+    if (domThreadBase) {
+      if (domThreadBase === candidateBase) {
+        return candidateBase;
+      }
+      if (domThreadBase.startsWith(`${candidateBase} - `)) {
+        return domThreadBase;
+      }
+      if (candidateBase.startsWith(`${domThreadBase} - `)) {
+        return candidateBase;
+      }
+    }
+    return candidateBase;
+  };
+
   const resolveInterfaceTitleBase = () => {
     const rawTitle = String(document.title || "");
     const currentTitle = stripLastAppliedTitleSyncStatusPrefix(rawTitle);
+    const cachedBase = interfaceTitleBaseCache;
+    const cachedIsGeneric = isGenericStage1TitleBase(cachedBase);
+    if (cachedBase && rawTitle === lastAppliedDocumentTitle && !cachedIsGeneric) {
+      return cachedBase;
+    }
+    const domThreadBase = getThreadTitleBaseFromDocument();
+    const useDomIfCompatible = () => {
+      if (!domThreadBase) {
+        return "";
+      }
+      if (
+        !cachedBase ||
+        cachedIsGeneric ||
+        domThreadBase === cachedBase ||
+        domThreadBase.startsWith(`${cachedBase} - `) ||
+        domThreadBase.endsWith(` - ${cachedBase}`)
+      ) {
+        interfaceTitleBaseCache = domThreadBase;
+        return domThreadBase;
+      }
+      return "";
+    };
     const matched = currentTitle.match(TITLE_BASE_PATTERN);
     if (matched && matched[1]) {
-      interfaceTitleBaseCache = matched[1];
+      const matchedBase = stripExternalTitlePrefixWithDom(
+        matched[1],
+        domThreadBase
+      );
+      if (isGenericStage1TitleBase(matchedBase)) {
+        const domBase = useDomIfCompatible();
+        if (domBase) {
+          return domBase;
+        }
+        if (cachedBase && !cachedIsGeneric) {
+          return cachedBase;
+        }
+        interfaceTitleBaseCache = matchedBase;
+        return interfaceTitleBaseCache;
+      }
+      interfaceTitleBaseCache = resolveKnownTitleBase({
+        candidateBase: matchedBase,
+        cachedBase,
+        cachedIsGeneric,
+        domThreadBase,
+      });
       return interfaceTitleBaseCache;
     }
     if (
       lastAppliedCustomTitleSuffix &&
       currentTitle.endsWith(lastAppliedCustomTitleSuffix)
     ) {
-      const strippedTitle = currentTitle.slice(
+      const strippedRawTitle = currentTitle.slice(
         0,
         -lastAppliedCustomTitleSuffix.length
       );
+      const strippedTitle = stripExternalTitlePrefixWithDom(
+        strippedRawTitle,
+        domThreadBase
+      );
       if (strippedTitle) {
-        interfaceTitleBaseCache = strippedTitle;
+        if (isGenericStage1TitleBase(strippedTitle)) {
+          const domBase = useDomIfCompatible();
+          if (domBase) {
+            return domBase;
+          }
+          if (cachedBase && !cachedIsGeneric) {
+            return cachedBase;
+          }
+          interfaceTitleBaseCache = strippedTitle;
+          return interfaceTitleBaseCache;
+        }
+        const strippedMatch = strippedTitle.match(TITLE_BASE_PATTERN);
+        if (strippedMatch && strippedMatch[1]) {
+          const nestedBase = stripExternalTitlePrefixWithDom(
+            strippedMatch[1],
+            domThreadBase
+          );
+          if (!isGenericStage1TitleBase(nestedBase)) {
+            interfaceTitleBaseCache = resolveKnownTitleBase({
+              candidateBase: nestedBase,
+              cachedBase,
+              cachedIsGeneric,
+              domThreadBase,
+            });
+            return interfaceTitleBaseCache;
+          }
+        }
+        if (cachedBase && !cachedIsGeneric) {
+          if (strippedTitle === cachedBase) {
+            const domBase = useDomIfCompatible();
+            if (domBase) {
+              return domBase;
+            }
+            return cachedBase;
+          }
+          const domBase = useDomIfCompatible();
+          if (domBase) {
+            return domBase;
+          }
+          return cachedBase;
+        }
+        interfaceTitleBaseCache = resolveKnownTitleBase({
+          candidateBase: strippedTitle,
+          cachedBase,
+          cachedIsGeneric,
+          domThreadBase,
+        });
         return interfaceTitleBaseCache;
       }
     }
-    if (!interfaceTitleBaseCache || rawTitle !== lastAppliedDocumentTitle) {
-      interfaceTitleBaseCache = currentTitle;
+    if (!currentTitle) {
+      return cachedBase || "";
     }
+    const normalizedCurrentTitle = stripExternalTitlePrefix(currentTitle);
+    if (
+      isGenericStage1TitleBase(currentTitle) ||
+      isGenericStage1TitleBase(normalizedCurrentTitle)
+    ) {
+      const domBase = useDomIfCompatible();
+      if (domBase) {
+        return domBase;
+      }
+      if (cachedBase && !cachedIsGeneric) {
+        return cachedBase;
+      }
+      interfaceTitleBaseCache = normalizedCurrentTitle || currentTitle;
+      return interfaceTitleBaseCache;
+    }
+    if (cachedBase && !cachedIsGeneric) {
+      return cachedBase;
+    }
+    interfaceTitleBaseCache = normalizedCurrentTitle || currentTitle;
     return interfaceTitleBaseCache;
+  };
+
+  const stripTitleDecorations = (value) => {
+    let result = String(value || "");
+    for (let index = 0; index < 3; index += 1) {
+      const previous = result;
+      result = stripLastAppliedTitleSyncStatusPrefix(result);
+      result = stripExternalTitlePrefix(result);
+      if (
+        lastAppliedCustomTitleSuffix &&
+        result.endsWith(lastAppliedCustomTitleSuffix)
+      ) {
+        result = result.slice(0, -lastAppliedCustomTitleSuffix.length);
+      }
+      if (result === previous) {
+        break;
+      }
+    }
+    return result;
+  };
+  const isTitleBaseCompatibleWithKnownState = (candidateBase) => {
+    if (!candidateBase || isGenericStage1TitleBase(candidateBase)) {
+      return false;
+    }
+    const knownBase = interfaceTitleBaseCache;
+    if (!knownBase || isGenericStage1TitleBase(knownBase)) {
+      return true;
+    }
+    if (
+      candidateBase === knownBase ||
+      candidateBase.startsWith(`${knownBase} - `) ||
+      candidateBase.endsWith(` - ${knownBase}`)
+    ) {
+      return true;
+    }
+    const domThreadBase = getThreadTitleBaseFromDocument();
+    if (!domThreadBase) {
+      return false;
+    }
+    return (
+      candidateBase === domThreadBase ||
+      candidateBase.startsWith(`${domThreadBase} - `) ||
+      domThreadBase.startsWith(`${candidateBase} - `)
+    );
+  };
+  const shouldRestoreAfterExternalTitleChange = (title) => {
+    const candidateTitle = stripTitleDecorations(title);
+    if (!candidateTitle) {
+      return false;
+    }
+    if (isGenericStage1TitleBase(candidateTitle)) {
+      return true;
+    }
+    const matched = candidateTitle.match(TITLE_BASE_PATTERN);
+    if (matched && matched[1]) {
+      return isTitleBaseCompatibleWithKnownState(
+        stripExternalTitlePrefix(matched[1])
+      );
+    }
+    return isTitleBaseCompatibleWithKnownState(candidateTitle);
+  };
+
+  const disconnectDocumentTitleObserver = () => {
+    if (documentTitleObserver) {
+      try {
+        documentTitleObserver.disconnect();
+      } catch (error) { }
+    }
+    documentTitleObserver = null;
+    documentTitleMutationScheduled = false;
+  };
+  const ensureDocumentTitleObserver = () => {
+    if (documentTitleObserver) {
+      return;
+    }
+    if (typeof MutationObserver !== "function") {
+      return;
+    }
+    const head =
+      document.head ||
+      document.querySelector?.("head") ||
+      document.documentElement;
+    if (!head || typeof head.getAttribute !== "function") {
+      return;
+    }
+    try {
+      documentTitleObserver = new MutationObserver(() => {
+        if (documentTitleMutationScheduled) {
+          return;
+        }
+        const currentTitle = String(document.title || "");
+        if (currentTitle === lastAppliedDocumentTitle) {
+          return;
+        }
+        if (!shouldRestoreAfterExternalTitleChange(currentTitle)) {
+          return;
+        }
+        documentTitleMutationScheduled = true;
+        Promise.resolve().then(() => {
+          documentTitleMutationScheduled = false;
+          const latestTitle = String(document.title || "");
+          if (latestTitle === lastAppliedDocumentTitle) {
+            return;
+          }
+          if (!shouldRestoreAfterExternalTitleChange(latestTitle)) {
+            return;
+          }
+          refreshDocumentTitle({
+            suffix: lastAppliedCustomTitleSuffix,
+            prefix: lastAppliedTitleSyncStatusPrefix,
+          });
+        });
+      });
+      documentTitleObserver.observe(head, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    } catch (error) {
+      documentTitleObserver = null;
+    }
   };
   const refreshDocumentTitle = (options = {}) => {
     const settingsSnapshot =
@@ -955,6 +1303,11 @@ export const createTitleSyncStatusModule = ({
     lastAppliedCustomTitleSuffix = nextSuffix;
     lastAppliedTitleSyncStatusPrefix = String(nextPrefix || "").trim();
     lastAppliedDocumentTitle = nextTitle;
+    if (nextSuffix || lastAppliedTitleSyncStatusPrefix) {
+      ensureDocumentTitleObserver();
+    } else {
+      disconnectDocumentTitleObserver();
+    }
     return nextTitle;
   };
   const isTitleSyncStatusResultPhase = (phase) =>

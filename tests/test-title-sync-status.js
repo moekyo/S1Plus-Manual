@@ -35,10 +35,11 @@ const TITLE_SYNC_STATUS_REQUIRED_HOOKS = [
   "runTitleSyncStatusRuntimeSync",
 ];
 
-const createHarness = () =>
+const createHarness = (options = {}) =>
   createBaseHarness({
     hookErrorMessage:
       "S1Plus.js did not expose title sync status test hooks.",
+    ...options,
   });
 
 const requireHook = (hooks, hookName) => {
@@ -1672,6 +1673,756 @@ const testSettingsDefaultsUiAndIndependence = () => {
   );
 };
 
+const testTitleBaseProtectionAndThreadFallback = () => {
+  const settingsSnapshot = {
+    enableGeneralSettings: true,
+    customTitleSuffix: " - STAGE1ₛₜ",
+    syncRemoteEnabled: false,
+    syncShowTitleSyncStatus: false,
+  };
+  const threadHref = "https://stage1st.com/2b/thread-12345-1-1.html";
+  const { hooks, sandbox } = createHarness({ href: threadHref });
+  const refreshDocumentTitle = requireHook(hooks, "refreshDocumentTitle");
+  const fullTitle =
+    "G20迈阿密峰会晚宴菜单曝光 - 归墟 - Stage1st - stage1/s1 游戏动漫论坛";
+  const expectedTitle = "G20迈阿密峰会晚宴菜单曝光 - 归墟 - STAGE1ₛₜ";
+
+  sandbox.document.title = fullTitle;
+  assert.equal(
+    refreshDocumentTitle({ settingsSnapshot }),
+    expectedTitle,
+    "正常帖子标题应保留帖子标题与版块名。"
+  );
+
+  for (const genericTitle of [
+    "Stage1st",
+    "Stage1st 论坛",
+    "Stage1st - stage1/s1 游戏动漫论坛",
+    "stage1/s1 游戏动漫论坛",
+    "S1",
+  ]) {
+    sandbox.document.title = genericTitle;
+    assert.equal(
+      refreshDocumentTitle({ settingsSnapshot }),
+      expectedTitle,
+      `外部脚本把标题重置为通用标题“${genericTitle}”时，不应污染标题基底。`
+    );
+  }
+
+  sandbox.document.title = `(1) ${expectedTitle}`;
+  assert.equal(
+    refreshDocumentTitle({ settingsSnapshot }),
+    expectedTitle,
+    "外部脚本在 S1 标题前加前缀时，不应把带前缀文本缓存为标题基底。"
+  );
+  sandbox.document.title = `(1) ${fullTitle}`;
+  assert.equal(
+    refreshDocumentTitle({ settingsSnapshot }),
+    expectedTitle,
+    "外部脚本给原始完整论坛标题加前缀时，不应覆盖已确认的帖子标题基底。"
+  );
+  sandbox.document.title = "其他标题 - STAGE1ₛₜ";
+  assert.equal(
+    refreshDocumentTitle({ settingsSnapshot }),
+    expectedTitle,
+    "外部脚本改写带后缀的标题时，不应覆盖已确认的帖子标题基底。"
+  );
+  const knownBase = "G20迈阿密峰会晚宴菜单曝光 - 归墟";
+  for (const customSuffixTitle of [
+    `推荐 - ${knownBase} - STAGE1ₛₜ`,
+    `${knownBase} - 新回复 - STAGE1ₛₜ`,
+  ]) {
+    sandbox.document.title = customSuffixTitle;
+    assert.equal(
+      refreshDocumentTitle({ settingsSnapshot }),
+      expectedTitle,
+      `外部自定义带后缀标题“${customSuffixTitle}”不应污染已确认标题基底。`
+    );
+  }
+  sandbox.document.title =
+    `推荐 - ${knownBase} - Stage1st - stage1/s1 游戏动漫论坛`;
+  assert.equal(
+    refreshDocumentTitle({ settingsSnapshot }),
+    expectedTitle,
+    "外部完整论坛格式标题包裹已确认基底时，也不应覆盖已确认标题。"
+  );
+  sandbox.document.title = "Stage1st";
+  assert.equal(
+    refreshDocumentTitle({ settingsSnapshot }),
+    expectedTitle,
+    "外部改写之后再次遇到通用标题，仍应沿用原始帖子标题。"
+  );
+
+  sandbox.document.querySelector = (selector) =>
+    selector === "#thread_subject" ? { textContent: "G20迈阿密峰会晚宴菜单曝光" } : null;
+  sandbox.document.querySelectorAll = () => [];
+  sandbox.document.title = "Stage1st";
+  assert.equal(
+    refreshDocumentTitle({ settingsSnapshot }),
+    expectedTitle,
+    "DOM 回退只有帖名没有版块面包屑时，不应覆盖已缓存的完整标题。"
+  );
+
+  const partialFirstLoadHarness = createHarness({ href: threadHref });
+  const partialFirstLoadRefresh = requireHook(
+    partialFirstLoadHarness.hooks,
+    "refreshDocumentTitle"
+  );
+  partialFirstLoadHarness.sandbox.document.title = fullTitle;
+  partialFirstLoadHarness.sandbox.document.querySelector = (selector) =>
+    selector === "#thread_subject"
+      ? { textContent: "G20迈阿密峰会晚宴菜单曝光" }
+      : null;
+  partialFirstLoadHarness.sandbox.document.querySelectorAll = () => [];
+  assert.equal(
+    partialFirstLoadRefresh({ settingsSnapshot }),
+    expectedTitle,
+    "首次加载时 DOM 只有帖名，应保留完整标题中的版块名。"
+  );
+
+  for (const prefix of ["(1)", "[1]"]) {
+    const prefixedPartialHarness = createHarness({ href: threadHref });
+    const prefixedPartialRefresh = requireHook(
+      prefixedPartialHarness.hooks,
+      "refreshDocumentTitle"
+    );
+    prefixedPartialHarness.sandbox.document.title = `${prefix} ${fullTitle}`;
+    prefixedPartialHarness.sandbox.document.querySelector = (selector) =>
+      selector === "#thread_subject"
+        ? { textContent: "G20迈阿密峰会晚宴菜单曝光" }
+        : null;
+    prefixedPartialHarness.sandbox.document.querySelectorAll = () => [];
+    assert.equal(
+      prefixedPartialRefresh({ settingsSnapshot }),
+      expectedTitle,
+      `首次加载时带 ${prefix} 前缀且 DOM 只有帖名，也应剥离前缀并保留完整标题。`
+    );
+  }
+
+  const prefixedGenericHarness = createHarness({ href: threadHref });
+  const prefixedGenericRefresh = requireHook(
+    prefixedGenericHarness.hooks,
+    "refreshDocumentTitle"
+  );
+  prefixedGenericHarness.sandbox.document.title = "(1) Stage1st";
+  prefixedGenericHarness.sandbox.document.querySelector = (selector) =>
+    selector === "#thread_subject" ? { textContent: "某帖子标题" } : null;
+  prefixedGenericHarness.sandbox.document.querySelectorAll = () => [];
+  assert.equal(
+    prefixedGenericRefresh({ settingsSnapshot }),
+    "某帖子标题 - STAGE1ₛₜ",
+    "首次加载时带前缀的通用标题应剥离开头计数后再走 DOM 回退。"
+  );
+
+  const partialUpgradeHarness = createHarness({ href: threadHref });
+  const partialUpgradeRefresh = requireHook(
+    partialUpgradeHarness.hooks,
+    "refreshDocumentTitle"
+  );
+  partialUpgradeHarness.sandbox.document.title = "Stage1st";
+  partialUpgradeHarness.sandbox.document.querySelector = (selector) =>
+    selector === "#thread_subject" ? { textContent: "某帖子标题" } : null;
+  partialUpgradeHarness.sandbox.document.querySelectorAll = () => [];
+  assert.equal(
+    partialUpgradeRefresh({ settingsSnapshot }),
+    "某帖子标题 - STAGE1ₛₜ"
+  );
+  partialUpgradeHarness.sandbox.document.title =
+    "某帖子标题 - 归墟 - Stage1st - stage1/s1 游戏动漫论坛";
+  assert.equal(
+    partialUpgradeRefresh({ settingsSnapshot }),
+    "某帖子标题 - 归墟 - STAGE1ₛₜ",
+    "已缓存的 partial DOM 基底不应阻碍后续完整标题升级为含版块名的基底。"
+  );
+
+  const suffixPartialUpgradeHarness = createHarness({ href: threadHref });
+  const suffixPartialUpgradeRefresh = requireHook(
+    suffixPartialUpgradeHarness.hooks,
+    "refreshDocumentTitle"
+  );
+  suffixPartialUpgradeHarness.sandbox.document.title = "Stage1st";
+  suffixPartialUpgradeHarness.sandbox.document.querySelector = (selector) =>
+    selector === "#thread_subject" ? { textContent: "某帖子标题" } : null;
+  suffixPartialUpgradeHarness.sandbox.document.querySelectorAll = () => [];
+  assert.equal(
+    suffixPartialUpgradeRefresh({ settingsSnapshot }),
+    "某帖子标题 - STAGE1ₛₜ"
+  );
+  suffixPartialUpgradeHarness.sandbox.document.title =
+    "某帖子标题 - 归墟 - Stage1st - stage1/s1 游戏动漫论坛 - STAGE1ₛₜ";
+  assert.equal(
+    suffixPartialUpgradeRefresh({ settingsSnapshot }),
+    "某帖子标题 - 归墟 - STAGE1ₛₜ",
+    "带已应用后缀的完整论坛标题应从 partial 缓存升级为完整基底。"
+  );
+
+  const suffixSegmentHarness = createHarness({ href: threadHref });
+  const suffixSegmentRefresh = requireHook(
+    suffixSegmentHarness.hooks,
+    "refreshDocumentTitle"
+  );
+  suffixSegmentHarness.sandbox.document.title = "Stage1st";
+  suffixSegmentHarness.sandbox.document.querySelector = (selector) =>
+    selector === "#thread_subject" ? { textContent: "归墟" } : null;
+  suffixSegmentHarness.sandbox.document.querySelectorAll = () => [];
+  suffixSegmentRefresh({ settingsSnapshot });
+  suffixSegmentHarness.sandbox.document.title = fullTitle;
+  assert.equal(
+    suffixSegmentRefresh({ settingsSnapshot }),
+    expectedTitle,
+    "缓存基底只是完整标题的尾段时，后续完整标题应覆盖 partial 缓存。"
+  );
+
+  const mismatchedCrumbHarness = createHarness({ href: threadHref });
+  const mismatchedCrumbRefresh = requireHook(
+    mismatchedCrumbHarness.hooks,
+    "refreshDocumentTitle"
+  );
+  mismatchedCrumbHarness.sandbox.document.title = fullTitle;
+  mismatchedCrumbHarness.sandbox.document.querySelector = (selector) =>
+    selector === "#thread_subject"
+      ? { textContent: "G20迈阿密峰会晚宴菜单曝光" }
+      : null;
+  mismatchedCrumbHarness.sandbox.document.querySelectorAll = (selector) =>
+    selector === "#pt .z a" || selector === "#pt a"
+      ? [
+          {
+            textContent: "主版块",
+            getAttribute: (name) =>
+              name === "href" ? "forum-9-1.html" : "",
+          },
+        ]
+      : [];
+  assert.equal(
+    mismatchedCrumbRefresh({ settingsSnapshot }),
+    expectedTitle,
+    "首次加载时完整标题与 DOM 版块不一致，应以完整标题为准。"
+  );
+
+  const suffixShapedDomHarness = createHarness({ href: threadHref });
+  const suffixShapedDomRefresh = requireHook(
+    suffixShapedDomHarness.hooks,
+    "refreshDocumentTitle"
+  );
+  suffixShapedDomHarness.sandbox.document.title = fullTitle;
+  suffixShapedDomHarness.sandbox.document.querySelector = (selector) =>
+    selector === "#thread_subject" ? { textContent: "归墟" } : null;
+  suffixShapedDomHarness.sandbox.document.querySelectorAll = () => [];
+  assert.equal(
+    suffixShapedDomRefresh({ settingsSnapshot }),
+    expectedTitle,
+    "DOM 帖名只是完整标题后缀片段时，不应把完整标题降级为片段。"
+  );
+
+  const lateDomPrefixHarness = createHarness({ href: threadHref });
+  const lateDomPrefixRefresh = requireHook(
+    lateDomPrefixHarness.hooks,
+    "refreshDocumentTitle"
+  );
+  lateDomPrefixHarness.sandbox.document.title =
+    "(1) 讨论 - 归墟 - Stage1st - stage1/s1 游戏动漫论坛";
+  assert.equal(
+    lateDomPrefixRefresh({ settingsSnapshot }),
+    "讨论 - 归墟 - STAGE1ₛₜ",
+    "首次无 DOM 时先按外部前缀剥离。"
+  );
+  lateDomPrefixHarness.sandbox.document.querySelector = (selector) =>
+    selector === "#thread_subject" ? { textContent: "(1) 讨论" } : null;
+  lateDomPrefixHarness.sandbox.document.querySelectorAll = (selector) =>
+    selector === "#pt .z a" || selector === "#pt a"
+      ? [
+          {
+            textContent: "归墟",
+            getAttribute: (name) => (name === "href" ? "forum-4-1.html" : ""),
+          },
+        ]
+      : [];
+  lateDomPrefixHarness.sandbox.document.title =
+    "(1) 讨论 - 归墟 - Stage1st - stage1/s1 游戏动漫论坛";
+  assert.equal(
+    lateDomPrefixRefresh({ settingsSnapshot }),
+    "(1) 讨论 - 归墟 - STAGE1ₛₜ",
+    "后续 DOM 确认帖名本身带 (N) 前缀时，应恢复被初次剥离的真实前缀。"
+  );
+
+  const fragmentSuffixHarness = createHarness({ href: threadHref });
+  const fragmentSuffixRefresh = requireHook(
+    fragmentSuffixHarness.hooks,
+    "refreshDocumentTitle"
+  );
+  fragmentSuffixHarness.sandbox.document.title = "Stage1st";
+  fragmentSuffixHarness.sandbox.document.querySelector = (selector) =>
+    selector === "#thread_subject" ? { textContent: "归墟" } : null;
+  fragmentSuffixHarness.sandbox.document.querySelectorAll = () => [];
+  assert.equal(
+    fragmentSuffixRefresh({ settingsSnapshot }),
+    "归墟 - STAGE1ₛₜ"
+  );
+  fragmentSuffixHarness.sandbox.document.querySelector = (selector) =>
+    selector === "#thread_subject" ? { textContent: "某帖子标题" } : null;
+  fragmentSuffixHarness.sandbox.document.querySelectorAll = (selector) =>
+    selector === "#pt .z a" || selector === "#pt a"
+      ? [
+          {
+            textContent: "归墟",
+            getAttribute: (name) => (name === "href" ? "forum-4-1.html" : ""),
+          },
+        ]
+      : [];
+  fragmentSuffixHarness.sandbox.document.title = "某帖子标题 - 归墟 - STAGE1ₛₜ";
+  assert.equal(
+    fragmentSuffixRefresh({ settingsSnapshot }),
+    "某帖子标题 - 归墟 - STAGE1ₛₜ",
+    "后缀路径遇到尾段 partial 缓存时，应通过 DOM 升级为完整标题。"
+  );
+
+  const legitPrefixHarness = createHarness({ href: threadHref });
+  const legitPrefixRefresh = requireHook(
+    legitPrefixHarness.hooks,
+    "refreshDocumentTitle"
+  );
+  legitPrefixHarness.sandbox.document.title =
+    "(1) 讨论 - 归墟 - Stage1st - stage1/s1 游戏动漫论坛";
+  legitPrefixHarness.sandbox.document.querySelector = (selector) =>
+    selector === "#thread_subject" ? { textContent: "(1) 讨论" } : null;
+  legitPrefixHarness.sandbox.document.querySelectorAll = (selector) =>
+    selector === "#pt .z a" || selector === "#pt a"
+      ? [
+          {
+            textContent: "归墟",
+            getAttribute: (name) => (name === "href" ? "forum-4-1.html" : ""),
+          },
+        ]
+      : [];
+  assert.equal(
+    legitPrefixRefresh({ settingsSnapshot }),
+    "(1) 讨论 - 归墟 - STAGE1ₛₜ",
+    "真实帖名本身以 (N) 开头且 DOM 也确认时，不应误剥前缀。"
+  );
+
+  const domUpgradeHarness = createHarness({ href: threadHref });
+  const domUpgradeRefresh = requireHook(
+    domUpgradeHarness.hooks,
+    "refreshDocumentTitle"
+  );
+  domUpgradeHarness.sandbox.document.title = "Stage1st";
+  domUpgradeHarness.sandbox.document.querySelector = (selector) =>
+    selector === "#thread_subject" ? { textContent: "归墟" } : null;
+  domUpgradeHarness.sandbox.document.querySelectorAll = () => [];
+  assert.equal(domUpgradeRefresh({ settingsSnapshot }), "归墟 - STAGE1ₛₜ");
+  domUpgradeHarness.sandbox.document.querySelector = (selector) =>
+    selector === "#thread_subject" ? { textContent: "某帖子标题" } : null;
+  domUpgradeHarness.sandbox.document.querySelectorAll = (selector) =>
+    selector === "#pt .z a" || selector === "#pt a"
+      ? [
+          {
+            textContent: "归墟",
+            getAttribute: (name) => (name === "href" ? "forum-4-1.html" : ""),
+          },
+        ]
+      : [];
+  domUpgradeHarness.sandbox.document.title = "Stage1st";
+  assert.equal(
+    domUpgradeRefresh({ settingsSnapshot }),
+    "某帖子标题 - 归墟 - STAGE1ₛₜ",
+    "缓存基底只是版块尾段时，DOM 回退应能升级为完整帖名加版块。"
+  );
+
+  const listHarness = createHarness({
+    href: "https://stage1st.com/2b/forum-4-1.html",
+  });
+  const listRefresh = requireHook(listHarness.hooks, "refreshDocumentTitle");
+  listHarness.sandbox.document.title =
+    "游戏 - Stage1st - stage1/s1 游戏动漫论坛";
+  listRefresh({ settingsSnapshot });
+  listHarness.sandbox.document.title = "Stage1st";
+  assert.equal(
+    listRefresh({ settingsSnapshot }),
+    "游戏 - STAGE1ₛₜ",
+    "非帖子页被外部重置为通用标题时，也应保留已缓存的版块标题。"
+  );
+
+  for (const prefix of ["(1)", "[1]"]) {
+    const prefixedListHarness = createHarness({
+      href: "https://stage1st.com/2b/forum-4-1.html",
+    });
+    const prefixedListRefresh = requireHook(
+      prefixedListHarness.hooks,
+      "refreshDocumentTitle"
+    );
+    prefixedListHarness.sandbox.document.title =
+      `${prefix} 游戏 - Stage1st - stage1/s1 游戏动漫论坛`;
+    assert.equal(
+      prefixedListRefresh({ settingsSnapshot }),
+      "游戏 - STAGE1ₛₜ",
+      `首次加载时非帖子页原始标题带 ${prefix} 前缀，应去除前缀后缓存。`
+    );
+    prefixedListHarness.sandbox.document.title = "Stage1st";
+    assert.equal(
+      prefixedListRefresh({ settingsSnapshot }),
+      "游戏 - STAGE1ₛₜ",
+      `去除首次 ${prefix} 前缀后，通用标题重置仍应保留正确版块标题。`
+    );
+  }
+
+  const fallbackHarness = createHarness({ href: threadHref });
+  const fallbackRefresh = requireHook(
+    fallbackHarness.hooks,
+    "refreshDocumentTitle"
+  );
+  fallbackHarness.sandbox.document.title = "Stage1st";
+  fallbackHarness.sandbox.document.querySelector = (selector) =>
+    selector === "#thread_subject" ? { textContent: "某帖子标题" } : null;
+  const crumbLinks = [
+    {
+      textContent: "Stage1st",
+      getAttribute: (name) => (name === "href" ? "forum-1-1.html" : ""),
+    },
+    {
+      textContent: "归墟",
+      getAttribute: (name) => (name === "href" ? "forum-4-1.html" : ""),
+    },
+    {
+      textContent: "返回列表",
+      getAttribute: (name) => (name === "href" ? "forum-4-1.html" : ""),
+    },
+  ];
+  fallbackHarness.sandbox.document.querySelectorAll = (selector) =>
+    selector === "#pt .z a" || selector === "#pt a" ? crumbLinks : [];
+  assert.equal(
+    fallbackRefresh({ settingsSnapshot }),
+    "某帖子标题 - 归墟 - STAGE1ₛₜ",
+    "首次读取到通用标题时，应从左侧面包屑恢复第一个有效版块名。"
+  );
+
+  const prefixedFallbackHarness = createHarness({ href: threadHref });
+  const prefixedFallbackRefresh = requireHook(
+    prefixedFallbackHarness.hooks,
+    "refreshDocumentTitle"
+  );
+  prefixedFallbackHarness.sandbox.document.title =
+    "(1) 某帖子标题 - 归墟 - Stage1st - stage1/s1 游戏动漫论坛";
+  prefixedFallbackHarness.sandbox.document.querySelector = (selector) =>
+    selector === "#thread_subject" ? { textContent: "某帖子标题" } : null;
+  prefixedFallbackHarness.sandbox.document.querySelectorAll = (selector) =>
+    selector === "#pt .z a" || selector === "#pt a" ? crumbLinks : [];
+  assert.equal(
+    prefixedFallbackRefresh({ settingsSnapshot }),
+    "某帖子标题 - 归墟 - STAGE1ₛₜ",
+    "首次刷新时原始标题带外部前缀，应优先使用 DOM 恢复的标题基底。"
+  );
+
+  const ptLinkHarness = createHarness({ href: threadHref });
+  const ptLinkRefresh = requireHook(ptLinkHarness.hooks, "refreshDocumentTitle");
+  ptLinkHarness.sandbox.document.title = "Stage1st";
+  ptLinkHarness.sandbox.document.querySelector = (selector) =>
+    selector === "#thread_subject" ? { textContent: "面包屑回退帖" } : null;
+  ptLinkHarness.sandbox.document.querySelectorAll = (selector) =>
+    selector === "#pt a" ? crumbLinks : [];
+  assert.equal(
+    ptLinkRefresh({ settingsSnapshot }),
+    "面包屑回退帖 - 归墟 - STAGE1ₛₜ",
+    "缺少左侧面包屑容器时，应回退到 #pt a 查找版块链接。"
+  );
+
+  const modLinkHarness = createHarness({ href: threadHref });
+  const modLinkRefresh = requireHook(modLinkHarness.hooks, "refreshDocumentTitle");
+  modLinkHarness.sandbox.document.title =
+    "Stage1st - stage1/s1 游戏动漫论坛";
+  modLinkHarness.sandbox.document.querySelector = (selector) =>
+    selector === "#thread_subject" ? { textContent: "另一帖" } : null;
+  modLinkHarness.sandbox.document.querySelectorAll = (selector) =>
+    selector === "#pt .z a"
+      ? [
+          {
+            textContent: "软件",
+            getAttribute: (name) =>
+              name === "href" ? "forum.php?mod=forumdisplay&fid=51" : "",
+          },
+        ]
+      : [];
+  assert.equal(
+    modLinkRefresh({ settingsSnapshot }),
+    "另一帖 - 软件 - STAGE1ₛₜ",
+    "通用站点标题命中模式时也应使用 DOM 回退，并支持 mod=forumdisplay 版块链接。"
+  );
+
+  const ratingsHarness = createHarness({
+    href: "https://stage1st.com/2b/forum.php?mod=misc&action=viewratings&tid=12345&pid=678",
+  });
+  const ratingsRefresh = requireHook(ratingsHarness.hooks, "refreshDocumentTitle");
+  ratingsHarness.sandbox.document.title =
+    "查看评分 - 归墟 - Stage1st - stage1/s1 游戏动漫论坛";
+  ratingsRefresh({ settingsSnapshot });
+  ratingsHarness.sandbox.document.title = "Stage1st";
+  assert.equal(
+    ratingsRefresh({ settingsSnapshot }),
+    "查看评分 - 归墟 - STAGE1ₛₜ",
+    "带 tid 参数的非帖子页面遇到通用标题重置时也应保留缓存标题。"
+  );
+};
+
+const testTitleObserverBehavior = async () => {
+  const settingsSnapshot = {
+    enableGeneralSettings: true,
+    customTitleSuffix: " - STAGE1ₛₜ",
+    syncRemoteEnabled: false,
+    syncShowTitleSyncStatus: false,
+  };
+  const { hooks, sandbox } = createHarness({
+    href: "https://stage1st.com/2b/thread-12345-1-1.html",
+  });
+  const refreshDocumentTitle = requireHook(hooks, "refreshDocumentTitle");
+  const observers = [];
+  sandbox.document.head = { getAttribute: () => "" };
+  sandbox.MutationObserver = class {
+    constructor(callback) {
+      this.callback = callback;
+      this.disconnected = false;
+      observers.push(this);
+    }
+    observe(target, options) {
+      this.target = target;
+      this.options = options;
+    }
+    disconnect() {
+      this.disconnected = true;
+    }
+    takeRecords() {
+      return [];
+    }
+    trigger() {
+      this.callback();
+    }
+  };
+  const flushMicrotasks = async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  };
+
+  const fullTitle =
+    "G20迈阿密峰会晚宴菜单曝光 - 归墟 - Stage1st - stage1/s1 游戏动漫论坛";
+  const expectedTitle = "G20迈阿密峰会晚宴菜单曝光 - 归墟 - STAGE1ₛₜ";
+  sandbox.document.title = fullTitle;
+  refreshDocumentTitle({ settingsSnapshot });
+  assert.equal(observers.length, 1, "启用标题后缀时应安装一次 MutationObserver。");
+  assert.equal(sandbox.document.title, expectedTitle);
+  assert.equal(
+    observers[0].target,
+    sandbox.document.head,
+    "观察器应监听 document.head。"
+  );
+  assert.deepEqual(
+    toPlainObject(observers[0].options),
+    { childList: true, subtree: true, characterData: true },
+    "观察器应监听标题子节点、文本节点及 head 下的节点替换。"
+  );
+
+  sandbox.document.title = "Stage1st";
+  observers[0].trigger();
+  await flushMicrotasks();
+  assert.equal(
+    sandbox.document.title,
+    expectedTitle,
+    "外部标题重置为通用站点名后应自动恢复帖子标题。"
+  );
+
+  sandbox.document.title = "Stage1st - STAGE1ₛₜ";
+  observers[0].trigger();
+  await flushMicrotasks();
+  assert.equal(
+    sandbox.document.title,
+    expectedTitle,
+    "外部标题重置为带 S1 后缀的通用站点名后也应自动恢复帖子标题。"
+  );
+
+  sandbox.document.title = "stage1/s1 游戏动漫论坛 - STAGE1ₛₜ";
+  observers[0].trigger();
+  await flushMicrotasks();
+  assert.equal(
+    sandbox.document.title,
+    expectedTitle,
+    "外部标题重置为带 S1 后缀的通用论坛名后也应自动恢复帖子标题。"
+  );
+
+  for (const prefixedGeneric of ["(1) Stage1st", "[1] Stage1st"]) {
+    sandbox.document.title = prefixedGeneric;
+    observers[0].trigger();
+    await flushMicrotasks();
+    assert.equal(
+      sandbox.document.title,
+      expectedTitle,
+      `外部标题重置为带外部前缀的通用标题“${prefixedGeneric}”后也应自动恢复。`
+    );
+  }
+
+  for (const prefixedApplied of ["(1)", "[1]"]) {
+    sandbox.document.title = `${prefixedApplied} ${expectedTitle}`;
+    observers[0].trigger();
+    await flushMicrotasks();
+    assert.equal(
+      sandbox.document.title,
+      expectedTitle,
+      `外部脚本给已应用标题加 ${prefixedApplied} 前缀后，观察器应恢复原标题。`
+    );
+  }
+
+  sandbox.document.title = `${fullTitle} - STAGE1ₛₜ`;
+  observers[0].trigger();
+  await flushMicrotasks();
+  assert.equal(
+    sandbox.document.title,
+    expectedTitle,
+    "外部标题同时带原始论坛标题和 S1 后缀时，观察器应去重并恢复。"
+  );
+
+  sandbox.document.title = fullTitle;
+  observers[0].trigger();
+  await flushMicrotasks();
+  assert.equal(
+    sandbox.document.title,
+    expectedTitle,
+    "外部脚本写回原始完整论坛标题时，观察器应重新应用标题后缀。"
+  );
+
+  sandbox.document.title = `(1) ${fullTitle}`;
+  observers[0].trigger();
+  await flushMicrotasks();
+  assert.equal(
+    sandbox.document.title,
+    expectedTitle,
+    "外部脚本给原始标题加前缀时，观察器应恢复到已确认的标题基底。"
+  );
+
+  sandbox.document.title = "外部脚本自定义标题";
+  observers[0].trigger();
+  await flushMicrotasks();
+  assert.equal(
+    sandbox.document.title,
+    "外部脚本自定义标题",
+    "外部脚本写入的非通用标题不应被 S1 Plus 强行覆盖。"
+  );
+
+  sandbox.document.title = "推荐G20迈阿密峰会晚宴菜单曝光 - 归墟";
+  observers[0].trigger();
+  await flushMicrotasks();
+  assert.equal(
+    sandbox.document.title,
+    "推荐G20迈阿密峰会晚宴菜单曝光 - 归墟",
+    "尾部恰好包含帖子标题片段的非通用外部标题也不应被观察器覆盖。"
+  );
+
+  sandbox.document.title =
+    "其他帖子 - 软件 - Stage1st - stage1/s1 游戏动漫论坛";
+  observers[0].trigger();
+  await flushMicrotasks();
+  assert.equal(
+    sandbox.document.title,
+    "其他帖子 - 软件 - Stage1st - stage1/s1 游戏动漫论坛",
+    "与当前缓存无关的完整论坛格式标题不应被观察器覆盖。"
+  );
+  assert.equal(
+    refreshDocumentTitle({ settingsSnapshot }),
+    expectedTitle,
+    "外部自定义标题之后，下一次 S1 Plus 主动刷新仍应使用已确认的帖子标题基底。"
+  );
+
+  refreshDocumentTitle({
+    settingsSnapshot: {
+      ...settingsSnapshot,
+      enableGeneralSettings: false,
+    },
+  });
+  assert.equal(
+    observers[0].disconnected,
+    true,
+    "关闭通用设置后应断开标题观察器。"
+  );
+
+  assert.equal(
+    refreshDocumentTitle({
+      settingsSnapshot: {
+        ...settingsSnapshot,
+        customTitleSuffix: "",
+      },
+      prefix: "[同步成功]",
+    }),
+    "[同步成功] G20迈阿密峰会晚宴菜单曝光 - 归墟",
+    "标题同步状态前缀应正确应用到已确认的帖子标题基底。"
+  );
+  assert.equal(
+    observers.length,
+    2,
+    "标题同步状态前缀生效时仍应重新安装观察器。"
+  );
+  sandbox.document.title = "Stage1st";
+  observers[1].trigger();
+  await flushMicrotasks();
+  assert.equal(
+    sandbox.document.title,
+    "[同步成功] G20迈阿密峰会晚宴菜单曝光 - 归墟",
+    "同步状态前缀生效时，观察器恢复应保留已应用的前缀。"
+  );
+
+  sandbox.document.title =
+    `(1) [同步成功] G20迈阿密峰会晚宴菜单曝光 - 归墟`;
+  observers[1].trigger();
+  await flushMicrotasks();
+  assert.equal(
+    sandbox.document.title,
+    "[同步成功] G20迈阿密峰会晚宴菜单曝光 - 归墟",
+    "同步前缀前被外部加计数前缀时，观察器也应恢复。"
+  );
+};
+
+const testHiddenBackgroundTitleRecovery = async () => {
+  const settingsSnapshot = {
+    enableGeneralSettings: true,
+    customTitleSuffix: " - STAGE1ₛₜ",
+    syncRemoteEnabled: false,
+    syncShowTitleSyncStatus: false,
+  };
+  const { hooks, sandbox } = createHarness({
+    href: "https://stage1st.com/2b/thread-12345-1-1.html",
+    visibilityState: "hidden",
+  });
+  const refreshDocumentTitle = requireHook(hooks, "refreshDocumentTitle");
+  const observers = [];
+  sandbox.document.head = { getAttribute: () => "" };
+  sandbox.MutationObserver = class {
+    constructor(callback) {
+      this.callback = callback;
+      this.disconnected = false;
+      observers.push(this);
+    }
+    observe() {}
+    disconnect() {
+      this.disconnected = true;
+    }
+    takeRecords() {
+      return [];
+    }
+    trigger() {
+      this.callback();
+    }
+  };
+  const fullTitle =
+    "G20迈阿密峰会晚宴菜单曝光 - 归墟 - Stage1st - stage1/s1 游戏动漫论坛";
+  const expectedTitle = "G20迈阿密峰会晚宴菜单曝光 - 归墟 - STAGE1ₛₜ";
+  sandbox.document.title = fullTitle;
+  refreshDocumentTitle({ settingsSnapshot });
+  sandbox.document.title = "Stage1st";
+  observers[0].trigger();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(sandbox.document.visibilityState, "hidden");
+  assert.equal(
+    sandbox.document.title,
+    expectedTitle,
+    "后台隐藏标签页标题被重置后，观察器也应恢复帖子标题。"
+  );
+};
+
 const tests = [
   ["title composition", testTitleComposition],
   ["status prefix mapping", testStatusPrefixMapping],
@@ -1690,25 +2441,30 @@ const tests = [
     testTitleRuntimeRoutesThroughProjectionBeforeRefreshingDocumentTitle,
   ],
   ["settings defaults, ui, and independence", testSettingsDefaultsUiAndIndependence],
+  ["title base protection and thread fallback", testTitleBaseProtectionAndThreadFallback],
+  ["title observer gating and recovery", testTitleObserverBehavior],
+  ["hidden background title recovery", testHiddenBackgroundTitleRecovery],
 ];
 
-let failed = 0;
-for (const [name, testFn] of tests) {
-  try {
-    testFn();
-    console.log(`[title-sync-status] PASS ${name}`);
-  } catch (error) {
-    failed += 1;
-    console.error(`[title-sync-status] FAIL ${name}`);
-    console.error(error && error.stack ? error.stack : error);
+(async () => {
+  let failed = 0;
+  for (const [name, testFn] of tests) {
+    try {
+      await testFn();
+      console.log(`[title-sync-status] PASS ${name}`);
+    } catch (error) {
+      failed += 1;
+      console.error(`[title-sync-status] FAIL ${name}`);
+      console.error(error && error.stack ? error.stack : error);
+    }
   }
-}
 
-if (failed > 0) {
-  console.error(
-    `[title-sync-status] ${failed}/${tests.length} test groups failed.`
-  );
-  process.exitCode = 1;
-} else {
-  console.log("[title-sync-status] Title sync status behavior verified.");
-}
+  if (failed > 0) {
+    console.error(
+      `[title-sync-status] ${failed}/${tests.length} test groups failed.`
+    );
+    process.exitCode = 1;
+  } else {
+    console.log("[title-sync-status] Title sync status behavior verified.");
+  }
+})();
