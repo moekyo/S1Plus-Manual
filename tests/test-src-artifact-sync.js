@@ -9,7 +9,7 @@ const { spawnSync } = require("child_process");
 const repoRoot = path.resolve(__dirname, "..");
 
 // 1. Verify src/ <-> root generated artifacts (S1Plus.js, S1Plus-UI.lib.js) are byte-for-byte in sync
-//    and all 23 test hooks are intact.
+//    and all 24 test hooks are intact.
 const buildCheck = spawnSync(
   process.execPath,
   ["scripts/build-src.mjs", "--check"],

@@ -15217,9 +15217,167 @@ function createS1pUiModule(deps) {
       const searchPopover = hasSearchBar
         ? document.createElement("div")
         : null;
+      const searchTypeMenu = hasSearchBar
+        ? (searchBar.ownerDocument || document).getElementById?.(
+            "scbar_type_menu"
+          ) || null
+        : null;
       let isSearchCollapsed = false;
       let isSearchOpen = false;
       let searchFrame = null;
+      let searchTypeMenuOriginalParent = null;
+      let searchTypeMenuOriginalNextSibling = null;
+      let searchTypeMenuOriginalLeft = null;
+      let searchTypeMenuOriginalTop = null;
+      let searchTypeMenuStyleObserver = null;
+
+      const getSearchTypeMenuNextSibling = (menu) => {
+        const parent = menu?.parentNode;
+        if (!parent || !parent.children) {
+          return null;
+        }
+        const children = Array.from(parent.children);
+        const index = children.indexOf(menu);
+        return index >= 0 ? children[index + 1] || null : null;
+      };
+
+      const readSearchTypeMenuInlineStyle = (property) => {
+        const style = searchTypeMenu?.style;
+        if (!style || typeof style.getPropertyValue !== "function") {
+          return null;
+        }
+        return {
+          value: style.getPropertyValue(property),
+          priority:
+            typeof style.getPropertyPriority === "function"
+              ? style.getPropertyPriority(property)
+              : "",
+        };
+      };
+
+      const restoreSearchTypeMenuInlineStyle = (property, saved) => {
+        const style = searchTypeMenu?.style;
+        if (!style || typeof style.setProperty !== "function") {
+          return;
+        }
+        if (saved && saved.value) {
+          style.setProperty(property, saved.value, saved.priority || "");
+        } else if (typeof style.removeProperty === "function") {
+          style.removeProperty(property);
+        }
+      };
+
+      const enforceSearchTypeMenuPopoverStyle = () => {
+        if (
+          !searchTypeMenu ||
+          !searchPopover ||
+          searchTypeMenu.parentNode !== searchPopover
+        ) {
+          return;
+        }
+        const style = searchTypeMenu.style;
+        if (!style || typeof style.setProperty !== "function") {
+          return;
+        }
+        const left =
+          typeof style.getPropertyValue === "function"
+            ? style.getPropertyValue("left")
+            : "";
+        const leftPriority =
+          typeof style.getPropertyPriority === "function"
+            ? style.getPropertyPriority("left")
+            : "";
+        const top =
+          typeof style.getPropertyValue === "function"
+            ? style.getPropertyValue("top")
+            : "";
+        const topPriority =
+          typeof style.getPropertyPriority === "function"
+            ? style.getPropertyPriority("top")
+            : "";
+        if (
+          left === "0px" &&
+          leftPriority === "important" &&
+          top === "100%" &&
+          topPriority === "important"
+        ) {
+          return;
+        }
+        style.setProperty("left", "0px", "important");
+        style.setProperty("top", "100%", "important");
+      };
+
+      const disconnectSearchTypeMenuStyleObserver = () => {
+        if (searchTypeMenuStyleObserver) {
+          searchTypeMenuStyleObserver.disconnect();
+          searchTypeMenuStyleObserver = null;
+        }
+      };
+
+      const moveSearchTypeMenuToPopover = () => {
+        if (
+          !searchTypeMenu ||
+          !searchPopover ||
+          searchTypeMenu.parentNode === searchPopover
+        ) {
+          return;
+        }
+        searchTypeMenuOriginalParent = searchTypeMenu.parentNode;
+        searchTypeMenuOriginalNextSibling =
+          getSearchTypeMenuNextSibling(searchTypeMenu);
+        searchTypeMenuOriginalLeft = readSearchTypeMenuInlineStyle("left");
+        searchTypeMenuOriginalTop = readSearchTypeMenuInlineStyle("top");
+        searchPopover.appendChild(searchTypeMenu);
+        enforceSearchTypeMenuPopoverStyle();
+        disconnectSearchTypeMenuStyleObserver();
+        if (typeof MutationObserver === "function") {
+          searchTypeMenuStyleObserver = new MutationObserver(() => {
+            enforceSearchTypeMenuPopoverStyle();
+          });
+          searchTypeMenuStyleObserver.observe(searchTypeMenu, {
+            attributes: true,
+            attributeFilter: ["style"],
+          });
+        }
+      };
+
+      const restoreSearchTypeMenuFromPopover = () => {
+        disconnectSearchTypeMenuStyleObserver();
+        if (!searchTypeMenu) {
+          return;
+        }
+        if (
+          searchTypeMenuOriginalLeft !== null ||
+          searchTypeMenuOriginalTop !== null
+        ) {
+          restoreSearchTypeMenuInlineStyle("left", searchTypeMenuOriginalLeft);
+          restoreSearchTypeMenuInlineStyle("top", searchTypeMenuOriginalTop);
+        }
+        if (searchTypeMenu.parentNode === searchPopover) {
+          const originalParent = searchTypeMenuOriginalParent;
+          const targetParent =
+            originalParent && originalParent.isConnected !== false
+              ? originalParent
+              : searchBarParent && searchBarParent.isConnected !== false
+                ? searchBarParent
+                : searchBar?.parentNode || null;
+          if (targetParent) {
+            let reference = searchTypeMenuOriginalNextSibling;
+            if (reference === searchPlaceholder) {
+              reference = searchBar;
+            }
+            if (reference && reference.parentNode === targetParent) {
+              targetParent.insertBefore(searchTypeMenu, reference);
+            } else {
+              targetParent.appendChild(searchTypeMenu);
+            }
+          }
+        }
+        searchTypeMenuOriginalParent = null;
+        searchTypeMenuOriginalNextSibling = null;
+        searchTypeMenuOriginalLeft = null;
+        searchTypeMenuOriginalTop = null;
+      };
 
       if (hasSearchBar && searchBarParent && searchPlaceholder && searchToggle) {
         searchPlaceholder.className = "s1p-nav-search-placeholder";
@@ -15579,6 +15737,7 @@ function createS1pUiModule(deps) {
             searchBarParent.replaceChild(searchPlaceholder, searchBar);
           }
           searchPopover.appendChild(searchBar);
+          moveSearchTypeMenuToPopover();
           searchToggle.hidden = false;
           searchToggle.classList.add(S1P_NAV_SEARCH_TOGGLE_VISIBLE_CLASS);
           isSearchCollapsed = true;
@@ -15591,6 +15750,7 @@ function createS1pUiModule(deps) {
         } else {
           searchBarParent.appendChild(searchBar);
         }
+        restoreSearchTypeMenuFromPopover();
         searchToggle.hidden = true;
         searchToggle.classList.remove(S1P_NAV_SEARCH_TOGGLE_VISIBLE_CLASS);
         isSearchCollapsed = false;

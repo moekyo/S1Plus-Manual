@@ -133,6 +133,44 @@ const matchesSelector = (node, selector) => {
   return true;
 };
 
+const createFakeStyle = () => {
+  const values = new Map();
+  const priorities = new Map();
+  const style = {
+    getPropertyValue(name) {
+      return values.get(String(name)) ?? "";
+    },
+    getPropertyPriority(name) {
+      return priorities.get(String(name)) ?? "";
+    },
+    setProperty(name, value, priority = "") {
+      const key = String(name);
+      values.set(key, String(value));
+      priorities.set(key, priority ? String(priority) : "");
+    },
+    removeProperty(name) {
+      const key = String(name);
+      values.delete(key);
+      priorities.delete(key);
+      return "";
+    },
+  };
+  ["left", "top"].forEach((property) => {
+    Object.defineProperty(style, property, {
+      enumerable: true,
+      configurable: true,
+      get() {
+        return values.get(property) ?? "";
+      },
+      set(value) {
+        values.set(property, String(value));
+        priorities.delete(property);
+      },
+    });
+  });
+  return style;
+};
+
 class FakeElement extends FakeEventTarget {
   constructor(tagName, ownerDocument) {
     super();
@@ -140,7 +178,7 @@ class FakeElement extends FakeEventTarget {
     this.ownerDocument = ownerDocument;
     this.children = [];
     this.parentNode = null;
-    this.style = {};
+    this.style = createFakeStyle();
     this.classList = new FakeClassList();
     this.attributes = new Map();
     this.dataset = {};
@@ -246,7 +284,9 @@ class FakeElement extends FakeEventTarget {
     const currentIndex = this.children.indexOf(currentChild);
     if (currentIndex === -1) throw new Error("replaceChild target missing");
     if (nextChild.parentNode) nextChild.parentNode.removeChild(nextChild);
-    this.children[currentIndex] = nextChild;
+    const targetIndex = this.children.indexOf(currentChild);
+    if (targetIndex === -1) throw new Error("replaceChild target missing");
+    this.children[targetIndex] = nextChild;
     nextChild.parentNode = this;
     currentChild.parentNode = null;
     return currentChild;
@@ -423,6 +463,47 @@ class FakeDocument extends FakeEventTarget {
   }
 }
 
+class FakeMutationObserver {
+  static instances = [];
+
+  constructor(callback) {
+    this.callback = callback;
+    this.target = null;
+    this.options = null;
+    this.disconnected = false;
+    FakeMutationObserver.instances.push(this);
+  }
+
+  observe(target, options = {}) {
+    this.target = target;
+    this.options = options || {};
+    this.disconnected = false;
+  }
+
+  disconnect() {
+    this.disconnected = true;
+    this.target = null;
+  }
+
+  static activeFor(target) {
+    return FakeMutationObserver.instances.filter(
+      (observer) => !observer.disconnected && observer.target === target
+    );
+  }
+
+  static notify(target, attributeName = "style") {
+    FakeMutationObserver.instances.forEach((observer) => {
+      if (observer.disconnected || observer.target !== target) return;
+      const filter = observer.options?.attributeFilter;
+      if (Array.isArray(filter) && !filter.includes(attributeName)) return;
+      observer.callback(
+        [{ type: "attributes", target, attributeName }],
+        observer
+      );
+    });
+  }
+}
+
 class FakeResizeObserver {
   static instances = [];
 
@@ -518,6 +599,12 @@ const installForumDom = (runtime) => {
   searchInput.value = "query survives";
   searchBar.appendChild(searchInput);
   searchParent.appendChild(searchBar);
+  const searchTypeMenu = document.createElement("ul");
+  searchTypeMenu.id = "scbar_type_menu";
+  searchParent.appendChild(searchTypeMenu);
+  const searchAfterMenu = document.createElement("span");
+  searchAfterMenu.id = "search-after-menu";
+  searchParent.appendChild(searchAfterMenu);
 
   headerRoot.appendChild(navRoot);
   headerRoot.appendChild(searchParent);
@@ -536,7 +623,9 @@ const installForumDom = (runtime) => {
   runtime.sandbox.HTMLUListElement = FakeHTMLUListElement;
   runtime.sandbox.HTMLLIElement = FakeHTMLLIElement;
   runtime.sandbox.HTMLAnchorElement = FakeHTMLAnchorElement;
+  runtime.sandbox.MutationObserver = FakeMutationObserver;
   runtime.sandbox.ResizeObserver = FakeResizeObserver;
+  eventWindow.MutationObserver = FakeMutationObserver;
   // 与浏览器一致：允许 fixture 为元素提供 computed style（默认空对象，
   // 未声明的 margin / padding / border / position 一律按 0 / static 处理）。
   document.defaultView = {
@@ -582,6 +671,10 @@ const installForumDom = (runtime) => {
     searchParent,
     searchBar,
     searchInput,
+    searchTypeMenu,
+    searchAfterMenu,
+    notifyMutationObservers: (target, attributeName) =>
+      FakeMutationObserver.notify(target, attributeName),
     flushAnimationFrames,
     pendingAnimationFrameCount,
   };
@@ -944,6 +1037,8 @@ const run = () => {
     "reconciled menuitem should be hidden with its overflow owner"
   );
 
+  forum.searchTypeMenu.style.setProperty("left", "12px", "important");
+  forum.searchTypeMenu.style.setProperty("top", "5px", "");
   forum.layout.searchWidth = 100;
   forum.searchBar._rectWidth = forum.layout.searchWidth;
   forum.eventWindow.dispatchEvent(createEvent("resize", forum.eventWindow));
@@ -951,6 +1046,34 @@ const run = () => {
   const searchToggle = forum.searchParent.querySelector("#s1p-nav-search-toggle");
   const searchPopover = forum.document.querySelector("#s1p-nav-search-popover");
   assert.equal(forum.searchBar.parentNode, searchPopover, "compact mode must move the original search node");
+  assert.equal(
+    forum.searchTypeMenu.parentNode,
+    searchPopover,
+    "compact mode must move the search type menu with the search node"
+  );
+  assert.equal(forum.searchTypeMenu.style.getPropertyValue("left"), "0px");
+  assert.equal(forum.searchTypeMenu.style.getPropertyPriority("left"), "important");
+  assert.equal(forum.searchTypeMenu.style.getPropertyValue("top"), "100%");
+  assert.equal(forum.searchTypeMenu.style.getPropertyPriority("top"), "important");
+  const menuStyleObservers = FakeMutationObserver.activeFor(forum.searchTypeMenu);
+  assert.equal(menuStyleObservers.length, 1);
+  assert.ok(
+    Array.isArray(menuStyleObservers[0].options.attributeFilter) &&
+      menuStyleObservers[0].options.attributeFilter.includes("style"),
+    "style observer must filter the style attribute"
+  );
+  forum.searchTypeMenu.style.left = "400px";
+  forum.searchTypeMenu.style.top = "300px";
+  assert.equal(forum.searchTypeMenu.style.getPropertyValue("left"), "400px");
+  assert.equal(forum.searchTypeMenu.style.getPropertyValue("top"), "300px");
+  assert.equal(forum.searchTypeMenu.style.getPropertyPriority("left"), "");
+  forum.notifyMutationObservers(forum.searchTypeMenu, "title");
+  assert.equal(forum.searchTypeMenu.style.getPropertyValue("left"), "400px");
+  forum.notifyMutationObservers(forum.searchTypeMenu, "style");
+  assert.equal(forum.searchTypeMenu.style.getPropertyValue("left"), "0px");
+  assert.equal(forum.searchTypeMenu.style.getPropertyPriority("left"), "important");
+  assert.equal(forum.searchTypeMenu.style.getPropertyValue("top"), "100%");
+  assert.equal(forum.searchTypeMenu.style.getPropertyPriority("top"), "important");
   assert.equal(forum.searchBar.querySelector("#scbar_txt"), forum.searchInput);
   assert.equal(forum.searchInput.value, "query survives");
   assert.equal(searchToggle.hidden, false);
@@ -958,6 +1081,7 @@ const run = () => {
   dispatchKey(searchToggle, "Enter");
   forum.flushAnimationFrames();
   assert.equal(searchPopover.hidden, false);
+  assert.equal(forum.searchTypeMenu.parentNode, searchPopover);
   assert.equal(forum.searchBar.querySelector("#scbar_txt"), forum.searchInput);
   assert.equal(forum.searchInput.focused, true, "opening search must retain and focus the original input");
   assert.equal(forum.document.activeElement, forum.searchInput);
@@ -965,6 +1089,7 @@ const run = () => {
     createEvent("keydown", forum.document, { key: "Escape" })
   );
   assert.equal(searchPopover.hidden, true, "Escape must close the search popover");
+  assert.equal(forum.searchTypeMenu.parentNode, searchPopover);
   assert.equal(forum.document.activeElement, searchToggle);
 
   forum.layout.navWidth = 40;
@@ -1012,6 +1137,32 @@ const run = () => {
   forum.eventWindow.dispatchEvent(createEvent("resize", forum.eventWindow));
   forum.flushAnimationFrames();
   assert.equal(forum.searchBar.parentNode, forum.searchParent, "wide mode must restore the original search parent");
+  assert.equal(
+    forum.searchTypeMenu.parentNode,
+    forum.searchParent,
+    "wide mode must restore the search type menu parent"
+  );
+  assert.equal(
+    forum.searchParent.children.indexOf(forum.searchTypeMenu),
+    forum.searchParent.children.indexOf(forum.searchAfterMenu) - 1,
+    "wide mode must restore the search type menu before its following sibling"
+  );
+  assert.ok(
+    forum.searchParent.children.indexOf(forum.searchTypeMenu) >
+      forum.searchParent.children.indexOf(forum.searchBar),
+    "wide mode must keep the search type menu after the search node"
+  );
+  assert.equal(forum.searchTypeMenu.style.getPropertyValue("left"), "12px");
+  assert.equal(forum.searchTypeMenu.style.getPropertyPriority("left"), "important");
+  assert.equal(forum.searchTypeMenu.style.getPropertyValue("top"), "5px");
+  assert.equal(forum.searchTypeMenu.style.getPropertyPriority("top"), "");
+  assert.equal(
+    FakeMutationObserver.activeFor(forum.searchTypeMenu).length,
+    0,
+    "wide restore must disconnect the style observer"
+  );
+  forum.searchTypeMenu.style.removeProperty("left");
+  forum.searchTypeMenu.style.removeProperty("top");
   assert.equal(searchToggle.hidden, true);
   assert.equal(
     customItems.every(
@@ -1078,6 +1229,7 @@ const run = () => {
   assert.equal(forum.document.listenerCount("click"), 0);
   assert.equal(forum.document.listenerCount("keydown"), 0);
   assert.equal(forum.searchBar.parentNode, forum.searchParent);
+  assert.equal(forum.searchTypeMenu.parentNode, forum.searchParent);
   assert.equal(
     customItems.every(
       (item) => !item.hidden && item.getAttribute("aria-hidden") === null
@@ -1089,7 +1241,21 @@ const run = () => {
   forum.searchBar._rectWidth = 100;
   hooks.initializeNavbar();
   forum.flushAnimationFrames();
+  const pendingSearchPopover = forum.document.querySelector("#s1p-nav-search-popover");
+  assert.equal(forum.searchBar.parentNode, pendingSearchPopover);
+  assert.equal(forum.searchTypeMenu.parentNode, pendingSearchPopover);
+  assert.equal(forum.searchTypeMenu.style.getPropertyValue("left"), "0px");
+  assert.equal(forum.searchTypeMenu.style.getPropertyPriority("left"), "important");
+  assert.equal(FakeMutationObserver.activeFor(forum.searchTypeMenu).length, 1);
+  hooks.initializeNavbar();
+  forum.flushAnimationFrames();
   const pendingSearchToggle = forum.document.querySelector("#s1p-nav-search-toggle");
+  const reinitSearchPopover = forum.document.querySelector("#s1p-nav-search-popover");
+  assert.notEqual(reinitSearchPopover, pendingSearchPopover);
+  assert.equal(forum.searchBar.parentNode, reinitSearchPopover);
+  assert.equal(forum.searchTypeMenu.parentNode, reinitSearchPopover);
+  assert.equal(forum.searchTypeMenu.style.getPropertyValue("left"), "0px");
+  assert.equal(FakeMutationObserver.activeFor(forum.searchTypeMenu).length, 1);
   pendingSearchToggle.focus();
   dispatchKey(pendingSearchToggle, "Enter");
   assert.ok(
@@ -1104,6 +1270,15 @@ const run = () => {
   );
   forum.flushAnimationFrames();
   assert.equal(forum.searchBar.parentNode, forum.searchParent);
+  assert.equal(forum.searchTypeMenu.parentNode, forum.searchParent);
+  assert.equal(
+    forum.searchParent.children.indexOf(forum.searchTypeMenu),
+    forum.searchParent.children.indexOf(forum.searchAfterMenu) - 1,
+    "teardown must restore the search type menu before its following sibling"
+  );
+  assert.equal(forum.searchTypeMenu.style.getPropertyValue("left"), "");
+  assert.equal(forum.searchTypeMenu.style.getPropertyValue("top"), "");
+  assert.equal(FakeMutationObserver.activeFor(forum.searchTypeMenu).length, 0);
 
   setSettings(runtime, hooks, createSettings([unsafeLink, validLinkB, validLinkC], false));
   hooks.initializeNavbar();
@@ -1146,6 +1321,7 @@ const run = () => {
 
   runStabilityScenarios();
   runUnmeasuredFallbackScenario();
+  runSearchTypeMenuOrderScenario();
   runSearchCompactReleaseScenario();
   runFontsLifecycleScenario();
   runRealGeometryFixtureScenario();
@@ -1826,6 +2002,80 @@ const runUnmeasuredFallbackScenario = () => {
   assert.equal(overflowOwner().hidden, true);
   assertMeasuredStateClean("recovered");
 
+  hooks.teardownNavbarCustomOverflow();
+};
+
+/**
+ * 搜索类型菜单在 #scbar 之前、以及折叠期间被外部移走时，恢复顺序与内联样式必须正确。
+ */
+const runSearchTypeMenuOrderScenario = () => {
+  const runtime = createHarness();
+  const { hooks } = runtime;
+  const forum = installForumDom(runtime);
+  forum.searchParent.insertBefore(forum.searchTypeMenu, forum.searchBar);
+  setSettings(
+    runtime,
+    hooks,
+    createSettings([{ name: "A", href: "forum-100-1.html" }])
+  );
+  forum.searchTypeMenu.style.setProperty("left", "12px", "important");
+  forum.searchTypeMenu.style.setProperty("top", "5px", "");
+  hooks.initializeNavbar();
+  forum.flushAnimationFrames();
+  const originalMenuIndex = forum.searchParent.children.indexOf(
+    forum.searchTypeMenu
+  );
+
+  forum.layout.searchWidth = 100;
+  forum.searchBar._rectWidth = 100;
+  forum.eventWindow.dispatchEvent(createEvent("resize", forum.eventWindow));
+  forum.flushAnimationFrames();
+  const compactPopover = forum.document.querySelector(
+    "#s1p-nav-search-popover"
+  );
+  assert.equal(forum.searchTypeMenu.parentNode, compactPopover);
+  assert.equal(FakeMutationObserver.activeFor(forum.searchTypeMenu).length, 1);
+
+  forum.layout.searchWidth = 300;
+  forum.searchBar._rectWidth = 300;
+  forum.eventWindow.dispatchEvent(createEvent("resize", forum.eventWindow));
+  forum.flushAnimationFrames();
+  assert.equal(forum.searchTypeMenu.parentNode, forum.searchParent);
+  assert.equal(
+    forum.searchParent.children.indexOf(forum.searchTypeMenu),
+    originalMenuIndex,
+    "menu before #scbar must restore to its original index"
+  );
+  assert.equal(forum.searchTypeMenu.style.getPropertyValue("left"), "12px");
+  assert.equal(forum.searchTypeMenu.style.getPropertyPriority("left"), "important");
+  assert.equal(FakeMutationObserver.activeFor(forum.searchTypeMenu).length, 0);
+
+  forum.layout.searchWidth = 100;
+  forum.searchBar._rectWidth = 100;
+  forum.eventWindow.dispatchEvent(createEvent("resize", forum.eventWindow));
+  forum.flushAnimationFrames();
+  assert.equal(forum.searchTypeMenu.parentNode, compactPopover);
+  const externalContainer = forum.document.createElement("div");
+  forum.document.body.appendChild(externalContainer);
+  externalContainer.appendChild(forum.searchTypeMenu);
+
+  forum.layout.searchWidth = 300;
+  forum.searchBar._rectWidth = 300;
+  forum.eventWindow.dispatchEvent(createEvent("resize", forum.eventWindow));
+  forum.flushAnimationFrames();
+  assert.equal(
+    forum.searchTypeMenu.parentNode,
+    externalContainer,
+    "externally moved menu must not be reinserted into a detached/old parent"
+  );
+  assert.equal(forum.searchTypeMenu.style.getPropertyValue("left"), "12px");
+  assert.equal(forum.searchTypeMenu.style.getPropertyPriority("left"), "important");
+  assert.equal(forum.searchTypeMenu.style.getPropertyValue("top"), "5px");
+  assert.equal(forum.searchTypeMenu.style.getPropertyPriority("top"), "");
+  assert.equal(FakeMutationObserver.activeFor(forum.searchTypeMenu).length, 0);
+
+  forum.searchParent.appendChild(forum.searchTypeMenu);
+  externalContainer.remove();
   hooks.teardownNavbarCustomOverflow();
 };
 

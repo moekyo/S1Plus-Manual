@@ -37322,10 +37322,390 @@
     normalizeAutoSyncIndicatorPhase,
     normalizeAutoSyncIndicatorState,
   });
+  // --- 搜索栏作者主题选项 ---
+  const S1P_SEARCH_AUTHOR_OPTION_ID = "s1p-search-type-author";
+  const S1P_SEARCH_AUTHOR_LABEL = "作者";
+  const S1P_SEARCH_AUTHOR_MAX_LENGTH = 40;
+  const s1pSearchAuthorBoundMenus = new WeakSet();
+  const s1pSearchAuthorBoundForms = new WeakSet();
+  let s1pSearchAuthorMode = false;
+  let s1pSearchAuthorEnabled = false;
+  let s1pSearchAuthorSavedNativeRel = "";
+  let s1pSearchAuthorSavedNativeLabel = "";
+
+  const createS1pSearchHiddenInput = (doc, name, value) => {
+    const input = doc.createElement("input");
+    input.type = "hidden";
+    input.name = name;
+    input.value = value;
+    return input;
+  };
+
+  const notifyS1pSearchAuthorError = (message) => {
+    if (typeof showMessage === "function") {
+      showMessage(message, false);
+    }
+  };
+
+  const getS1pSearchAuthorNativeLinks = (menu) =>
+    Array.from(menu?.querySelectorAll?.("a[rel]") || []);
+
+  const findS1pSearchAuthorNativeLinkByRel = (nativeLinks, rel) => {
+    const normalizedRel = String(rel || "").trim();
+    if (!normalizedRel) {
+      return null;
+    }
+    return (
+      nativeLinks.find(
+        (link) =>
+          String(link.getAttribute?.("rel") || "").trim() === normalizedRel
+      ) || null
+    );
+  };
+
+  const resolveS1pSearchAuthorSelectedNativeLink = (doc, menu) => {
+    const nativeLinks = getS1pSearchAuthorNativeLinks(menu);
+    const modValue = String(
+      doc.getElementById?.("scbar_mod")?.value ??
+        doc.querySelector?.("#scbar_mod")?.value ??
+        ""
+    ).trim();
+    const selectedByMod = findS1pSearchAuthorNativeLinkByRel(
+      nativeLinks,
+      modValue
+    );
+    if (selectedByMod) {
+      return selectedByMod;
+    }
+    return (
+      nativeLinks.find((link) => link.classList?.contains?.("curtype")) || null
+    );
+  };
+
+  const updateS1pSearchAuthorUi = ({
+    doc,
+    menu,
+    authorLink,
+    enabled,
+    restoreLabel = "",
+    selectedNativeLink = null,
+  }) => {
+    const wasAuthorMode = s1pSearchAuthorMode;
+    const nativeLinks = getS1pSearchAuthorNativeLinks(menu);
+    if (enabled === true) {
+      if (!wasAuthorMode) {
+        const selected =
+          selectedNativeLink ||
+          resolveS1pSearchAuthorSelectedNativeLink(doc, menu);
+        if (selected) {
+          s1pSearchAuthorSavedNativeRel = String(
+            selected.getAttribute?.("rel") || ""
+          ).trim();
+          s1pSearchAuthorSavedNativeLabel = String(selected.textContent || "");
+        }
+      }
+      s1pSearchAuthorMode = true;
+      if (authorLink) {
+        authorLink.classList?.remove?.("curtype");
+        authorLink.setAttribute?.("aria-current", "true");
+      }
+      nativeLinks.forEach((link) => {
+        link.classList?.remove?.("curtype");
+        link.removeAttribute?.("aria-current");
+      });
+      const typeLabel =
+        doc.getElementById?.("scbar_type") || doc.querySelector?.("#scbar_type");
+      if (typeLabel) {
+        typeLabel.textContent = S1P_SEARCH_AUTHOR_LABEL;
+      }
+      return;
+    }
+
+    s1pSearchAuthorMode = false;
+    if (authorLink) {
+      authorLink.classList?.remove?.("curtype");
+      authorLink.removeAttribute?.("aria-current");
+    }
+    nativeLinks.forEach((link) => link.removeAttribute?.("aria-current"));
+    const typeLabel =
+      doc.getElementById?.("scbar_type") || doc.querySelector?.("#scbar_type");
+    const shouldRestoreNative =
+      Boolean(restoreLabel) ||
+      wasAuthorMode ||
+      typeLabel?.textContent === S1P_SEARCH_AUTHOR_LABEL;
+    if (!shouldRestoreNative) {
+      return;
+    }
+    let selected = selectedNativeLink;
+    if (selected && !nativeLinks.includes(selected)) {
+      selected = null;
+    }
+    if (!selected) {
+      selected = resolveS1pSearchAuthorSelectedNativeLink(doc, menu);
+    }
+    if (!selected) {
+      selected = findS1pSearchAuthorNativeLinkByRel(
+        nativeLinks,
+        s1pSearchAuthorSavedNativeRel
+      );
+    }
+    if (!selected) {
+      selected = nativeLinks[0] || null;
+    }
+    if (selected) {
+      nativeLinks.forEach((link) => {
+        if (link === selected) {
+          link.classList?.add?.("curtype");
+        } else {
+          link.classList?.remove?.("curtype");
+        }
+      });
+      s1pSearchAuthorSavedNativeRel = String(
+        selected.getAttribute?.("rel") || ""
+      ).trim();
+      s1pSearchAuthorSavedNativeLabel = String(selected.textContent || "");
+    }
+    if (!typeLabel) {
+      return;
+    }
+    if (restoreLabel) {
+      typeLabel.textContent = restoreLabel;
+      return;
+    }
+    const fallbackLabel =
+      selected?.textContent || s1pSearchAuthorSavedNativeLabel || "";
+    if (fallbackLabel) {
+      typeLabel.textContent = fallbackLabel;
+    }
+  };
+
+  const syncS1pSearchAuthorTypeOptionFromSettings = (settingsSnapshot) => {
+    const settings = settingsSnapshot || getSettings();
+    return initializeS1pSearchAuthorTypeOption(
+      settings.enableGeneralSettings === true
+    );
+  };
+
+  const resolveS1pSearchAuthorInput = (doc, form, fallbackInput) =>
+    doc.getElementById?.("scbar_txt") ||
+    form?.querySelector?.("#scbar_txt") ||
+    fallbackInput;
+
+  const submitS1pAuthorThreadSearch = ({
+    doc,
+    sourceForm,
+    username,
+    formhash,
+  }) => {
+    const form = doc.createElement("form");
+    form.method = "post";
+    form.action = "search.php?mod=forum";
+    form.setAttribute("accept-charset", "UTF-8");
+    const target = sourceForm?.getAttribute?.("target");
+    form.setAttribute("target", target || "_blank");
+    form.style.display = "none";
+    form.appendChild(createS1pSearchHiddenInput(doc, "formhash", formhash));
+    form.appendChild(createS1pSearchHiddenInput(doc, "srchtxt", ""));
+    form.appendChild(createS1pSearchHiddenInput(doc, "srchuname", username));
+    form.appendChild(createS1pSearchHiddenInput(doc, "searchsubmit", "yes"));
+    form.appendChild(createS1pSearchHiddenInput(doc, "srchfid[]", "all"));
+    const host = doc.body || doc.documentElement;
+    if (!host || typeof host.appendChild !== "function") {
+      return;
+    }
+    host.appendChild(form);
+    if (typeof form.submit === "function") {
+      form.submit();
+    }
+    setTimeout(() => {
+      form.remove?.();
+    }, 0);
+  };
+
+  const initializeS1pSearchAuthorTypeOption = (enabled = true) => {
+    const shouldEnable = enabled !== false;
+    s1pSearchAuthorEnabled = shouldEnable;
+    if (typeof document === "undefined" || !document) {
+      return false;
+    }
+    const doc = document;
+    const form =
+      doc.getElementById?.("scbar_form") || doc.querySelector?.("#scbar_form");
+    const input =
+      doc.getElementById?.("scbar_txt") || form?.querySelector?.("#scbar_txt");
+    const menu =
+      doc.getElementById?.("scbar_type_menu") ||
+      doc.querySelector?.("#scbar_type_menu");
+    if (!form || !input || !menu) {
+      return false;
+    }
+
+    let authorLink = menu.querySelector?.(`#${S1P_SEARCH_AUTHOR_OPTION_ID}`);
+    if (!shouldEnable) {
+      if (authorLink) {
+        const authorItem = authorLink.parentNode;
+        if (authorItem && authorItem !== menu) {
+          if (typeof authorItem.remove === "function") {
+            authorItem.remove();
+          } else {
+            authorItem.parentNode?.removeChild?.(authorItem);
+          }
+        }
+      }
+      updateS1pSearchAuthorUi({
+        doc,
+        menu,
+        authorLink: null,
+        enabled: false,
+      });
+      return false;
+    }
+
+    if (!authorLink) {
+      const item = doc.createElement("li");
+      authorLink = doc.createElement("a");
+      authorLink.id = S1P_SEARCH_AUTHOR_OPTION_ID;
+      authorLink.href = "javascript:;";
+      authorLink.textContent = S1P_SEARCH_AUTHOR_LABEL;
+      authorLink.setAttribute("title", "搜索该用户发表的主题");
+      authorLink.setAttribute("data-s1p-search-author", "true");
+      authorLink.setAttribute("hidefocus", "true");
+      item.appendChild(authorLink);
+      menu.appendChild(item);
+    }
+
+    const shouldResetState =
+      !s1pSearchAuthorBoundMenus.has(menu) ||
+      !s1pSearchAuthorBoundForms.has(form);
+    if (shouldResetState) {
+      updateS1pSearchAuthorUi({
+        doc,
+        menu,
+        authorLink,
+        enabled: false,
+      });
+    }
+
+    if (!s1pSearchAuthorBoundMenus.has(menu)) {
+      s1pSearchAuthorBoundMenus.add(menu);
+      menu.addEventListener(
+        "click",
+        (event) => {
+          if (!s1pSearchAuthorEnabled) {
+            return;
+          }
+          const target = event?.target;
+          let authorAnchor =
+            typeof target?.closest === "function"
+              ? target.closest('a[data-s1p-search-author="true"]')
+              : null;
+          if (
+            !authorAnchor &&
+            target?.getAttribute?.("data-s1p-search-author") === "true"
+          ) {
+            authorAnchor = target;
+          }
+          if (authorAnchor) {
+            event.preventDefault?.();
+            event.stopPropagation?.();
+            event.stopImmediatePropagation?.();
+            const liveAuthorLink =
+              menu.querySelector?.(`#${S1P_SEARCH_AUTHOR_OPTION_ID}`) ||
+              authorAnchor;
+            updateS1pSearchAuthorUi({
+              doc,
+              menu,
+              authorLink: liveAuthorLink,
+              enabled: true,
+            });
+            if (menu.style) {
+              menu.style.display = "none";
+            }
+            const liveInput = resolveS1pSearchAuthorInput(doc, form, input);
+            liveInput?.focus?.();
+            return;
+          }
+          let nativeAnchor =
+            typeof target?.closest === "function"
+              ? target.closest("a[rel]")
+              : null;
+          if (
+            !nativeAnchor &&
+            target?.tagName === "A" &&
+            target?.getAttribute?.("rel") !== null
+          ) {
+            nativeAnchor = target;
+          }
+          if (nativeAnchor) {
+            const liveAuthorLink =
+              menu.querySelector?.(`#${S1P_SEARCH_AUTHOR_OPTION_ID}`) ||
+              authorLink;
+            updateS1pSearchAuthorUi({
+              doc,
+              menu,
+              authorLink: liveAuthorLink,
+              enabled: false,
+              restoreLabel: String(nativeAnchor.textContent || ""),
+              selectedNativeLink: nativeAnchor,
+            });
+          }
+        },
+        true
+      );
+    }
+
+    if (!s1pSearchAuthorBoundForms.has(form)) {
+      s1pSearchAuthorBoundForms.add(form);
+      form.addEventListener(
+        "submit",
+        (event) => {
+          if (!s1pSearchAuthorEnabled || !s1pSearchAuthorMode) {
+            return;
+          }
+          event.preventDefault?.();
+          event.stopPropagation?.();
+          event.stopImmediatePropagation?.();
+          const liveInput = resolveS1pSearchAuthorInput(doc, form, input);
+          const username = String(liveInput?.value || "").trim();
+          if (!username) {
+            liveInput?.focus?.();
+            return;
+          }
+          if (Array.from(username).length > S1P_SEARCH_AUTHOR_MAX_LENGTH) {
+            liveInput?.focus?.();
+            notifyS1pSearchAuthorError(
+              `用户名最多 ${S1P_SEARCH_AUTHOR_MAX_LENGTH} 个字符`
+            );
+            return;
+          }
+          const formhashInput =
+            form?.querySelector?.('input[name="formhash"]') ||
+            doc.querySelector?.('input[name="formhash"]');
+          const formhash = String(formhashInput?.value || "").trim();
+          if (!formhash) {
+            liveInput?.focus?.();
+            notifyS1pSearchAuthorError("搜索验证信息缺失，请刷新页面后重试");
+            return;
+          }
+          submitS1pAuthorThreadSearch({
+            doc,
+            sourceForm: form,
+            username,
+            formhash,
+          });
+        },
+        true
+      );
+    }
+
+    return true;
+  };
+
   // --- 界面定制功能 ---
   const applyInterfaceCustomizations = () => {
     const settings = getSettings();
     const generalSettingsEnabled = settings.enableGeneralSettings === true;
+    syncS1pSearchAuthorTypeOptionFromSettings(settings);
 
     const logoLink = document.querySelector("#hd h2 a");
     if (logoLink) {
@@ -40918,6 +41298,7 @@
       notificationScopes: OBSERVER_INCREMENTAL_NOTIFICATION_SCOPE_LIMIT,
     },
   });
+  /*__S1P_TEST_HOOK_23__*/
   /*__S1P_TEST_HOOK_18__*/
 
   function applyChanges() {

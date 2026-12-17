@@ -11,6 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { validateTestHooksAcrossOutputs as validateTestHooksAcrossOutputsWithCount } from "./test-hook-guard.mjs";
 
 // `rollup` 是 devDependency，且 `node_modules/` 已被 gitignore。新克隆或刚切分支时
 // 没装依赖会报一条 15 行的 ESM 堆栈；这里先拦住它，直接告诉人该怎么办。
@@ -41,7 +42,7 @@ const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, "..");
 
 const MAX_GREASYFORK_LIMIT = 2 * 1024 * 1024; // 2,097,152 chars & UTF-8 bytes
-const EXPECTED_TEST_HOOK_COUNT = 23; // /*__S1P_TEST_HOOK_0__*/ .. /*__S1P_TEST_HOOK_22__*/
+const EXPECTED_TEST_HOOK_COUNT = 24; // /*__S1P_TEST_HOOK_0__*/ .. /*__S1P_TEST_HOOK_23__*/
 
 const readText = (relPath) =>
   fs.readFileSync(path.join(repoRoot, relPath), "utf8");
@@ -214,27 +215,10 @@ const validateOutputCode = (name, code) => {
 };
 
 const validateTestHooksAcrossOutputs = (outputsByName) => {
-  const counts = new Map();
-  for (const [name, code] of Object.entries(outputsByName)) {
-    const matches = code.matchAll(/\/\*__S1P_TEST_HOOK_(\d+)__\*\//g);
-    for (const m of matches) {
-      const idx = Number(m[1]);
-      if (!counts.has(idx)) counts.set(idx, []);
-      counts.get(idx).push(name);
-    }
-  }
-  const missing = [];
-  const duplicated = [];
-  for (let i = 0; i < EXPECTED_TEST_HOOK_COUNT; i += 1) {
-    const hits = counts.get(i) || [];
-    if (hits.length === 0) missing.push(i);
-    else if (hits.length > 1) duplicated.push(`${i}(${hits.join(",")})`);
-  }
-  if (missing.length > 0 || duplicated.length > 0) {
-    throw new Error(
-      `Test hook integrity check failed: missing=[${missing.join(",")}], duplicated=[${duplicated.join(",")}]`
-    );
-  }
+  validateTestHooksAcrossOutputsWithCount(
+    outputsByName,
+    EXPECTED_TEST_HOOK_COUNT
+  );
 };
 
 const buildAll = async ({ checkOnly = false } = {}) => {
