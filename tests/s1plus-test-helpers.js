@@ -541,6 +541,9 @@ const createSandbox = ({
         setNuxMarkerPresent(value) {
           nuxMarkerPresent = value === true;
         },
+        setBodyId(value) {
+          bodyElement.id = String(value || "");
+        },
         triggerStyleMutation() {
           const records = [
             {

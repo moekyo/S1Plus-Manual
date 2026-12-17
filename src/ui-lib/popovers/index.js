@@ -2,6 +2,8 @@ export const createUiPopoversModule = ({
   DEFAULT_TOOLBAR_TOOLTIP_DELAY_MS,
   GENERIC_TOOLTIP_TARGET_SELECTOR,
   LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
+  HIDE_SYSTEM_BLOCKED_POSTS_TOOLTIP_TEMPLATE_ID,
+  RESTORE_BLOCKED_CONTENT_TOOLTIP_TEMPLATE_ID,
   SVG_ICON_CHECK,
   SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID,
   applyPostToolbarPopupScope,
@@ -76,6 +78,44 @@ export const createUiPopoversModule = ({
           index: "5.",
           label: "其他论坛链接",
           body: "其余未命中前述分类的论坛链接，如设置页侧栏。",
+        },
+      ],
+    },
+  ];
+  const HIDE_SYSTEM_BLOCKED_POSTS_TOOLTIP_TEMPLATE = [
+    {
+      title: "默认隐藏被系统屏蔽的楼层",
+      items: [
+        {
+          label: "开启",
+          body: "包含“作者被禁止或删除”“内容审核中”等提示的楼层会自动隐藏。",
+        },
+        {
+          label: "关闭",
+          body: "保留论坛原有显示状态；是否尝试还原由下方“还原屏蔽内容”决定。",
+        },
+      ],
+    },
+  ];
+  const RESTORE_BLOCKED_CONTENT_TOOLTIP_TEMPLATE = [
+    {
+      title: "还原屏蔽内容",
+      items: [
+        {
+          label: "App 登录",
+          body: "使用 Stage1st 账号登录 App 接口，只保存 sid，不保存密码。登录成功后显示“已登录”，可点击“登出并清理”清除本机登录态并恢复已还原楼层。",
+        },
+        {
+          label: "还原被屏蔽楼层",
+          body: "有 App 登录态时优先读取当前页，将系统屏蔽楼层原位替换为真实内容，保留原楼层结构与“封禁用户内容已还原”标识。",
+        },
+        {
+          label: "无法打开的帖子",
+          body: "页面没有正常楼层列表时（例如主题关闭提示页），尝试读取整页帖子并渲染；无登录态或 App 接口失败时回退移动版接口。",
+        },
+        {
+          label: "失败或关闭时",
+          body: "关闭开关会恢复原页面和原隐藏状态；接口失败、无登录态或解析失败时保持原样隐藏，不破坏正常页面。",
         },
       ],
     },
@@ -590,6 +630,16 @@ export const createUiPopoversModule = ({
         LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
         LINK_OPEN_MODE_TOOLTIP_TEMPLATE
       ),
+      [HIDE_SYSTEM_BLOCKED_POSTS_TOOLTIP_TEMPLATE_ID]:
+        buildDocTooltipTemplateConfig(
+          HIDE_SYSTEM_BLOCKED_POSTS_TOOLTIP_TEMPLATE_ID,
+          HIDE_SYSTEM_BLOCKED_POSTS_TOOLTIP_TEMPLATE
+        ),
+      [RESTORE_BLOCKED_CONTENT_TOOLTIP_TEMPLATE_ID]:
+        buildDocTooltipTemplateConfig(
+          RESTORE_BLOCKED_CONTENT_TOOLTIP_TEMPLATE_ID,
+          RESTORE_BLOCKED_CONTENT_TOOLTIP_TEMPLATE
+        ),
       [SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID]: buildDocTooltipTemplateConfig(
         SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID,
         SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE

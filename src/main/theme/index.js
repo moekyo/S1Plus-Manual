@@ -296,12 +296,38 @@ const resolveS1pThemeState = ({
 
 const readS1NuxAvailability = () => {
   const marker = document.querySelector(S1P_NUX_MARKER_SELECTOR);
-  if (!marker || typeof window.getComputedStyle !== "function") {
+  if (typeof window.getComputedStyle !== "function") {
+    return false;
+  }
+  if (marker) {
+    try {
+      const markerStyle = window.getComputedStyle(marker, "::before");
+      return String(markerStyle?.content || "").includes("NUXISENABLED");
+    } catch (_) {
+      return false;
+    }
+  }
+  // 搜索结果页等精简页面不会渲染 #flk archiver marker；S1 NUX 主题仍会
+  // 通过根级 CSS 变量暴露调色板，此时仅对搜索页做可用性兜底。
+  if (String(document.body?.id || "") !== "nv_search") {
     return false;
   }
   try {
-    const markerStyle = window.getComputedStyle(marker, "::before");
-    return String(markerStyle?.content || "").includes("NUXISENABLED");
+    const rootElement = document.documentElement;
+    if (!rootElement) {
+      return false;
+    }
+    const rootStyle = window.getComputedStyle(rootElement);
+    const hasBackground = String(
+      rootStyle?.getPropertyValue("--bg") || ""
+    ).trim();
+    const hasPrimary = String(
+      rootStyle?.getPropertyValue("--pri") || ""
+    ).trim();
+    const hasText = String(
+      rootStyle?.getPropertyValue("--t") || ""
+    ).trim();
+    return Boolean(hasBackground && hasPrimary && hasText);
   } catch (_) {
     return false;
   }

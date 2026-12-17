@@ -200,6 +200,30 @@ const assertProjectedTheme = (
     message: "B. NUX disabled + system dark",
   });
 
+  // B2：搜索页等页面缺少 #flk marker，但 NUX 根级调色板变量仍应视为可用。
+  controls.setBodyId("nv_search");
+  controls.setRootCssVariable("--bg", "#161616");
+  controls.setRootCssVariable("--pri", "#263034");
+  controls.setRootCssVariable("--t", "#a2aaaf");
+  controls.triggerStyleMutation();
+  await flushThemeReconcile();
+  assertProjectedTheme(controls, hooks, {
+    isDark: true,
+    source: "nux-rendered-theme",
+    message: "B2. 无 marker 的 NUX 搜索页通过根级调色板识别深色",
+  });
+  controls.deleteRootCssVariable("--bg");
+  controls.deleteRootCssVariable("--pri");
+  controls.deleteRootCssVariable("--t");
+  controls.triggerStyleMutation();
+  await flushThemeReconcile();
+  assertProjectedTheme(controls, hooks, {
+    isDark: false,
+    source: "default-light",
+    message: "B3. 搜索页缺少 NUX 调色板变量时不得误判为 NUX",
+  });
+  controls.setBodyId("");
+
   controls.setNuxMarkerPresent(true);
   controls.setRootCssVariable("--darktheme", "0");
   controls.setRootCssVariable("--bg", "#ecedeb");

@@ -28700,8 +28700,12 @@ const s1pUiModule = createS1pUiModule({
     s1pSettingsSemantics,
     saveSettings,
     setNestedValue,
-    openThreadApiLogin: () =>
-      s1pThreadApiFallback?.openLoginModal?.() ?? null,
+    openThreadApiLogin: (options) =>
+      s1pThreadApiFallback?.openLoginModal?.(options) ?? null,
+    isThreadApiLoggedIn: () =>
+      s1pThreadApiFallback?.isLoggedIn?.() === true,
+    logoutThreadApi: () =>
+      s1pThreadApiFallback?.logout?.() ?? null,
     SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID,
     SYNC_AUTO_CHECK_MODE_HELP_TOOLTIP_CONFIG,
     SYNC_AUTO_CHECK_MODE_HELP_TOOLTIP_TEXT,

@@ -6,6 +6,8 @@ export const createUiSettingsModalModule = ({
   IMAGE_PREVIEW_LIMIT_MAX,
   IMAGE_PREVIEW_LIMIT_MIN,
   LINK_OPEN_MODE_HELP_TOOLTIP_CONFIG,
+  HIDE_SYSTEM_BLOCKED_POSTS_HELP_TOOLTIP_CONFIG,
+  RESTORE_BLOCKED_CONTENT_HELP_TOOLTIP_CONFIG,
   LOCAL_IMPORT_ORIGIN_USER_JSON,
   NARROW_SCREEN_MAX_WIDTH_PX,
   NATIVE_BLACKLIST_VIEW_URL,
@@ -121,6 +123,8 @@ export const createUiSettingsModalModule = ({
   normalizeS1pSyncTokenExpiryDate,
   normalizeUsernameInput,
   openThreadApiLogin,
+  isThreadApiLoggedIn,
+  logoutThreadApi,
   openTokenExpiryConfigModal,
   refreshAllAuthiActions,
   refreshDocumentTitle,
@@ -168,6 +172,8 @@ export const createUiSettingsModalModule = ({
 }) => {
   const BOOKMARK_PANEL_PREVIEW_MAX_LENGTH = 150;
   const LINK_OPEN_MODE_HELP_TOOLTIP_TEXT = "查看各分类的适用范围";
+  const HIDE_SYSTEM_BLOCKED_POSTS_HELP_TOOLTIP_TEXT = "查看默认隐藏规则";
+  const RESTORE_BLOCKED_CONTENT_HELP_TOOLTIP_TEXT = "查看还原屏蔽内容说明";
   // --- 通用 UI 图标 ---
   const SVG_ICON_HELP_CIRCLE = getS1pStaticIcon("SVG_ICON_HELP_CIRCLE");
   const SVG_ICON_EXTERNAL_LINK = getS1pStaticIcon("SVG_ICON_EXTERNAL_LINK");
@@ -3743,9 +3749,31 @@ export const createUiSettingsModalModule = ({
         });
       }
     };
+    const updateThreadApiLoginControls = (root = modal) => {
+      const loggedIn =
+        typeof isThreadApiLoggedIn === "function" &&
+        isThreadApiLoggedIn() === true;
+      const loginButton = root?.querySelector?.("#s1p-thread-api-login-btn");
+      if (loginButton) {
+        loginButton.textContent = "App 登录";
+        loginButton.classList.toggle("s1p-hidden", loggedIn);
+      }
+      const loginStatus = root?.querySelector?.("#s1p-thread-api-login-status");
+      if (loginStatus) {
+        loginStatus.classList.toggle("s1p-hidden", !loggedIn);
+      }
+      const logoutButton = root?.querySelector?.("#s1p-thread-api-logout-btn");
+      if (logoutButton) {
+        logoutButton.classList.toggle("s1p-hidden", !loggedIn);
+      }
+    };
+
     const renderGeneralSettingsTab = () => {
       markSettingsTabRendered("general-settings");
       const settings = getSettings();
+      const threadApiLoggedIn =
+        typeof isThreadApiLoggedIn === "function" &&
+        isThreadApiLoggedIn() === true;
       const openTabSettings = settings.openInNewTab;
       const isReadProgressEnabled = settings.enableReadProgress === true;
       const resolveOpenModeValue = (isEnabled, isBackground) => {
@@ -3909,20 +3937,24 @@ export const createUiSettingsModalModule = ({
                     </div>
                     <p class="s1p-setting-desc s1p-setting-desc-top-negative4 s1p-setting-desc-compact-follow">处理常见 http://、https://、www. 开头的纯文本链接；原本已可点击的链接会自动跳过。</p>
                     <div class="s1p-settings-item s1p-hide-system-blocked-posts-item">
-                        <label class="s1p-settings-label" for="s1p-hideSystemBlockedPosts">默认隐藏被系统屏蔽的楼层</label>
+                        <div class="s1p-settings-label-with-help">
+                            <label class="s1p-settings-label" for="s1p-hideSystemBlockedPosts">默认隐藏被系统屏蔽的楼层</label>
+                            <button id="s1p-hide-system-blocked-posts-help-btn" type="button" class="s1p-help-icon-btn" aria-label="查看默认隐藏规则">${SVG_ICON_HELP_CIRCLE}</button>
+                        </div>
                         <label class="s1p-switch"><input type="checkbox" id="s1p-hideSystemBlockedPosts" class="s1p-settings-checkbox" data-setting="hideSystemBlockedPosts" ${settings.hideSystemBlockedPosts ? "checked" : ""
         }><span class="s1p-slider"></span></label>
                     </div>
-                    <p class="s1p-setting-desc s1p-setting-desc-compact-follow">开启后，被屏蔽楼层将被自动隐藏。</p>
                     <div class="s1p-settings-item">
-                        <label class="s1p-settings-label" for="s1p-restoreBlockedContent">还原屏蔽内容</label>
+                        <div class="s1p-settings-label-with-help">
+                            <label class="s1p-settings-label" for="s1p-restoreBlockedContent">还原屏蔽内容</label>
+                            <button id="s1p-restore-blocked-content-help-btn" type="button" class="s1p-help-icon-btn" aria-label="查看还原屏蔽内容说明">${SVG_ICON_HELP_CIRCLE}</button>
+                        </div>
                         <div class="s1p-flex-row-center-gap12">
-                            ${typeof openThreadApiLogin === "function" ? `<button type="button" id="s1p-thread-api-login-btn" class="s1p-btn s1p-thread-api-login-btn">App 登录</button>` : ""}
+                            ${typeof openThreadApiLogin === "function" ? `<button type="button" id="s1p-thread-api-login-btn" class="s1p-btn s1p-thread-api-login-btn${threadApiLoggedIn ? " s1p-hidden" : ""}">App 登录</button><span id="s1p-thread-api-login-status" class="s1p-thread-api-login-status${threadApiLoggedIn ? "" : " s1p-hidden"}">已登录</span>${typeof logoutThreadApi === "function" ? `<button type="button" id="s1p-thread-api-logout-btn" class="s1p-btn s1p-thread-api-logout-btn${threadApiLoggedIn ? "" : " s1p-hidden"}">登出并清理</button>` : ""}` : ""}
                             <label class="s1p-switch"><input type="checkbox" id="s1p-restoreBlockedContent" class="s1p-settings-checkbox" data-setting="restoreBlockedContent" ${settings.restoreBlockedContent ? "checked" : ""
         }><span class="s1p-slider"></span></label>
                         </div>
                     </div>
-                    <p class="s1p-setting-desc s1p-setting-desc-compact-follow">使用 App / 移动版接口尝试还原被屏蔽楼层，或读取无法正常打开的帖子；关闭后保持原页面和原隐藏状态。需先完成 App 登录，没有登录态或解析失败时保持原样隐藏。</p>
 
                     <div class="s1p-settings-item">
                         <label class="s1p-settings-label" for="s1p-enableReadProgress">启用阅读进度跟踪</label>
@@ -4132,6 +4164,26 @@ export const createUiSettingsModalModule = ({
           linkOpenModeHelpBtn,
           LINK_OPEN_MODE_HELP_TOOLTIP_TEXT,
           LINK_OPEN_MODE_HELP_TOOLTIP_CONFIG
+        );
+      }
+      const hideSystemBlockedPostsHelpBtn = tabContent.querySelector(
+        "#s1p-hide-system-blocked-posts-help-btn"
+      );
+      if (hideSystemBlockedPostsHelpBtn) {
+        setTemplateTooltip(
+          hideSystemBlockedPostsHelpBtn,
+          HIDE_SYSTEM_BLOCKED_POSTS_HELP_TOOLTIP_TEXT,
+          HIDE_SYSTEM_BLOCKED_POSTS_HELP_TOOLTIP_CONFIG
+        );
+      }
+      const restoreBlockedContentHelpBtn = tabContent.querySelector(
+        "#s1p-restore-blocked-content-help-btn"
+      );
+      if (restoreBlockedContentHelpBtn) {
+        setTemplateTooltip(
+          restoreBlockedContentHelpBtn,
+          RESTORE_BLOCKED_CONTENT_HELP_TOOLTIP_TEXT,
+          RESTORE_BLOCKED_CONTENT_HELP_TOOLTIP_CONFIG
         );
       }
       if (resetOpenInNewTabSettingsBtn) {
@@ -4660,6 +4712,7 @@ export const createUiSettingsModalModule = ({
           );
         });
       }
+      updateThreadApiLoginControls(tabs["general-settings"]);
     };
     const renderNavSettingsTab = () => {
       markSettingsTabRendered("nav-settings");
@@ -5621,10 +5674,31 @@ export const createUiSettingsModalModule = ({
       if (target.closest?.("#s1p-thread-api-login-btn")) {
         if (typeof openThreadApiLogin === "function") {
           try {
-            openThreadApiLogin();
+            openThreadApiLogin({
+              onLoginStateChange: () => {
+                updateThreadApiLoginControls(modal);
+              },
+            });
           } catch (error) {
             console.error("S1 Plus: 打开 App 登录失败:", error);
             showSettingsMessage("打开 App 登录失败", false);
+          }
+        }
+        return;
+      }
+      if (target.closest?.("#s1p-thread-api-logout-btn")) {
+        if (typeof logoutThreadApi === "function") {
+          try {
+            const logoutResult = logoutThreadApi();
+            updateThreadApiLoginControls(modal);
+            if (logoutResult && logoutResult.cleared === false) {
+              showSettingsMessage("清理 App 登录态失败", false);
+            } else {
+              showSettingsMessage("已登出并清理 App 账号信息", true);
+            }
+          } catch (error) {
+            console.error("S1 Plus: 登出 App 失败:", error);
+            showSettingsMessage("登出 App 失败", false);
           }
         }
         return;

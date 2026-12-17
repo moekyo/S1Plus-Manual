@@ -2715,6 +2715,188 @@ const run = async () => {
     retryAfterParseFailLocked.table.querySelector(".s1p-thread-api-badge")
   );
 
+  // Discuz blocked floor without td.t_f: uses .pct/.pcb wrapper.
+  s1pThreadApiFallback.resetState();
+  const pctDoc = new FakeDocument();
+  const pctWp = pctDoc.createElement("div");
+  pctWp.id = "wp";
+  const pctPostlist = pctDoc.createElement("div");
+  pctPostlist.id = "postlist";
+  const pctTable = pctDoc.createElement("table");
+  pctTable.id = "pid69739281";
+  pctTable.className = "plhin";
+  const pctTbody = pctDoc.createElement("tbody");
+  const pctTr = pctDoc.createElement("tr");
+  const pctPls = pctDoc.createElement("td");
+  pctPls.className = "pls";
+  const pctPlc = pctDoc.createElement("td");
+  pctPlc.className = "plc";
+  const pctPi = pctDoc.createElement("div");
+  pctPi.className = "pi";
+  const pctStrong = pctDoc.createElement("strong");
+  pctStrong.textContent = "楼主";
+  pctPi.appendChild(pctStrong);
+  const pct = pctDoc.createElement("div");
+  pct.className = "pct";
+  const pcb = pctDoc.createElement("div");
+  pcb.className = "pcb";
+  const pctLocked = pctDoc.createElement("div");
+  pctLocked.className = "locked";
+  pctLocked.textContent = "提示: 作者被禁止或删除 内容自动屏蔽";
+  pcb.appendChild(pctLocked);
+  pct.appendChild(pcb);
+  pctPlc.appendChild(pctPi);
+  pctPlc.appendChild(pct);
+  pctTr.appendChild(pctPls);
+  pctTr.appendChild(pctPlc);
+  pctTbody.appendChild(pctTr);
+  pctTable.appendChild(pctTbody);
+  pctPostlist.appendChild(pctTable);
+  pctWp.appendChild(pctPostlist);
+  pctDoc.body.appendChild(pctWp);
+  const pctResult = await s1pThreadApiFallback.revealBlockedPosts({
+    settingsSnapshot: { enableGeneralSettings: true },
+    doc: pctDoc,
+    locationLike: createThreadLocation(1),
+    storage: createMemoryStorage({ app_sid: "sid" }),
+    fetchImpl: createFakeFetch(),
+    sanitizeHtml: createSafeSanitizer(),
+    setSanitizedIconHtml: () => {},
+  });
+  assert.equal(pctResult.status, "revealed");
+  assert.ok(pcb.querySelector(".s1p-thread-api-revealed"));
+  assert.equal(pcb.querySelector(".locked"), null);
+  assert.ok(pctTable.querySelector(".s1p-thread-api-badge"));
+  const pctRestore = await s1pThreadApiFallback.revealBlockedPosts({
+    settingsSnapshot: {
+      enableGeneralSettings: true,
+      restoreBlockedContent: false,
+    },
+    doc: pctDoc,
+    locationLike: createThreadLocation(1),
+    storage: createMemoryStorage({ app_sid: "sid" }),
+    fetchImpl: createFakeFetch(),
+    sanitizeHtml: createSafeSanitizer(),
+    setSanitizedIconHtml: () => {},
+  });
+  assert.equal(pctRestore.status, "restored");
+  assert.ok(pcb.querySelector(".locked"));
+  assert.equal(pcb.querySelector(".s1p-thread-api-revealed"), null);
+
+  // Login state and logout clear both new and legacy sid keys.
+  const logoutStorage = createMemoryStorage({
+    s1p_app_sid: "sid-new",
+    app_sid: "sid-legacy",
+  });
+  const logoutModule = createThreadApiFallbackModule({
+    sanitizeHtmlFragment: createSafeSanitizer(),
+    createAdvancedConfirmationModal: () => null,
+    showMessage: () => {},
+    getSettings: () => ({ enableGeneralSettings: true }),
+    getDocument: () => null,
+    getLocation: () => createThreadLocation(1),
+    getStorage: () => logoutStorage,
+    getFetch: () => createFakeFetch(),
+  });
+  assert.equal(logoutModule.isLoggedIn(), true);
+  const logoutResult = logoutModule.logout();
+  assert.equal(logoutResult.cleared, true);
+  assert.equal(logoutStorage.store.has("s1p_app_sid"), false);
+  assert.equal(logoutStorage.store.has("app_sid"), false);
+  assert.equal(logoutModule.isLoggedIn(), false);
+
+  // Logout restores previously revealed floors and clears login state.
+  s1pThreadApiFallback.resetState();
+  const logoutRestoreDoc = createLockedThreadDocument();
+  const logoutRestoreStorage = createMemoryStorage({ app_sid: "sid-logout" });
+  const logoutRestoreReveal = await s1pThreadApiFallback.revealBlockedPosts({
+    settingsSnapshot: { enableGeneralSettings: true },
+    doc: logoutRestoreDoc.doc,
+    locationLike: createThreadLocation(1),
+    storage: logoutRestoreStorage,
+    fetchImpl: createFakeFetch(),
+    sanitizeHtml: createSafeSanitizer(),
+    setSanitizedIconHtml: () => {},
+  });
+  assert.equal(logoutRestoreReveal.status, "revealed");
+  const logoutRestoreResult = s1pThreadApiFallback.logout({
+    doc: logoutRestoreDoc.doc,
+    storage: logoutRestoreStorage,
+  });
+  assert.equal(logoutRestoreResult.cleared, true);
+  assert.equal(logoutRestoreResult.restoredCount, 1);
+  assert.ok(logoutRestoreDoc.table.querySelector(".locked"));
+  assert.equal(
+    logoutRestoreDoc.table.querySelector(".s1p-thread-api-revealed"),
+    null
+  );
+  assert.equal(
+    logoutRestoreDoc.table.querySelector(".s1p-thread-api-badge"),
+    null
+  );
+  assert.equal(logoutRestoreStorage.store.has("app_sid"), false);
+  assert.equal(logoutRestoreStorage.store.has("s1p_app_sid"), false);
+
+  // Logout invalidates an in-flight reveal before its fetch resolves.
+  s1pThreadApiFallback.resetState();
+  const logoutRaceDoc = createLockedThreadDocument();
+  const logoutRaceStorage = createMemoryStorage({ app_sid: "sid-race" });
+  let logoutRaceStartedResolve;
+  const logoutRaceStarted = new Promise((resolve) => {
+    logoutRaceStartedResolve = resolve;
+  });
+  let resolveLogoutRaceFetch;
+  const logoutRaceFetch = async (url, options) => {
+    if (String(url).endsWith("/2b/api/app/thread/page")) {
+      logoutRaceStartedResolve();
+      return new Promise((resolve) => {
+        resolveLogoutRaceFetch = () =>
+          resolve(
+            jsonResponse({
+              success: true,
+              code: 200,
+              message: "",
+              data: {
+                totalCount: 108,
+                pageNo: 1,
+                pageSize: 40,
+                list: makePosts(40).map((post, index) =>
+                  index === 0
+                    ? { ...post, message: "<p>登出后不应还原</p>" }
+                    : post
+                ),
+              },
+            })
+          );
+      });
+    }
+    return createFakeFetch()(url, options);
+  };
+  const logoutRacePromise = s1pThreadApiFallback.revealBlockedPosts({
+    settingsSnapshot: { enableGeneralSettings: true },
+    doc: logoutRaceDoc.doc,
+    locationLike: createThreadLocation(1),
+    storage: logoutRaceStorage,
+    fetchImpl: logoutRaceFetch,
+    sanitizeHtml: createSafeSanitizer(),
+    setSanitizedIconHtml: () => {},
+  });
+  await logoutRaceStarted;
+  s1pThreadApiFallback.logout({
+    doc: logoutRaceDoc.doc,
+    storage: logoutRaceStorage,
+  });
+  resolveLogoutRaceFetch();
+  const logoutRaceResult = await logoutRacePromise;
+  assert.equal(logoutRaceResult.status, "skipped");
+  assert.equal(logoutRaceResult.reason, "auth_changed");
+  assert.ok(logoutRaceDoc.table.querySelector(".locked"));
+  assert.equal(
+    logoutRaceDoc.table.querySelector(".s1p-thread-api-revealed"),
+    null
+  );
+  assert.equal(logoutRaceStorage.store.has("app_sid"), false);
+
   // Wiring check: applyInterfaceCustomizations invokes both fallback paths.
   assert.match(
     sourceCode,
@@ -2733,7 +2915,15 @@ const run = async () => {
     sourceCode,
     /target\.closest\?\.\("#s1p-thread-api-login-btn"\)/
   );
-  assert.match(sourceCode, /openThreadApiLogin\(\);/);
+  assert.match(sourceCode, /openThreadApiLogin\(\{/);
+  assert.match(sourceCode, /id="s1p-thread-api-logout-btn"/);
+  assert.match(sourceCode, /id="s1p-thread-api-login-status"/);
+  assert.match(sourceCode, /id="s1p-restore-blocked-content-help-btn"/);
+  assert.match(sourceCode, /id="s1p-hide-system-blocked-posts-help-btn"/);
+  assert.match(sourceCode, /restore-blocked-content-help/);
+  assert.match(sourceCode, /hide-system-blocked-posts-help/);
+  assert.match(sourceCode, /RESTORE_BLOCKED_CONTENT_HELP_TOOLTIP_CONFIG/);
+  assert.match(sourceCode, /HIDE_SYSTEM_BLOCKED_POSTS_HELP_TOOLTIP_CONFIG/);
   assert.equal(
     /openThreadApiLogin: \(\.\.\.args\) => openThreadApiLogin\?\.\(\.\.\.args\)/.test(
       sourceCode

@@ -4874,6 +4874,27 @@
       font-size: 14px;
       color: var(--s1p-dialog-muted-text);
     }
+    .s1p-app-login-modal .s1p-confirm-subtitle {
+      margin-bottom: 16px;
+    }
+    .s1p-app-login-fields {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .s1p-app-login-fields .s1p-input {
+      margin: 0;
+    }
+    .s1p-thread-api-login-status {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 4px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--s1p-t);
+      opacity: 0.85;
+      user-select: none;
+    }
     :is(
       .s1p-settings-secondary-modal > .s1p-dialog-content.s1p-settings-secondary-glass,
       .s1p-date-picker.s1p-settings-secondary-glass

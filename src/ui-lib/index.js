@@ -85,6 +85,8 @@ function createS1pUiModule(deps) {
     normalizeCustomNavLinks,
     OPEN_IN_NEW_TAB_CONTROL_CONFIGS,
     openThreadApiLogin,
+    isThreadApiLoggedIn,
+    logoutThreadApi,
     S1P_FIRST_LEVEL_GLASS_SETTINGS_PRESET_CLASS,
     S1P_SETTINGS_SECONDARY_GLASS_CLASS,
     S1P_SETTINGS_SECONDARY_MODAL_DETACHED_CLASS,
@@ -316,6 +318,20 @@ function createS1pUiModule(deps) {
     delay: "120",
     maxWidth: "min(560px, calc(100vw - 20px))",
     templateId: LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
+  });
+  const HIDE_SYSTEM_BLOCKED_POSTS_TOOLTIP_TEMPLATE_ID =
+    "hide-system-blocked-posts-help";
+  const HIDE_SYSTEM_BLOCKED_POSTS_HELP_TOOLTIP_CONFIG = Object.freeze({
+    delay: "120",
+    maxWidth: "min(560px, calc(100vw - 20px))",
+    templateId: HIDE_SYSTEM_BLOCKED_POSTS_TOOLTIP_TEMPLATE_ID,
+  });
+  const RESTORE_BLOCKED_CONTENT_TOOLTIP_TEMPLATE_ID =
+    "restore-blocked-content-help";
+  const RESTORE_BLOCKED_CONTENT_HELP_TOOLTIP_CONFIG = Object.freeze({
+    delay: "120",
+    maxWidth: "min(560px, calc(100vw - 20px))",
+    templateId: RESTORE_BLOCKED_CONTENT_TOOLTIP_TEMPLATE_ID,
   });
   // --- 通用 UI 图标 ---
   const SVG_ICON_KEBAB = getS1pStaticIcon("SVG_ICON_KEBAB");
@@ -648,6 +664,8 @@ function createS1pUiModule(deps) {
     IMAGE_PREVIEW_LIMIT_MAX,
     IMAGE_PREVIEW_LIMIT_MIN,
     LINK_OPEN_MODE_HELP_TOOLTIP_CONFIG,
+    HIDE_SYSTEM_BLOCKED_POSTS_HELP_TOOLTIP_CONFIG,
+    RESTORE_BLOCKED_CONTENT_HELP_TOOLTIP_CONFIG,
     LOCAL_IMPORT_ORIGIN_USER_JSON,
     NARROW_SCREEN_MAX_WIDTH_PX,
     NATIVE_BLACKLIST_VIEW_URL,
@@ -763,6 +781,8 @@ function createS1pUiModule(deps) {
     normalizeS1pSyncTokenExpiryDate,
     normalizeUsernameInput,
     openThreadApiLogin,
+    isThreadApiLoggedIn,
+    logoutThreadApi,
     openTokenExpiryConfigModal,
     refreshAllAuthiActions: (...args) => refreshAllAuthiActions(...args),
     refreshDocumentTitle,
@@ -920,6 +940,8 @@ function createS1pUiModule(deps) {
     DEFAULT_TOOLBAR_TOOLTIP_DELAY_MS,
     GENERIC_TOOLTIP_TARGET_SELECTOR,
     LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
+    HIDE_SYSTEM_BLOCKED_POSTS_TOOLTIP_TEMPLATE_ID,
+    RESTORE_BLOCKED_CONTENT_TOOLTIP_TEMPLATE_ID,
     SVG_ICON_CHECK,
     SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID,
     applyPostToolbarPopupScope,

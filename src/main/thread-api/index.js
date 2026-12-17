@@ -270,6 +270,28 @@ export const saveS1pThreadApiSid = (storage, sid) => {
   }
 };
 
+export const clearS1pThreadApiSid = (storage) => {
+  if (
+    !storage ||
+    (typeof storage.removeItem !== "function" &&
+      typeof storage.setItem !== "function")
+  ) {
+    return false;
+  }
+  try {
+    if (typeof storage.removeItem === "function") {
+      storage.removeItem(S1P_THREAD_API_SID_KEY);
+      storage.removeItem(S1P_THREAD_API_LEGACY_SID_KEY);
+    } else {
+      storage.setItem(S1P_THREAD_API_SID_KEY, "");
+      storage.setItem(S1P_THREAD_API_LEGACY_SID_KEY, "");
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+};
+
 const isS1pThreadApiRenderedNode = (node) => {
   let current = node;
   while (current) {
@@ -796,9 +818,18 @@ const getSystemBlockedPostCandidates = (doc) => {
       return;
     }
     const tableIdMatch = String(postTable.id || "").match(/^pid(\d+)$/);
-    const contentCell =
+    let contentCell =
       postTable.querySelector("td.t_f") ||
       postTable.querySelector('[id^="postmessage_"]');
+    if (!contentCell) {
+      const contentWrapper = postTable.querySelector(".pct");
+      if (contentWrapper) {
+        contentCell =
+          contentWrapper.querySelector(".pcb") || contentWrapper;
+      } else {
+        contentCell = postTable.querySelector(".pcb");
+      }
+    }
     const contentIdMatch = String(contentCell?.id || "").match(
       /^postmessage_(\d+)$/
     );
@@ -1195,6 +1226,7 @@ export const createThreadApiFallbackModule = ({
     revealedRecords: [],
     fallbackRecords: [],
     fallbackGeneration: 0,
+    revealGeneration: 0,
   };
 
   const resolveDependencies = (overrides = {}) => {
@@ -1408,6 +1440,7 @@ export const createThreadApiFallbackModule = ({
     sanitizeHtml = sanitizeHtmlFragment,
     showMessageFn = showMessage,
     onLoggedIn = null,
+    onLoginStateChange = null,
   } = {}) => {
     if (typeof createAdvancedConfirmationModal !== "function") {
       return null;
@@ -1448,6 +1481,9 @@ export const createThreadApiFallbackModule = ({
       if (passwordInput) {
         passwordInput.value = "";
       }
+      try {
+        onLoginStateChange?.(true);
+      } catch (_) {}
       showMessageFn?.("App 登录成功，正在读取帖子", true);
       if (typeof onLoggedIn === "function") {
         await onLoggedIn(result);
@@ -2066,6 +2102,8 @@ export const createThreadApiFallbackModule = ({
     }
 
     const runPromise = (async () => {
+      const runRevealGeneration = state.revealGeneration;
+      const requestSid = sid;
       let pageData;
       try {
         pageData = await fetchAppThreadPage({
@@ -2077,6 +2115,12 @@ export const createThreadApiFallbackModule = ({
       } catch (_) {
         // 瞬时失败不写入终态 key，后续投影/登录后仍可重试。
         return { status: "skipped", reason: "app_api_failed" };
+      }
+      if (
+        state.revealGeneration !== runRevealGeneration ||
+        readS1pThreadApiSid(storage) !== requestSid
+      ) {
+        return { status: "skipped", reason: "auth_changed" };
       }
 
       const currentSettings = readCurrentSettings(settings);
@@ -2236,6 +2280,23 @@ export const createThreadApiFallbackModule = ({
     }
   };
 
+  const isLoggedIn = () => Boolean(readS1pThreadApiSid(getStorage()));
+
+  const logout = ({ doc = null, storage = null } = {}) => {
+    const targetStorage = storage || getStorage();
+    const cleared = clearS1pThreadApiSid(targetStorage);
+    state.fallbackGeneration += 1;
+    state.revealGeneration += 1;
+    state.inFlight = null;
+    state.inFlightKey = "";
+    state.revealInFlight = null;
+    state.revealInFlightKey = "";
+    const restoredCount = restoreRevealedBlockedPosts(doc || getDocument());
+    state.revealAttemptedKey = "";
+    state.revealFailedKey = "";
+    return { cleared, restoredCount };
+  };
+
   const resetState = () => {
     state.inFlight = null;
     state.inFlightKey = "";
@@ -2247,12 +2308,15 @@ export const createThreadApiFallbackModule = ({
     state.revealedRecords = [];
     state.fallbackRecords = [];
     state.fallbackGeneration += 1;
+    state.revealGeneration += 1;
   };
 
   return {
     ensureFallback,
     revealBlockedPosts,
     openLoginModal,
+    isLoggedIn,
+    logout,
     resetState,
   };
 };

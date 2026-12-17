@@ -2599,6 +2599,8 @@ function createS1pUiModule(deps) {
     IMAGE_PREVIEW_LIMIT_MAX,
     IMAGE_PREVIEW_LIMIT_MIN,
     LINK_OPEN_MODE_HELP_TOOLTIP_CONFIG,
+    HIDE_SYSTEM_BLOCKED_POSTS_HELP_TOOLTIP_CONFIG,
+    RESTORE_BLOCKED_CONTENT_HELP_TOOLTIP_CONFIG,
     LOCAL_IMPORT_ORIGIN_USER_JSON,
     NARROW_SCREEN_MAX_WIDTH_PX,
     NATIVE_BLACKLIST_VIEW_URL,
@@ -2714,6 +2716,8 @@ function createS1pUiModule(deps) {
     normalizeS1pSyncTokenExpiryDate,
     normalizeUsernameInput,
     openThreadApiLogin,
+    isThreadApiLoggedIn,
+    logoutThreadApi,
     openTokenExpiryConfigModal,
     refreshAllAuthiActions,
     refreshDocumentTitle,
@@ -2761,6 +2765,8 @@ function createS1pUiModule(deps) {
   }) => {
     const BOOKMARK_PANEL_PREVIEW_MAX_LENGTH = 150;
     const LINK_OPEN_MODE_HELP_TOOLTIP_TEXT = "查看各分类的适用范围";
+    const HIDE_SYSTEM_BLOCKED_POSTS_HELP_TOOLTIP_TEXT = "查看默认隐藏规则";
+    const RESTORE_BLOCKED_CONTENT_HELP_TOOLTIP_TEXT = "查看还原屏蔽内容说明";
     // --- 通用 UI 图标 ---
     const SVG_ICON_HELP_CIRCLE = getS1pStaticIcon("SVG_ICON_HELP_CIRCLE");
     const SVG_ICON_EXTERNAL_LINK = getS1pStaticIcon("SVG_ICON_EXTERNAL_LINK");
@@ -6336,9 +6342,31 @@ function createS1pUiModule(deps) {
           });
         }
       };
+      const updateThreadApiLoginControls = (root = modal) => {
+        const loggedIn =
+          typeof isThreadApiLoggedIn === "function" &&
+          isThreadApiLoggedIn() === true;
+        const loginButton = root?.querySelector?.("#s1p-thread-api-login-btn");
+        if (loginButton) {
+          loginButton.textContent = "App 登录";
+          loginButton.classList.toggle("s1p-hidden", loggedIn);
+        }
+        const loginStatus = root?.querySelector?.("#s1p-thread-api-login-status");
+        if (loginStatus) {
+          loginStatus.classList.toggle("s1p-hidden", !loggedIn);
+        }
+        const logoutButton = root?.querySelector?.("#s1p-thread-api-logout-btn");
+        if (logoutButton) {
+          logoutButton.classList.toggle("s1p-hidden", !loggedIn);
+        }
+      };
+
       const renderGeneralSettingsTab = () => {
         markSettingsTabRendered("general-settings");
         const settings = getSettings();
+        const threadApiLoggedIn =
+          typeof isThreadApiLoggedIn === "function" &&
+          isThreadApiLoggedIn() === true;
         const openTabSettings = settings.openInNewTab;
         const isReadProgressEnabled = settings.enableReadProgress === true;
         const resolveOpenModeValue = (isEnabled, isBackground) => {
@@ -6502,20 +6530,24 @@ function createS1pUiModule(deps) {
                     </div>
                     <p class="s1p-setting-desc s1p-setting-desc-top-negative4 s1p-setting-desc-compact-follow">处理常见 http://、https://、www. 开头的纯文本链接；原本已可点击的链接会自动跳过。</p>
                     <div class="s1p-settings-item s1p-hide-system-blocked-posts-item">
-                        <label class="s1p-settings-label" for="s1p-hideSystemBlockedPosts">默认隐藏被系统屏蔽的楼层</label>
+                        <div class="s1p-settings-label-with-help">
+                            <label class="s1p-settings-label" for="s1p-hideSystemBlockedPosts">默认隐藏被系统屏蔽的楼层</label>
+                            <button id="s1p-hide-system-blocked-posts-help-btn" type="button" class="s1p-help-icon-btn" aria-label="查看默认隐藏规则">${SVG_ICON_HELP_CIRCLE}</button>
+                        </div>
                         <label class="s1p-switch"><input type="checkbox" id="s1p-hideSystemBlockedPosts" class="s1p-settings-checkbox" data-setting="hideSystemBlockedPosts" ${settings.hideSystemBlockedPosts ? "checked" : ""
           }><span class="s1p-slider"></span></label>
                     </div>
-                    <p class="s1p-setting-desc s1p-setting-desc-compact-follow">开启后，被屏蔽楼层将被自动隐藏。</p>
                     <div class="s1p-settings-item">
-                        <label class="s1p-settings-label" for="s1p-restoreBlockedContent">还原屏蔽内容</label>
+                        <div class="s1p-settings-label-with-help">
+                            <label class="s1p-settings-label" for="s1p-restoreBlockedContent">还原屏蔽内容</label>
+                            <button id="s1p-restore-blocked-content-help-btn" type="button" class="s1p-help-icon-btn" aria-label="查看还原屏蔽内容说明">${SVG_ICON_HELP_CIRCLE}</button>
+                        </div>
                         <div class="s1p-flex-row-center-gap12">
-                            ${typeof openThreadApiLogin === "function" ? `<button type="button" id="s1p-thread-api-login-btn" class="s1p-btn s1p-thread-api-login-btn">App 登录</button>` : ""}
+                            ${typeof openThreadApiLogin === "function" ? `<button type="button" id="s1p-thread-api-login-btn" class="s1p-btn s1p-thread-api-login-btn${threadApiLoggedIn ? " s1p-hidden" : ""}">App 登录</button><span id="s1p-thread-api-login-status" class="s1p-thread-api-login-status${threadApiLoggedIn ? "" : " s1p-hidden"}">已登录</span>${typeof logoutThreadApi === "function" ? `<button type="button" id="s1p-thread-api-logout-btn" class="s1p-btn s1p-thread-api-logout-btn${threadApiLoggedIn ? "" : " s1p-hidden"}">登出并清理</button>` : ""}` : ""}
                             <label class="s1p-switch"><input type="checkbox" id="s1p-restoreBlockedContent" class="s1p-settings-checkbox" data-setting="restoreBlockedContent" ${settings.restoreBlockedContent ? "checked" : ""
           }><span class="s1p-slider"></span></label>
                         </div>
                     </div>
-                    <p class="s1p-setting-desc s1p-setting-desc-compact-follow">使用 App / 移动版接口尝试还原被屏蔽楼层，或读取无法正常打开的帖子；关闭后保持原页面和原隐藏状态。需先完成 App 登录，没有登录态或解析失败时保持原样隐藏。</p>
 
                     <div class="s1p-settings-item">
                         <label class="s1p-settings-label" for="s1p-enableReadProgress">启用阅读进度跟踪</label>
@@ -6725,6 +6757,26 @@ function createS1pUiModule(deps) {
             linkOpenModeHelpBtn,
             LINK_OPEN_MODE_HELP_TOOLTIP_TEXT,
             LINK_OPEN_MODE_HELP_TOOLTIP_CONFIG
+          );
+        }
+        const hideSystemBlockedPostsHelpBtn = tabContent.querySelector(
+          "#s1p-hide-system-blocked-posts-help-btn"
+        );
+        if (hideSystemBlockedPostsHelpBtn) {
+          setTemplateTooltip(
+            hideSystemBlockedPostsHelpBtn,
+            HIDE_SYSTEM_BLOCKED_POSTS_HELP_TOOLTIP_TEXT,
+            HIDE_SYSTEM_BLOCKED_POSTS_HELP_TOOLTIP_CONFIG
+          );
+        }
+        const restoreBlockedContentHelpBtn = tabContent.querySelector(
+          "#s1p-restore-blocked-content-help-btn"
+        );
+        if (restoreBlockedContentHelpBtn) {
+          setTemplateTooltip(
+            restoreBlockedContentHelpBtn,
+            RESTORE_BLOCKED_CONTENT_HELP_TOOLTIP_TEXT,
+            RESTORE_BLOCKED_CONTENT_HELP_TOOLTIP_CONFIG
           );
         }
         if (resetOpenInNewTabSettingsBtn) {
@@ -7253,6 +7305,7 @@ function createS1pUiModule(deps) {
             );
           });
         }
+        updateThreadApiLoginControls(tabs["general-settings"]);
       };
       const renderNavSettingsTab = () => {
         markSettingsTabRendered("nav-settings");
@@ -8214,10 +8267,31 @@ function createS1pUiModule(deps) {
         if (target.closest?.("#s1p-thread-api-login-btn")) {
           if (typeof openThreadApiLogin === "function") {
             try {
-              openThreadApiLogin();
+              openThreadApiLogin({
+                onLoginStateChange: () => {
+                  updateThreadApiLoginControls(modal);
+                },
+              });
             } catch (error) {
               console.error("S1 Plus: 打开 App 登录失败:", error);
               showSettingsMessage("打开 App 登录失败", false);
+            }
+          }
+          return;
+        }
+        if (target.closest?.("#s1p-thread-api-logout-btn")) {
+          if (typeof logoutThreadApi === "function") {
+            try {
+              const logoutResult = logoutThreadApi();
+              updateThreadApiLoginControls(modal);
+              if (logoutResult && logoutResult.cleared === false) {
+                showSettingsMessage("清理 App 登录态失败", false);
+              } else {
+                showSettingsMessage("已登出并清理 App 账号信息", true);
+              }
+            } catch (error) {
+              console.error("S1 Plus: 登出 App 失败:", error);
+              showSettingsMessage("登出 App 失败", false);
             }
           }
           return;
@@ -10753,6 +10827,8 @@ function createS1pUiModule(deps) {
     DEFAULT_TOOLBAR_TOOLTIP_DELAY_MS,
     GENERIC_TOOLTIP_TARGET_SELECTOR,
     LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
+    HIDE_SYSTEM_BLOCKED_POSTS_TOOLTIP_TEMPLATE_ID,
+    RESTORE_BLOCKED_CONTENT_TOOLTIP_TEMPLATE_ID,
     SVG_ICON_CHECK,
     SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID,
     applyPostToolbarPopupScope,
@@ -10827,6 +10903,44 @@ function createS1pUiModule(deps) {
             index: "5.",
             label: "其他论坛链接",
             body: "其余未命中前述分类的论坛链接，如设置页侧栏。",
+          },
+        ],
+      },
+    ];
+    const HIDE_SYSTEM_BLOCKED_POSTS_TOOLTIP_TEMPLATE = [
+      {
+        title: "默认隐藏被系统屏蔽的楼层",
+        items: [
+          {
+            label: "开启",
+            body: "包含“作者被禁止或删除”“内容审核中”等提示的楼层会自动隐藏。",
+          },
+          {
+            label: "关闭",
+            body: "保留论坛原有显示状态；是否尝试还原由下方“还原屏蔽内容”决定。",
+          },
+        ],
+      },
+    ];
+    const RESTORE_BLOCKED_CONTENT_TOOLTIP_TEMPLATE = [
+      {
+        title: "还原屏蔽内容",
+        items: [
+          {
+            label: "App 登录",
+            body: "使用 Stage1st 账号登录 App 接口，只保存 sid，不保存密码。登录成功后显示“已登录”，可点击“登出并清理”清除本机登录态并恢复已还原楼层。",
+          },
+          {
+            label: "还原被屏蔽楼层",
+            body: "有 App 登录态时优先读取当前页，将系统屏蔽楼层原位替换为真实内容，保留原楼层结构与“封禁用户内容已还原”标识。",
+          },
+          {
+            label: "无法打开的帖子",
+            body: "页面没有正常楼层列表时（例如主题关闭提示页），尝试读取整页帖子并渲染；无登录态或 App 接口失败时回退移动版接口。",
+          },
+          {
+            label: "失败或关闭时",
+            body: "关闭开关会恢复原页面和原隐藏状态；接口失败、无登录态或解析失败时保持原样隐藏，不破坏正常页面。",
           },
         ],
       },
@@ -11341,6 +11455,16 @@ function createS1pUiModule(deps) {
           LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
           LINK_OPEN_MODE_TOOLTIP_TEMPLATE
         ),
+        [HIDE_SYSTEM_BLOCKED_POSTS_TOOLTIP_TEMPLATE_ID]:
+          buildDocTooltipTemplateConfig(
+            HIDE_SYSTEM_BLOCKED_POSTS_TOOLTIP_TEMPLATE_ID,
+            HIDE_SYSTEM_BLOCKED_POSTS_TOOLTIP_TEMPLATE
+          ),
+        [RESTORE_BLOCKED_CONTENT_TOOLTIP_TEMPLATE_ID]:
+          buildDocTooltipTemplateConfig(
+            RESTORE_BLOCKED_CONTENT_TOOLTIP_TEMPLATE_ID,
+            RESTORE_BLOCKED_CONTENT_TOOLTIP_TEMPLATE
+          ),
         [SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID]: buildDocTooltipTemplateConfig(
           SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID,
           SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE
@@ -24718,6 +24842,8 @@ function createS1pUiModule(deps) {
     normalizeCustomNavLinks,
     OPEN_IN_NEW_TAB_CONTROL_CONFIGS,
     openThreadApiLogin,
+    isThreadApiLoggedIn,
+    logoutThreadApi,
     S1P_FIRST_LEVEL_GLASS_SETTINGS_PRESET_CLASS,
     S1P_SETTINGS_SECONDARY_GLASS_CLASS,
     S1P_SETTINGS_SECONDARY_MODAL_DETACHED_CLASS,
@@ -24949,6 +25075,20 @@ function createS1pUiModule(deps) {
     delay: "120",
     maxWidth: "min(560px, calc(100vw - 20px))",
     templateId: LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
+  });
+  const HIDE_SYSTEM_BLOCKED_POSTS_TOOLTIP_TEMPLATE_ID =
+    "hide-system-blocked-posts-help";
+  const HIDE_SYSTEM_BLOCKED_POSTS_HELP_TOOLTIP_CONFIG = Object.freeze({
+    delay: "120",
+    maxWidth: "min(560px, calc(100vw - 20px))",
+    templateId: HIDE_SYSTEM_BLOCKED_POSTS_TOOLTIP_TEMPLATE_ID,
+  });
+  const RESTORE_BLOCKED_CONTENT_TOOLTIP_TEMPLATE_ID =
+    "restore-blocked-content-help";
+  const RESTORE_BLOCKED_CONTENT_HELP_TOOLTIP_CONFIG = Object.freeze({
+    delay: "120",
+    maxWidth: "min(560px, calc(100vw - 20px))",
+    templateId: RESTORE_BLOCKED_CONTENT_TOOLTIP_TEMPLATE_ID,
   });
   // --- 通用 UI 图标 ---
   const SVG_ICON_KEBAB = getS1pStaticIcon("SVG_ICON_KEBAB");
@@ -25281,6 +25421,8 @@ function createS1pUiModule(deps) {
     IMAGE_PREVIEW_LIMIT_MAX,
     IMAGE_PREVIEW_LIMIT_MIN,
     LINK_OPEN_MODE_HELP_TOOLTIP_CONFIG,
+    HIDE_SYSTEM_BLOCKED_POSTS_HELP_TOOLTIP_CONFIG,
+    RESTORE_BLOCKED_CONTENT_HELP_TOOLTIP_CONFIG,
     LOCAL_IMPORT_ORIGIN_USER_JSON,
     NARROW_SCREEN_MAX_WIDTH_PX,
     NATIVE_BLACKLIST_VIEW_URL,
@@ -25396,6 +25538,8 @@ function createS1pUiModule(deps) {
     normalizeS1pSyncTokenExpiryDate,
     normalizeUsernameInput,
     openThreadApiLogin,
+    isThreadApiLoggedIn,
+    logoutThreadApi,
     openTokenExpiryConfigModal,
     refreshAllAuthiActions: (...args) => refreshAllAuthiActions(...args),
     refreshDocumentTitle,
@@ -25553,6 +25697,8 @@ function createS1pUiModule(deps) {
     DEFAULT_TOOLBAR_TOOLTIP_DELAY_MS,
     GENERIC_TOOLTIP_TARGET_SELECTOR,
     LINK_OPEN_MODE_TOOLTIP_TEMPLATE_ID,
+    HIDE_SYSTEM_BLOCKED_POSTS_TOOLTIP_TEMPLATE_ID,
+    RESTORE_BLOCKED_CONTENT_TOOLTIP_TEMPLATE_ID,
     SVG_ICON_CHECK,
     SYNC_AUTO_CHECK_MODE_TOOLTIP_TEMPLATE_ID,
     applyPostToolbarPopupScope,
