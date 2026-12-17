@@ -498,10 +498,11 @@
       margin-left: 8px;
     }
 
-    #s1p-nav-sync-btn a {
+    #nv #s1p-nav-sync-btn a {
       display: flex;
       align-items: center;
       justify-content: center;
+      width: 100%;
       height: 100%;
       vertical-align: middle;
       padding: 0 10px;
@@ -514,7 +515,6 @@
       color: var(--s1p-t);
       transition: color 0.3s ease, transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
       position: relative;
-      top: 1.5px;
     }
     /* [新增] 通过为图标的路径同时应用填充和同色描边，来实现视觉上的“加粗”效果 */
     #s1p-nav-sync-btn svg path {
@@ -921,7 +921,6 @@
       height: 16px;
       color: var(--s1p-t);
       position: relative;
-      top: 1.5px;
       vector-effect: non-scaling-stroke;
       shape-rendering: geometricPrecision;
     }
