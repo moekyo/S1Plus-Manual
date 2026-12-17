@@ -884,7 +884,13 @@ const run = async () => {
   assert.match(wpAfterFailure.textContent, /原始页面内容必须保留/);
   const failureNotice = failureDoc.doc.getElementById("s1p-thread-api-notice");
   assert.ok(failureNotice);
-  assert.match(failureNotice.textContent, /读取帖子失败/);
+  assert.match(failureNotice.textContent, /App 登录已过期/);
+  assert.match(failureNotice.textContent, /重新登录/);
+  const failureLoginBtn = failureNotice.querySelector(".s1p-thread-api-login-btn");
+  assert.ok(failureLoginBtn);
+  assert.equal(failureLoginBtn.textContent, "重新登录");
+  assert.equal(failureStorage.store.has("app_sid"), false);
+  assert.equal(failureStorage.store.has("s1p_app_sid"), false);
   assert.ok(failureFetch.calls.some((call) => call.url.includes("version=4")));
   assert.ok(failureFetch.calls.some((call) => call.url.includes("version=1")));
 
@@ -911,12 +917,40 @@ const run = async () => {
   });
   assert.equal(retrySuccessResult.status, "rendered");
   assert.equal(
-    /读取帖子失败/.test(
+    /读取帖子失败|App 登录已过期/.test(
       failureDoc.doc.getElementById("s1p-thread-api-notice")?.textContent || ""
     ),
     false,
     "成功后不得残留旧失败提示。"
   );
+
+  // Expired App sid + mobile fallback succeeds: clears sid and offers re-login.
+  s1pThreadApiFallback.resetState();
+  const expiredMobileDoc = createThreadDocument();
+  const expiredMobileStorage = createMemoryStorage({ app_sid: "expired-mobile" });
+  const expiredMobileFetch = createFakeFetch({
+    appPageError: { success: false, code: 503, message: "请先登录..." },
+  });
+  const expiredMobileResult = await s1pThreadApiFallback.ensureFallback({
+    settingsSnapshot: { enableGeneralSettings: true },
+    doc: expiredMobileDoc.doc,
+    locationLike: createThreadLocation(1),
+    storage: expiredMobileStorage,
+    fetchImpl: expiredMobileFetch,
+    sanitizeHtml: createSafeSanitizer(),
+  });
+  assert.equal(expiredMobileResult.status, "rendered");
+  assert.equal(expiredMobileResult.source, "mobile-v4");
+  assert.equal(expiredMobileStorage.store.has("app_sid"), false);
+  assert.equal(expiredMobileStorage.store.has("s1p_app_sid"), false);
+  const expiredMobileNotice = expiredMobileDoc.doc.getElementById("s1p-thread-api-notice");
+  assert.match(expiredMobileNotice.textContent, /App 登录已过期/);
+  assert.match(expiredMobileNotice.textContent, /重新登录/);
+  const expiredMobileLoginBtn = expiredMobileNotice.querySelector(
+    ".s1p-thread-api-login-btn"
+  );
+  assert.ok(expiredMobileLoginBtn);
+  assert.equal(expiredMobileLoginBtn.textContent, "重新登录");
 
   // Pagination: page 2 fetches pageNo=2 / page=2 and renders pager for 3 pages.
   s1pThreadApiFallback.resetState();
@@ -2715,6 +2749,40 @@ const run = async () => {
     retryAfterParseFailLocked.table.querySelector(".s1p-thread-api-badge")
   );
 
+  // Expired App sid during in-place reveal: clears sid, keeps locked state, offers re-login.
+  s1pThreadApiFallback.resetState();
+  const expiredRevealDoc = createLockedThreadDocument();
+  const expiredRevealStorage = createMemoryStorage({
+    s1p_app_sid: "expired-reveal",
+    app_sid: "legacy-expired-reveal",
+  });
+  const expiredRevealFetch = createFakeFetch({
+    appPageError: { success: false, code: 503, message: "请先登录..." },
+  });
+  const expiredRevealResult = await s1pThreadApiFallback.revealBlockedPosts({
+    settingsSnapshot: { enableGeneralSettings: true },
+    doc: expiredRevealDoc.doc,
+    locationLike: createThreadLocation(1),
+    storage: expiredRevealStorage,
+    fetchImpl: expiredRevealFetch,
+    sanitizeHtml: createSafeSanitizer(),
+    setSanitizedIconHtml: () => {},
+  });
+  assert.equal(expiredRevealResult.status, "skipped");
+  assert.equal(expiredRevealResult.reason, "app_login_expired");
+  assert.equal(expiredRevealStorage.store.has("app_sid"), false);
+  assert.equal(expiredRevealStorage.store.has("s1p_app_sid"), false);
+  assert.ok(expiredRevealDoc.table.querySelector(".locked"));
+  const expiredRevealNotice = expiredRevealDoc.doc.getElementById("s1p-thread-api-notice");
+  assert.ok(expiredRevealNotice);
+  assert.match(expiredRevealNotice.textContent, /App 登录已过期/);
+  const expiredRevealLoginBtn = expiredRevealNotice.querySelector(
+    ".s1p-thread-api-login-btn"
+  );
+  assert.ok(expiredRevealLoginBtn);
+  assert.equal(expiredRevealLoginBtn.textContent, "重新登录");
+  assert.match(expiredRevealNotice.textContent, /重新登录/);
+
   // Discuz blocked floor without td.t_f: uses .pct/.pcb wrapper.
   s1pThreadApiFallback.resetState();
   const pctDoc = new FakeDocument();
@@ -2896,6 +2964,192 @@ const run = async () => {
     null
   );
   assert.equal(logoutRaceStorage.store.has("app_sid"), false);
+
+  // Stale expired whole-page response cannot clear a freshly saved sid.
+  s1pThreadApiFallback.resetState();
+  const staleExpireDoc = createThreadDocument();
+  const staleExpireStorage = createMemoryStorage({
+    s1p_app_sid: "old-expired-sid",
+    app_sid: "old-expired-legacy",
+  });
+  let staleExpireMobileStartedResolve;
+  const staleExpireMobileStarted = new Promise((resolve) => {
+    staleExpireMobileStartedResolve = resolve;
+  });
+  let resolveStaleExpireMobile;
+  const staleExpireFetch = async (url, options) => {
+    const urlText = String(url);
+    if (urlText.endsWith("/2b/api/app/thread/page")) {
+      return jsonResponse({ success: false, code: 503, message: "请先登录..." });
+    }
+    if (urlText.includes("/2b/api/mobile/index.php")) {
+      staleExpireMobileStartedResolve();
+      return new Promise((resolve) => {
+        resolveStaleExpireMobile = () =>
+          resolve(
+            jsonResponse({
+              Version: "4",
+              Variables: {
+                thread: { tid: "2282947", subject: "旧请求", replies: "108" },
+                ppp: "40",
+                postlist: makePosts(40),
+              },
+            })
+          );
+      });
+    }
+    return createFakeFetch()(url, options);
+  };
+  const staleExpirePromise = s1pThreadApiFallback.ensureFallback({
+    settingsSnapshot: { enableGeneralSettings: true },
+    doc: staleExpireDoc.doc,
+    locationLike: createThreadLocation(1),
+    storage: staleExpireStorage,
+    fetchImpl: staleExpireFetch,
+    sanitizeHtml: createSafeSanitizer(),
+  });
+  await staleExpireMobileStarted;
+  staleExpireStorage.setItem("s1p_app_sid", "fresh-sid");
+  s1pThreadApiFallback.resetState();
+  resolveStaleExpireMobile();
+  const staleExpireResult = await staleExpirePromise;
+  assert.equal(staleExpireResult.status, "skipped");
+  assert.equal(staleExpireResult.reason, "stale_run");
+  assert.equal(staleExpireStorage.getItem("s1p_app_sid"), "fresh-sid");
+  const staleExpireNotice = staleExpireDoc.doc.getElementById(
+    "s1p-thread-api-notice"
+  );
+  assert.equal(
+    staleExpireNotice ? /App 登录已过期/.test(staleExpireNotice.textContent) : false,
+    false
+  );
+
+  // In-flight expired reveal after fresh login cannot clear the new sid or show notice.
+  s1pThreadApiFallback.resetState();
+  const staleRevealExpireDoc = createLockedThreadDocument();
+  const staleRevealExpireStorage = createMemoryStorage({
+    s1p_app_sid: "old-reveal-sid",
+    app_sid: "old-reveal-legacy",
+  });
+  let staleRevealStartedResolve;
+  const staleRevealStarted = new Promise((resolve) => {
+    staleRevealStartedResolve = resolve;
+  });
+  let resolveStaleRevealExpire;
+  const staleRevealExpireFetch = async (url, options) => {
+    if (String(url).endsWith("/2b/api/app/thread/page")) {
+      staleRevealStartedResolve();
+      return new Promise((resolve) => {
+        resolveStaleRevealExpire = () =>
+          resolve(
+            jsonResponse({ success: false, code: 503, message: "请先登录..." })
+          );
+      });
+    }
+    return createFakeFetch()(url, options);
+  };
+  const staleRevealExpirePromise = s1pThreadApiFallback.revealBlockedPosts({
+    settingsSnapshot: { enableGeneralSettings: true },
+    doc: staleRevealExpireDoc.doc,
+    locationLike: createThreadLocation(1),
+    storage: staleRevealExpireStorage,
+    fetchImpl: staleRevealExpireFetch,
+    sanitizeHtml: createSafeSanitizer(),
+    setSanitizedIconHtml: () => {},
+  });
+  await staleRevealStarted;
+  staleRevealExpireStorage.setItem("s1p_app_sid", "fresh-reveal-sid");
+  resolveStaleRevealExpire();
+  const staleRevealExpireResult = await staleRevealExpirePromise;
+  assert.equal(staleRevealExpireResult.status, "skipped");
+  assert.equal(staleRevealExpireResult.reason, "auth_changed");
+  assert.equal(
+    staleRevealExpireStorage.getItem("s1p_app_sid"),
+    "fresh-reveal-sid"
+  );
+  assert.equal(staleRevealExpireDoc.doc.getElementById("s1p-thread-api-notice"), null);
+  assert.ok(staleRevealExpireDoc.table.querySelector(".locked"));
+
+  // Module login state reflects expiry clearing.
+  const expiryStateStorage = createMemoryStorage({
+    s1p_app_sid: "expire-state-sid",
+    app_sid: "expire-state-legacy",
+  });
+  const expiryStateModule = createThreadApiFallbackModule({
+    sanitizeHtmlFragment: createSafeSanitizer(),
+    createAdvancedConfirmationModal: () => null,
+    showMessage: () => {},
+    getSettings: () => ({ enableGeneralSettings: true }),
+    getDocument: () => null,
+    getLocation: () => createThreadLocation(1),
+    getStorage: () => expiryStateStorage,
+    getFetch: () =>
+      createFakeFetch({
+        appPageError: { success: false, code: 503, message: "请先登录..." },
+      }),
+  });
+  assert.equal(expiryStateModule.isLoggedIn(), true);
+  const expiryStateDoc = createLockedThreadDocument();
+  const expiryStateResult = await expiryStateModule.revealBlockedPosts({
+    settingsSnapshot: { enableGeneralSettings: true },
+    doc: expiryStateDoc.doc,
+    locationLike: createThreadLocation(1),
+    storage: expiryStateStorage,
+    fetchImpl: createFakeFetch({
+      appPageError: { success: false, code: 503, message: "请先登录..." },
+    }),
+    sanitizeHtml: createSafeSanitizer(),
+    setSanitizedIconHtml: () => {},
+  });
+  assert.equal(expiryStateResult.reason, "app_login_expired");
+  assert.equal(expiryStateModule.isLoggedIn(), false);
+  assert.equal(expiryStateStorage.store.has("s1p_app_sid"), false);
+  assert.equal(expiryStateStorage.store.has("app_sid"), false);
+
+  // Successful re-login clears expired notice even when reveal yields no posts.
+  s1pThreadApiFallback.resetState();
+  const reloginNoticeDoc = createLockedThreadDocument();
+  await s1pThreadApiFallback.revealBlockedPosts({
+    settingsSnapshot: { enableGeneralSettings: true },
+    doc: reloginNoticeDoc.doc,
+    locationLike: createThreadLocation(1),
+    storage: createMemoryStorage({ app_sid: "expired-notice-sid" }),
+    fetchImpl: createFakeFetch({
+      appPageError: { success: false, code: 503, message: "请先登录..." },
+    }),
+    sanitizeHtml: createSafeSanitizer(),
+    setSanitizedIconHtml: () => {},
+  });
+  assert.ok(reloginNoticeDoc.doc.getElementById("s1p-thread-api-notice"));
+  const reloginStorage = createMemoryStorage({ s1p_app_sid: "fresh-relogin-sid" });
+  const reloginFetch = async (url, options) => {
+    if (String(url).endsWith("/2b/api/app/thread/page")) {
+      return jsonResponse({
+        success: true,
+        code: 200,
+        message: "",
+        data: {
+          totalCount: 108,
+          pageNo: 1,
+          pageSize: 40,
+          list: makePosts(40, 1000),
+        },
+      });
+    }
+    return createFakeFetch()(url, options);
+  };
+  const reloginReveal = await s1pThreadApiFallback.revealBlockedPosts({
+    settingsSnapshot: { enableGeneralSettings: true },
+    doc: reloginNoticeDoc.doc,
+    locationLike: createThreadLocation(1),
+    storage: reloginStorage,
+    fetchImpl: reloginFetch,
+    sanitizeHtml: createSafeSanitizer(),
+    setSanitizedIconHtml: () => {},
+    force: true,
+  });
+  assert.equal(reloginReveal.status, "skipped");
+  assert.equal(reloginNoticeDoc.doc.getElementById("s1p-thread-api-notice"), null);
 
   // Wiring check: applyInterfaceCustomizations invokes both fallback paths.
   assert.match(

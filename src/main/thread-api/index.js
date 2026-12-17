@@ -696,35 +696,43 @@ export const fetchS1pThreadApiPage = async ({
   fetchImpl,
 }) => {
   let appError = null;
+  let appAuthExpired = false;
   if (sid) {
     try {
       return await fetchAppThreadPage({ tid, pageNo, sid, fetchImpl });
     } catch (error) {
       appError = error;
+      appAuthExpired = error?.s1pCode === "app_login_required";
     }
   }
 
   let mobileError = null;
   for (const version of [4, 1]) {
     try {
-      return await fetchMobileThreadPage({
+      const mobilePage = await fetchMobileThreadPage({
         tid,
         pageNo,
         version,
         fetchImpl,
         credentials: "include",
       });
+      return appAuthExpired
+        ? { ...mobilePage, appAuthExpired: true }
+        : mobilePage;
     } catch (error) {
       mobileError = error;
       if (version === 4 && Number(error?.status) === 503) {
         try {
-          return await fetchMobileThreadPage({
+          const guestPage = await fetchMobileThreadPage({
             tid,
             pageNo,
             version,
             fetchImpl,
             credentials: "omit",
           });
+          return appAuthExpired
+            ? { ...guestPage, appAuthExpired: true }
+            : guestPage;
         } catch (guestError) {
           mobileError = guestError;
         }
@@ -1481,6 +1489,7 @@ export const createThreadApiFallbackModule = ({
       if (passwordInput) {
         passwordInput.value = "";
       }
+      clearNotice(targetDoc);
       try {
         onLoginStateChange?.(true);
       } catch (_) {}
@@ -1581,6 +1590,46 @@ export const createThreadApiFallbackModule = ({
     };
   };
 
+  const showThreadApiAuthExpiredNotice = ({
+    doc,
+    storage,
+    locationLike,
+    fetchImpl,
+    sanitizeHtml,
+    showMessageFn,
+    expectedSid = null,
+  }) => {
+    if (
+      expectedSid !== null &&
+      readS1pThreadApiSid(storage) !== String(expectedSid || "")
+    ) {
+      return false;
+    }
+    clearS1pThreadApiSid(storage);
+    state.revealAttemptedKey = "";
+    state.revealFailedKey = "";
+    clearNotice(doc);
+    const notice = createNoticeElement({
+      doc,
+      message: "App 登录已过期，请重新登录",
+      actionLabel: "重新登录",
+      onAction: () =>
+        openLoginModal({
+          doc,
+          storage,
+          locationLike,
+          fetchImpl,
+          sanitizeHtml,
+          showMessageFn,
+        }),
+    });
+    appendNoticePreservingPage(doc, notice);
+    try {
+      showMessageFn?.("App 登录已过期，请重新登录", false);
+    } catch (_) {}
+    return true;
+  };
+
   const renderSuccess = ({
     doc,
     metadata,
@@ -1594,6 +1643,7 @@ export const createThreadApiFallbackModule = ({
     settingsSnapshot,
     sanitizeHtml,
     showMessageFn,
+    authExpired = false,
   }) => {
     const baseUrl = String(locationLike?.href || "https://stage1st.com/2b/");
     const pageSize =
@@ -1664,15 +1714,21 @@ export const createThreadApiFallbackModule = ({
 
     const usedMobile = pageData.source !== "app";
     const noticeMessage = usedMobile
-      ? sid
-        ? `App 接口暂不可用，已通过移动版 API 加载（第 ${resolvedPageNo} / ${totalPages} 页，每页 ${pageSize} 楼）`
-        : `未检测到 App 登录态，已通过移动版 API 加载（第 ${resolvedPageNo} / ${totalPages} 页，每页 ${pageSize} 楼）`
+      ? authExpired
+        ? `App 登录已过期，请重新登录，已通过移动版 API 加载（第 ${resolvedPageNo} / ${totalPages} 页，每页 ${pageSize} 楼）`
+        : sid
+          ? `App 接口暂不可用，已通过移动版 API 加载（第 ${resolvedPageNo} / ${totalPages} 页，每页 ${pageSize} 楼）`
+          : `未检测到 App 登录态，已通过移动版 API 加载（第 ${resolvedPageNo} / ${totalPages} 页，每页 ${pageSize} 楼）`
       : `已通过 App API 加载（第 ${resolvedPageNo} / ${totalPages} 页，每页 ${pageSize} 楼）`;
     const showLoginAction = usedMobile;
     const notice = createNoticeElement({
       doc,
       message: noticeMessage,
-      actionLabel: showLoginAction ? (sid ? "重新登录" : "App 登录") : "",
+      actionLabel: showLoginAction
+        ? authExpired || sid
+          ? "重新登录"
+          : "App 登录"
+        : "",
       onAction: showLoginAction
         ? () => {
             openLoginModal({
@@ -1778,16 +1834,19 @@ export const createThreadApiFallbackModule = ({
     settingsSnapshot,
     sanitizeHtml,
     showMessageFn,
+    authExpired = false,
   }) => {
     clearNotice(doc);
     const reason = normalizeText(error?.message) || "未知错误";
-    const message = sid
-      ? `读取帖子失败：${reason}`
-      : `未找到 App 登录态，且移动版 API 加载失败：${reason}`;
+    const message = authExpired
+      ? `App 登录已过期，请重新登录：${reason}`
+      : sid
+        ? `读取帖子失败：${reason}`
+        : `未找到 App 登录态，且移动版 API 加载失败：${reason}`;
     const notice = createNoticeElement({
       doc,
       message,
-      actionLabel: sid ? "重新登录" : "App 登录",
+      actionLabel: authExpired || sid ? "重新登录" : "App 登录",
       onAction: () =>
         openLoginModal({
           doc,
@@ -1879,6 +1938,8 @@ export const createThreadApiFallbackModule = ({
       }
 
       let pageData;
+      let authExpired = false;
+      let activeSid = sid;
       try {
         pageData = await fetchS1pThreadApiPage({
           tid,
@@ -1886,9 +1947,25 @@ export const createThreadApiFallbackModule = ({
           sid,
           fetchImpl,
         });
+        if (isStaleRun()) {
+          return { status: "skipped", reason: "stale_run" };
+        }
+        if (readS1pThreadApiSid(storage) !== sid) {
+          return { status: "skipped", reason: "auth_changed" };
+        }
+        authExpired = pageData.appAuthExpired === true;
+        if (authExpired) {
+          clearS1pThreadApiSid(storage);
+          activeSid = "";
+          state.revealAttemptedKey = "";
+          state.revealFailedKey = "";
+        }
       } catch (error) {
         if (isStaleRun()) {
           return { status: "skipped", reason: "stale_run" };
+        }
+        if (readS1pThreadApiSid(storage) !== sid) {
+          return { status: "skipped", reason: "auth_changed" };
         }
         const currentSettings = readCurrentSettings(settings);
         if (!isThreadApiFeatureEnabled(currentSettings)) {
@@ -1900,12 +1977,20 @@ export const createThreadApiFallbackModule = ({
             restoredCount,
           };
         }
+        authExpired = error?.s1pCode === "app_login_required";
+        if (authExpired) {
+          clearS1pThreadApiSid(storage);
+          activeSid = "";
+          state.revealAttemptedKey = "";
+          state.revealFailedKey = "";
+        }
         return renderFailure({
           doc,
           tid,
           pageNo,
-          sid,
+          sid: activeSid,
           error,
+          authExpired,
           locationLike,
           storage,
           fetchImpl,
@@ -1947,13 +2032,14 @@ export const createThreadApiFallbackModule = ({
         pageData,
         tid,
         pageNo,
-        sid,
+        sid: activeSid,
         storage,
         locationLike,
         fetchImpl,
         settingsSnapshot: currentSettings,
         sanitizeHtml,
         showMessageFn,
+        authExpired,
       });
       if (result.status === "rendered") {
         state.renderedKey = key;
@@ -1967,6 +2053,7 @@ export const createThreadApiFallbackModule = ({
         error:
           result.error ||
           makeThreadApiError(result.reason || "整页渲染失败", "render_failed"),
+        authExpired,
         locationLike,
         storage,
         fetchImpl,
@@ -1996,6 +2083,7 @@ export const createThreadApiFallbackModule = ({
       storage,
       fetchImpl,
       sanitizeHtml,
+      showMessageFn,
       setSanitizedIconHtml: setIconHtml,
     } = resolveDependencies(overrides);
 
@@ -2112,7 +2200,25 @@ export const createThreadApiFallbackModule = ({
           sid,
           fetchImpl,
         });
-      } catch (_) {
+      } catch (error) {
+        if (
+          state.revealGeneration !== runRevealGeneration ||
+          readS1pThreadApiSid(storage) !== requestSid
+        ) {
+          return { status: "skipped", reason: "auth_changed" };
+        }
+        if (error?.s1pCode === "app_login_required") {
+          showThreadApiAuthExpiredNotice({
+            doc,
+            storage,
+            locationLike,
+            fetchImpl,
+            sanitizeHtml,
+            showMessageFn,
+            expectedSid: requestSid,
+          });
+          return { status: "skipped", reason: "app_login_expired" };
+        }
         // 瞬时失败不写入终态 key，后续投影/登录后仍可重试。
         return { status: "skipped", reason: "app_api_failed" };
       }
@@ -2122,6 +2228,7 @@ export const createThreadApiFallbackModule = ({
       ) {
         return { status: "skipped", reason: "auth_changed" };
       }
+      clearNotice(doc);
 
       const currentSettings = readCurrentSettings(settings);
       if (!isThreadApiFeatureEnabled(currentSettings)) {
@@ -2254,6 +2361,7 @@ export const createThreadApiFallbackModule = ({
       });
 
       if (revealedCount > 0) {
+        clearNotice(doc);
         state.revealAttemptedKey = key;
         state.revealFailedKey = "";
       } else {
