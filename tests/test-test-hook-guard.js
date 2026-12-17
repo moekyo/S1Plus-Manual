@@ -10,7 +10,7 @@ const run = async () => {
     path.join(__dirname, "..", "scripts", "test-hook-guard.mjs")
   ).href;
   const { validateTestHooksAcrossOutputs } = await import(moduleUrl);
-  const expectedCount = 24;
+  const expectedCount = 25;
   const completeSource = Array.from({ length: expectedCount }, (_, index) =>
     `/*__S1P_TEST_HOOK_${index}__*/`
   ).join("\n");
@@ -32,10 +32,10 @@ const run = async () => {
   assert.throws(
     () =>
       validateTestHooksAcrossOutputs(
-        { "S1Plus.js": `${completeSource}\n/*__S1P_TEST_HOOK_24__*/` },
+        { "S1Plus.js": `${completeSource}\n/*__S1P_TEST_HOOK_25__*/` },
         expectedCount
       ),
-    /unexpected=\[24\(S1Plus\.js\)\]/
+    /unexpected=\[25\(S1Plus\.js\)\]/
   );
 
   assert.throws(

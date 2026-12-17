@@ -62,6 +62,7 @@ export const createSettingsModule = ({
     changeLogoLink: true,
     hideBlacklistTip: true,
     hideSystemBlockedPosts: false,
+    restoreBlockedContent: true,
     blockThreadsOnUserBlock: true,
     syncWithNativeBlacklist: true,
     showBlockedByKeywordList: false,
@@ -532,6 +533,14 @@ export const createSettingsModule = ({
       markMigration("auto_link_plain_text_urls_normalized");
     }
     settings.autoLinkPlainTextUrls = normalizedAutoLinkPlainTextUrls;
+    applyNormalizedBooleanSetting(
+      "restoreBlockedContent",
+      normalizeBooleanWithDefault(
+        settings.restoreBlockedContent,
+        defaultSettings.restoreBlockedContent
+      ),
+      "restore_blocked_content_normalized"
+    );
     if (Object.prototype.hasOwnProperty.call(settings, "autoLinkBilibiliPlainText")) {
       delete settings.autoLinkBilibiliPlainText;
       markMigration("auto_link_bilibili_plain_text_removed");

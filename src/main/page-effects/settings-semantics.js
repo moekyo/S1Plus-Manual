@@ -137,6 +137,11 @@ export const createSettingsSemanticsModule = ({
         runtimeIntents: ["hide_system_blocked_posts"],
         modalTabs: ["general-settings"],
       }),
+      restoreBlockedContent: freezeDefinition({
+        effectClass: "lightweight",
+        runtimeIntents: ["restore_blocked_content"],
+        modalTabs: ["general-settings"],
+      }),
       recommendS1Nux: freezeDefinition({ modalTabs: ["general-settings"] }),
       enhanceFloatingControls: freezeDefinition({
         effectClass: "lightweight",

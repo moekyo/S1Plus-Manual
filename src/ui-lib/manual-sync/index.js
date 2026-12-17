@@ -1515,6 +1515,7 @@ export const createUiManualSyncModule = ({
 
     let settled = false;
     let closing = false;
+    let modalActionPending = false;
     const settleDismiss = (reason = "dismissed") => {
       if (settled) {
         return;
@@ -1569,15 +1570,56 @@ export const createUiManualSyncModule = ({
     buttons.forEach((btn, index) => {
       const buttonEl = buttonEls[index];
       if (!buttonEl) return;
-      buttonEl.addEventListener("click", () => {
-        settled = true;
+      const isCancelButton = /\bs1p-cancel\b/.test(
+        String(btn.className || "")
+      );
+      buttonEl.addEventListener("click", async () => {
+        if (modalActionPending && !isCancelButton) {
+          return;
+        }
+        if (!btn.awaitAction) {
+          settled = true;
+          try {
+            if (btn.action) {
+              btn.action();
+            }
+          } catch (error) {
+            console.error("S1 Plus: 弹窗按钮 action 执行失败。", error);
+          } finally {
+            closeModal({ invokeDismiss: false });
+          }
+          return;
+        }
+        modalActionPending = true;
+        buttonEls.forEach((el, index) => {
+          const targetBtn = buttons[index];
+          const isCancel = /\bs1p-cancel\b/.test(
+            String(targetBtn?.className || "")
+          );
+          if (el && !isCancel) {
+            el.disabled = true;
+          }
+        });
+        let shouldClose = true;
         try {
           if (btn.action) {
-            btn.action();
+            const result = btn.action();
+            if (result && typeof result.then === "function") {
+              shouldClose = (await result) !== false;
+            } else if (result === false) {
+              shouldClose = false;
+            }
           }
         } catch (error) {
           console.error("S1 Plus: 弹窗按钮 action 执行失败。", error);
         } finally {
+          modalActionPending = false;
+          buttonEls.forEach((el) => {
+            if (el) el.disabled = false;
+          });
+        }
+        if (shouldClose) {
+          settled = true;
           closeModal({ invokeDismiss: false });
         }
       });

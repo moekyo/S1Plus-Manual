@@ -2713,6 +2713,7 @@ function createS1pUiModule(deps) {
     normalizeS1pImageViewerWheelMode,
     normalizeS1pSyncTokenExpiryDate,
     normalizeUsernameInput,
+    openThreadApiLogin,
     openTokenExpiryConfigModal,
     refreshAllAuthiActions,
     refreshDocumentTitle,
@@ -6506,6 +6507,15 @@ function createS1pUiModule(deps) {
           }><span class="s1p-slider"></span></label>
                     </div>
                     <p class="s1p-setting-desc s1p-setting-desc-compact-follow">开启后，被屏蔽楼层将被自动隐藏。</p>
+                    <div class="s1p-settings-item">
+                        <label class="s1p-settings-label" for="s1p-restoreBlockedContent">还原屏蔽内容</label>
+                        <div class="s1p-flex-row-center-gap12">
+                            ${typeof openThreadApiLogin === "function" ? `<button type="button" id="s1p-thread-api-login-btn" class="s1p-btn s1p-thread-api-login-btn">App 登录</button>` : ""}
+                            <label class="s1p-switch"><input type="checkbox" id="s1p-restoreBlockedContent" class="s1p-settings-checkbox" data-setting="restoreBlockedContent" ${settings.restoreBlockedContent ? "checked" : ""
+          }><span class="s1p-slider"></span></label>
+                        </div>
+                    </div>
+                    <p class="s1p-setting-desc s1p-setting-desc-compact-follow">使用 App / 移动版接口尝试还原被屏蔽楼层，或读取无法正常打开的帖子；关闭后保持原页面和原隐藏状态。需先完成 App 登录，没有登录态或解析失败时保持原样隐藏。</p>
 
                     <div class="s1p-settings-item">
                         <label class="s1p-settings-label" for="s1p-enableReadProgress">启用阅读进度跟踪</label>
@@ -8199,6 +8209,17 @@ function createS1pUiModule(deps) {
         const tabButton = target.closest(".s1p-tab-btn");
         if (tabButton) {
           switchSettingsTab(tabButton.dataset.tab, { focusButton: false });
+          return;
+        }
+        if (target.closest?.("#s1p-thread-api-login-btn")) {
+          if (typeof openThreadApiLogin === "function") {
+            try {
+              openThreadApiLogin();
+            } catch (error) {
+              console.error("S1 Plus: 打开 App 登录失败:", error);
+              showSettingsMessage("打开 App 登录失败", false);
+            }
+          }
           return;
         }
         const paginationButton = target.closest(
@@ -10409,6 +10430,7 @@ function createS1pUiModule(deps) {
 
       let settled = false;
       let closing = false;
+      let modalActionPending = false;
       const settleDismiss = (reason = "dismissed") => {
         if (settled) {
           return;
@@ -10463,15 +10485,56 @@ function createS1pUiModule(deps) {
       buttons.forEach((btn, index) => {
         const buttonEl = buttonEls[index];
         if (!buttonEl) return;
-        buttonEl.addEventListener("click", () => {
-          settled = true;
+        const isCancelButton = /\bs1p-cancel\b/.test(
+          String(btn.className || "")
+        );
+        buttonEl.addEventListener("click", async () => {
+          if (modalActionPending && !isCancelButton) {
+            return;
+          }
+          if (!btn.awaitAction) {
+            settled = true;
+            try {
+              if (btn.action) {
+                btn.action();
+              }
+            } catch (error) {
+              console.error("S1 Plus: 弹窗按钮 action 执行失败。", error);
+            } finally {
+              closeModal({ invokeDismiss: false });
+            }
+            return;
+          }
+          modalActionPending = true;
+          buttonEls.forEach((el, index) => {
+            const targetBtn = buttons[index];
+            const isCancel = /\bs1p-cancel\b/.test(
+              String(targetBtn?.className || "")
+            );
+            if (el && !isCancel) {
+              el.disabled = true;
+            }
+          });
+          let shouldClose = true;
           try {
             if (btn.action) {
-              btn.action();
+              const result = btn.action();
+              if (result && typeof result.then === "function") {
+                shouldClose = (await result) !== false;
+              } else if (result === false) {
+                shouldClose = false;
+              }
             }
           } catch (error) {
             console.error("S1 Plus: 弹窗按钮 action 执行失败。", error);
           } finally {
+            modalActionPending = false;
+            buttonEls.forEach((el) => {
+              if (el) el.disabled = false;
+            });
+          }
+          if (shouldClose) {
+            settled = true;
             closeModal({ invokeDismiss: false });
           }
         });
@@ -24654,6 +24717,7 @@ function createS1pUiModule(deps) {
     normalizeBoundedIntegerValue,
     normalizeCustomNavLinks,
     OPEN_IN_NEW_TAB_CONTROL_CONFIGS,
+    openThreadApiLogin,
     S1P_FIRST_LEVEL_GLASS_SETTINGS_PRESET_CLASS,
     S1P_SETTINGS_SECONDARY_GLASS_CLASS,
     S1P_SETTINGS_SECONDARY_MODAL_DETACHED_CLASS,
@@ -25331,6 +25395,7 @@ function createS1pUiModule(deps) {
     normalizeS1pImageViewerWheelMode,
     normalizeS1pSyncTokenExpiryDate,
     normalizeUsernameInput,
+    openThreadApiLogin,
     openTokenExpiryConfigModal,
     refreshAllAuthiActions: (...args) => refreshAllAuthiActions(...args),
     refreshDocumentTitle,

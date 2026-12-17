@@ -42,7 +42,7 @@ const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, "..");
 
 const MAX_GREASYFORK_LIMIT = 2 * 1024 * 1024; // 2,097,152 chars & UTF-8 bytes
-const EXPECTED_TEST_HOOK_COUNT = 24; // /*__S1P_TEST_HOOK_0__*/ .. /*__S1P_TEST_HOOK_23__*/
+const EXPECTED_TEST_HOOK_COUNT = 25; // /*__S1P_TEST_HOOK_0__*/ .. /*__S1P_TEST_HOOK_24__*/
 
 const readText = (relPath) =>
   fs.readFileSync(path.join(repoRoot, relPath), "utf8");

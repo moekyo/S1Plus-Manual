@@ -120,6 +120,7 @@ export const createUiSettingsModalModule = ({
   normalizeS1pImageViewerWheelMode,
   normalizeS1pSyncTokenExpiryDate,
   normalizeUsernameInput,
+  openThreadApiLogin,
   openTokenExpiryConfigModal,
   refreshAllAuthiActions,
   refreshDocumentTitle,
@@ -3913,6 +3914,15 @@ export const createUiSettingsModalModule = ({
         }><span class="s1p-slider"></span></label>
                     </div>
                     <p class="s1p-setting-desc s1p-setting-desc-compact-follow">开启后，被屏蔽楼层将被自动隐藏。</p>
+                    <div class="s1p-settings-item">
+                        <label class="s1p-settings-label" for="s1p-restoreBlockedContent">还原屏蔽内容</label>
+                        <div class="s1p-flex-row-center-gap12">
+                            ${typeof openThreadApiLogin === "function" ? `<button type="button" id="s1p-thread-api-login-btn" class="s1p-btn s1p-thread-api-login-btn">App 登录</button>` : ""}
+                            <label class="s1p-switch"><input type="checkbox" id="s1p-restoreBlockedContent" class="s1p-settings-checkbox" data-setting="restoreBlockedContent" ${settings.restoreBlockedContent ? "checked" : ""
+        }><span class="s1p-slider"></span></label>
+                        </div>
+                    </div>
+                    <p class="s1p-setting-desc s1p-setting-desc-compact-follow">使用 App / 移动版接口尝试还原被屏蔽楼层，或读取无法正常打开的帖子；关闭后保持原页面和原隐藏状态。需先完成 App 登录，没有登录态或解析失败时保持原样隐藏。</p>
 
                     <div class="s1p-settings-item">
                         <label class="s1p-settings-label" for="s1p-enableReadProgress">启用阅读进度跟踪</label>
@@ -5606,6 +5616,17 @@ export const createUiSettingsModalModule = ({
       const tabButton = target.closest(".s1p-tab-btn");
       if (tabButton) {
         switchSettingsTab(tabButton.dataset.tab, { focusButton: false });
+        return;
+      }
+      if (target.closest?.("#s1p-thread-api-login-btn")) {
+        if (typeof openThreadApiLogin === "function") {
+          try {
+            openThreadApiLogin();
+          } catch (error) {
+            console.error("S1 Plus: 打开 App 登录失败:", error);
+            showSettingsMessage("打开 App 登录失败", false);
+          }
+        }
         return;
       }
       const paginationButton = target.closest(

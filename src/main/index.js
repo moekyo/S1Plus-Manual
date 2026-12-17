@@ -34,6 +34,22 @@ import {
 } from "./page-effects/dom-effects.js";
 import { createInitModule } from "./init/index.js";
 import {
+  createThreadApiFallbackModule,
+  parseS1pThreadApiLocation,
+  shouldS1pUseThreadApiFallback,
+  readS1pThreadApiSid,
+  saveS1pThreadApiSid,
+  computeS1pThreadApiTotalPages,
+  fetchS1pThreadApiLogin,
+  fetchS1pThreadApiPage,
+  fetchThreadApiMetadata,
+  resolveS1pSafeImageSrc,
+  threadApiFallbackInternals,
+  S1P_THREAD_API_POSTS_PER_PAGE,
+  S1P_THREAD_API_SID_KEY,
+  S1P_THREAD_API_LEGACY_SID_KEY,
+} from "./thread-api/index.js";
+import {
   isComparableObjectValue,
   areComparableValuesEqual,
   hasComparableValueChanged,
@@ -25862,6 +25878,12 @@ const applyInterfaceCustomizations = () => {
   }
 
   refreshDocumentTitle({ settingsSnapshot: settings });
+  void s1pThreadApiFallback
+    .ensureFallback({ settingsSnapshot: settings })
+    .catch(() => {});
+  void s1pThreadApiFallback
+    .revealBlockedPosts({ settingsSnapshot: settings })
+    .catch(() => {});
 };
 
 /**
@@ -28678,6 +28700,8 @@ const s1pUiModule = createS1pUiModule({
     s1pSettingsSemantics,
     saveSettings,
     setNestedValue,
+    openThreadApiLogin: () =>
+      s1pThreadApiFallback?.openLoginModal?.() ?? null,
     SETTINGS_CROSS_TAB_SIGNAL_SOURCE_ID,
     SYNC_AUTO_CHECK_MODE_HELP_TOOLTIP_CONFIG,
     SYNC_AUTO_CHECK_MODE_HELP_TOOLTIP_TEXT,
@@ -29427,6 +29451,14 @@ const s1pPageEnhancementProjection = s1pCreatePageEnhancementProjection({
     notificationScopes: OBSERVER_INCREMENTAL_NOTIFICATION_SCOPE_LIMIT,
   },
 });
+const s1pThreadApiFallback = createThreadApiFallbackModule({
+  sanitizeHtmlFragment,
+  createAdvancedConfirmationModal,
+  showMessage,
+  getSettings,
+  setSanitizedIconHtml,
+});
+/*__S1P_TEST_HOOK_24__*/
 /*__S1P_TEST_HOOK_23__*/
 /*__S1P_TEST_HOOK_18__*/
 

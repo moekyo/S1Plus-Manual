@@ -413,6 +413,9 @@ export const createPageEnhancementProjectionModule = ({
       if (intents.has("hide_system_blocked_posts")) {
         call("hideSystemBlockedPosts");
       }
+      if (intents.has("restore_blocked_content")) {
+        call("applyInterfaceCustomizations");
+      }
     };
 
     const projectSettings = (event, settings) => {
