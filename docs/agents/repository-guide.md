@@ -11,7 +11,7 @@ S1 Plus is a non-minified userscript (`S1Plus.js`) paired with a shared-lexical-
 - Edit source files under `src/` (never hand-edit generated `S1Plus.js` / `S1Plus-UI.lib.js`), then run `npm run build` (or `npm run watch` during local dev) and verify with `npm run build:check`.
 - Source/artifact sync & version lock test: `node tests/test-src-artifact-sync.js`
 - Pure-move refactor verifier: `node scripts/verify-pure-move.js <baseRef> [headRef]`
-- Local dev loader: run `node scripts/generate-local-loader.mjs` to generate `S1Plus-Local-Mac.user.js` or `S1Plus-Local-Windows.user.js`, which `@require`s local `S1Plus-UI.lib.js` and `S1Plus.js` in order.
+- Local dev loader: on another device run `git fetch origin && git checkout main && git pull --ff-only origin main && npm install`, then `node scripts/generate-local-loader.mjs` to generate `S1Plus-Local-Mac.user.js` or `S1Plus-Local-Windows.user.js`, which `@require`s local `S1Plus-UI.lib.js` and `S1Plus.js` in order. Enable file URL access and disable the Greasy Fork-installed copy; future pulls usually only need `git pull --ff-only origin main` and a page reload unless metadata/resources changed.
 - Settings migration test: `node tests/settings-migration/test-settings-migration.js`
 - Settings semantics test: `node tests/test-settings-semantics-module.js`
 - Core Business Data module test: `node tests/test-core-business-data-module.js`

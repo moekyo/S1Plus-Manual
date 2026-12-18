@@ -16,11 +16,17 @@
 
 ### 本地开发
 
+其他设备切到 `main` 本地加载：
+
 ```bash
+git fetch origin
+git checkout main
+git pull --ff-only origin main
+npm install
 node scripts/generate-local-loader.mjs
 ```
 
-会生成 `S1Plus-Local-Mac.user.js` / `S1Plus-Local-Windows.user.js`（已被 Git 忽略）。在脚本管理器中安装生成的 Loader，并开启“允许访问文件网址”；脚本元数据或资源变化后，重新运行生成命令并重装 Loader。更多说明见 [DEVELOPMENT.md](DEVELOPMENT.md)。
+会生成 `S1Plus-Local-Mac.user.js` / `S1Plus-Local-Windows.user.js`（已被 Git 忽略）。在脚本管理器中安装生成的 Loader，开启“允许访问文件网址”，并停用 Greasy Fork 安装的版本，避免双实例；脚本元数据或资源变化后重新运行生成命令并重装 Loader。以后拉新代码通常只需 `git pull --ff-only origin main` 并刷新论坛页面。更多说明见 [DEVELOPMENT.md](DEVELOPMENT.md)。
 
 ## 快速上手
 
@@ -104,10 +110,9 @@ node scripts/generate-local-loader.mjs
   for t in tests/test-*.js tests/check-*.js tests/settings-migration/test-*.js; do node "$t"; done
   ```
 
-- 发布源码由 `release` 分支承载（非压缩可读源码，仅将调试快入口开关 `S1P_DEBUG_ENTRY_QUICK_ACCESS` 翻为 `false`）；UI 库 `S1Plus-UI.lib.js` 作为 Greasy Fork Library 独立发布，由主脚本 `@require` 固定版本引用。发布流程见 [DEVELOPMENT.md](DEVELOPMENT.md) 与 `.agents/skills/`。
+- 发布源码由 `release` 分支承载（非压缩可读源码，仅将调试快入口开关 `S1P_DEBUG_ENTRY_QUICK_ACCESS` 翻为 `false`）；UI 库 `S1Plus-UI.lib.js` 由 `library-release` 分支自动发布到 Greasy Fork Library（`scripts/publish-release-lib.sh`，等待新版本上线并回填不可变 `@require`），主脚本再通过 `scripts/publish-release-source.sh` 推送 `release` 发布。发布流程见 [DEVELOPMENT.md](DEVELOPMENT.md) 与 `.agents/skills/`。
 
-> `@require` 里的 `<LIB_ID>` 填好之前，`main` 分支的 `S1Plus.js` 不能直接安装（会拉不到 UI 库）。
-> 本地开发请用 `S1Plus-Local-*.user.js`（自带 `file://` 的 `@require`）。
+> `main` 根目录产物已固定引用真实 UI Library 版本；本地开发请用 `S1Plus-Local-*.user.js`（自带 `file://` 的 `@require`）。
 
 ## 常见问题
 

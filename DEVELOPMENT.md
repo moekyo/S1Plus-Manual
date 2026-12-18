@@ -29,11 +29,22 @@ node scripts/generate-local-loader.mjs
 
 生成器会自动识别 macOS 或 Windows，并根据生成器所在仓库的位置计算 `S1Plus.js`、`S1Plus.css` 和 `S1Plus-static-data.json` 的 `file:` URL。生成的 `S1Plus-Local-Mac.user.js` 或 `S1Plus-Local-Windows.user.js` 已加入 `.gitignore`，不会把用户名和本机路径提交到公开仓库。
 
+其他设备切换到 `main` 本地开发：
+
+```bash
+git fetch origin
+git checkout main
+git pull --ff-only origin main
+npm install
+node scripts/generate-local-loader.mjs
+```
+
 注意事项：
 
 - 关闭线上正式脚本，避免双实例冲突
 - 在 Chrome/Edge 的扩展详情中开启“允许访问文件网址（Allow access to file URLs）”
 - 生成器会从主脚本同步 `@match`、`@grant`、`@connect` 和 `@run-at`，并固定映射两个本地 `@resource`
+- 后续拉新代码通常只需 `git pull --ff-only origin main` 并刷新论坛页面
 - 主脚本元数据或外部资源发生变化后，重新运行生成命令，并在脚本管理器中重新安装生成的 Loader
 
 ### 2.3 迁移回归校验（建议每次改设置迁移后执行）
