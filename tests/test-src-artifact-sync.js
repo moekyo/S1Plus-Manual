@@ -72,16 +72,24 @@ const pkgJson = JSON.parse(fs.readFileSync(path.join(repoRoot, "package.json"), 
 
 const mainHeaderVersion = mainHeader.match(/^\/\/ @version\s+(\S+)/m)?.[1];
 const uiLibHeaderVersion = uiLibHeader.match(/^\/\/ @version\s+(\S+)/m)?.[1];
-const requireMatch = mainHeader.match(/^\/\/ @require\s+\S+\/(\d+\.\d+\.\d+)\/([A-Za-z0-9._-]+\.js)\s*$/m);
+const requireMatch = mainHeader.match(/^\/\/ @require\s+https:\/\/update\.greasyfork\.org\/scripts\/\d+\/(\d+(?:\.\d+)*)\/((?:[A-Za-z0-9._-]|%[0-9A-Fa-f]{2})+\.js)\s*$/m);
 const requireVersion = requireMatch?.[1];
-const requireFile = requireMatch?.[2];
+const requireFile = requireMatch?.[2]
+  ? decodeURIComponent(requireMatch[2])
+  : undefined;
 const scriptVersion = mainEntry.match(/const SCRIPT_VERSION = "([^"]+)";/)?.[1];
 const scriptReleaseDate = mainEntry.match(/const SCRIPT_RELEASE_DATE = "([^"]+)";/)?.[1];
 
 assert.ok(mainHeaderVersion, "src/main/header.txt missing @version");
 assert.equal(uiLibHeaderVersion, mainHeaderVersion, "src/ui-lib/header.txt @version must match src/main/header.txt");
-assert.equal(requireVersion, mainHeaderVersion, "src/main/header.txt @require version must match @version");
-assert.equal(requireFile, "S1Plus-UI.lib.js", "src/main/header.txt @require must target S1Plus-UI.lib.js");
+assert.ok(requireVersion, "src/main/header.txt @require must pin a Greasy Fork version segment");
+if (/^\d+\.\d+\.\d+$/.test(requireVersion)) {
+  assert.equal(requireVersion, mainHeaderVersion, "src/main/header.txt @require semver must match @version");
+}
+assert.ok(
+  requireFile === "S1Plus-UI.lib.js" || requireFile === "S1Plus UI Library.js",
+  "src/main/header.txt @require must target the S1Plus UI Library"
+);
 assert.equal(scriptVersion, mainHeaderVersion, "src/main/index.js SCRIPT_VERSION must match @version");
 assert.match(scriptReleaseDate || "", /^\d{4}-\d{2}-\d{2}$/, "src/main/index.js SCRIPT_RELEASE_DATE must be YYYY-MM-DD");
 assert.equal(pkgJson.version, mainHeaderVersion, "package.json version must match @version");

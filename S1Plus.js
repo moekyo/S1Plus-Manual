@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         S1 Plus - Stage1st 体验增强套件
 // @namespace    http://tampermonkey.net/
-// @version      7.2.6
+// @version      7.3.0
 // @description  为Stage1st论坛提供帖子/用户/楼层屏蔽、导航栏自定义、自动签到、阅读进度跟踪、回复收藏、远程同步等多种功能，全方位优化你的论坛体验。
 // @author       moekyo
 // @match        https://stage1st.com/2b/*
 // @resource     s1p-base-css https://raw.githubusercontent.com/moekyo/S1Plus-Manual/3e06c092eadc10976995b5db6da2ed813147f1d6/S1Plus.css
 // @resource     s1p-static-data https://raw.githubusercontent.com/moekyo/S1Plus-Manual/a9365b2665d0487ac55a796ad70de5c8783f9051/S1Plus-static-data.json
-// @require      https://update.greasyfork.org/scripts/<LIB_ID>/7.2.6/S1Plus-UI.lib.js
+// @require      https://update.greasyfork.org/scripts/611607/2038732/S1Plus%20UI%20Library.js
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        GM_getResourceText
@@ -14432,8 +14432,8 @@
     };
   };
 
-  const SCRIPT_VERSION = "7.2.6";
-  const SCRIPT_RELEASE_DATE = "2026-12-02";
+  const SCRIPT_VERSION = "7.3.0";
+  const SCRIPT_RELEASE_DATE = "2026-12-18";
   // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区，一次点击即可打开；
   // 发布产物由 scripts/build-release-artifact.js 把这里翻成 false，回落到原来的
   // 「页脚悬停 5 秒出现小圆点，再点击」入口。
@@ -43574,8 +43574,10 @@
     // [OPTIMIZED] 优化HTML结构以改善文本布局和换行
     const bodyHtml = `
     <p>已更新至 v${SCRIPT_VERSION}！</p>
-    <p><strong>图片加载提示更清晰</strong>：弱网下帖子图片加载时，原来那个发糊的小转圈换成矢量图标，高分辨率屏幕上也依旧锐利。</p>
-    <p><strong>「默认隐藏帖子图片」更稳</strong>：修复图片加载完成时论坛可能误删「显示图片」按钮、并把加载提示留在页面上的问题。</p>
+    <p><strong>新标签页标题更稳定</strong>：从后台打开、中键或右键新建帖子标签页时，不再被重置成「Stage1st」；站点或其他脚本改写标题后会自动恢复正确的帖子标题。</p>
+    <p><strong>搜索栏支持按作者搜索</strong>：新增「作者」类型选项，可直接搜索某位用户发表的主题。</p>
+    <p><strong>新增「还原屏蔽内容」</strong>：登录 App 账号后，可通过 App / 移动版接口尝试读取被屏蔽楼层和无法正常打开的帖子。</p>
+    <p><strong>界面与兼容性优化</strong>：图片懒加载占位环缩小到 18px；同域人机验证页不再注入样式或改写标题；导航栏同步控件跟随最新 S1 NUX 对齐。</p>
   `;
 
     const buttons = [

@@ -1,11 +1,22 @@
 ## [Unreleased]
 
+---
+
+## [v7.3.0] - 2026-12-18
+
+### ✨ 新增功能
+
+- **搜索栏支持按作者搜索主题**：搜索栏的类型菜单新增「作者」选项，点击后可按用户名搜索该用户发表的主题；不会改变原论坛搜索类型，关闭「通用设置」时会移除该选项并还原原搜索类型。
+- **新增「还原屏蔽内容」**：完成 App 登录后，可通过 App API（失败时回退移动版 API）尝试读取被屏蔽楼层或无法正常打开的帖子；关闭后保持页面原样和原隐藏状态，未登录、登录过期或解析失败时不会破坏原隐藏状态。
+
 ### 🎨 优化与重构
 
 - **帖子图片加载环缩小到 18px**：原来的 26px 双箭头环在正文里偏抢眼（占位框大时尤其明显），现在改为 18px，与论坛原本 16px 位图 `loading.gif` 的观感对齐；小图占位框内仍会被 `max-width/max-height: 100%` 夹在框里，旋转、停转与隐藏图片时的免显示行为都不变。
+- **导航栏同步控件跟随最新 S1 NUX 对齐**：调整同步按钮与状态区域样式，使顶部导航栏的同步控件与最新 S1 NUX 布局保持一致。
 
 ### 🐛 问题修复
 
+- **后台/新标签页帖子标题不再被重置为「Stage1st」**：修复从后台打开、中键或右键新建帖子标签页时，标题在加载完成后变成站点通用名的问题；S1 Plus 会保护已确认的标题基底，从帖子 DOM 恢复版块名，并在站点或其他脚本改写标题后自动重新应用正确标题，兼容外部计数前缀、同步状态前缀与后台标签页。
 - **同域人机验证页不再注入副作用**：论坛同域会出现独立的滑动验证页（非 Discuz 页面）。S1Plus 现在在所有副作用之前识别并退出，避免样式注入、标题改写与同步逻辑干扰验证交互；真实论坛页（含内嵌验证的发帖页/登录页）通过 `body#nv_*` / `#hd` / `#wp` 外壳判定保持正常运行。
 
 ### ✅ 真机验证
@@ -14,8 +25,9 @@
 
 ### 📦 发布链路与合规
 
-- **拆出非压缩 UI Library 并停用 minify 发布**：将 `UI 创建` 拆为独立 Greasy Fork Library `S1Plus-UI.lib.js`（约 53.7 万字符），主脚本 `S1Plus.js` 降至约 167.8 万字符，两者均保持可读非压缩源码并低于 2,097,152 字符上限；主脚本通过固定版本 `@require` 引入 UI 库（库/主脚本/`@require` 三方 `@version` 统一），正式支持 Tampermonkey 与 Violentmonkey ≥ 2.21。
+- **拆出非压缩 UI Library 并停用 minify 发布**：将 `UI 创建` 拆为独立 Greasy Fork Library `S1Plus-UI.lib.js`（约 97 万字符），主脚本 `S1Plus.js` 约 149 万字符，两者均保持可读非压缩源码并低于 2,097,152 字符上限；主脚本通过固定版本 `@require` 引入 UI 库（库/主脚本/`@require` 三方 `@version` 统一），正式支持 Tampermonkey 与 Violentmonkey ≥ 2.21。
 - **发布脚本与硬护栏切换**：移除 `terser` 压缩构建（`build-release-artifact.js` / `publish-release-min.sh`）与 `release-min` 流程，改由 `scripts/build-release-source.js` 单点翻转 `S1P_DEBUG_ENTRY_QUICK_ACCESS = false` 输出可读的 `dist/S1Plus.release.js`，经 `scripts/check-release-artifact.js` 与 `tests/test-release-artifact-size.js` 校验后由 `scripts/publish-release-source.sh` 推至 `release` 分支。
+- **UI Library 改由独立分支自动发布**：`S1Plus-UI.lib.js` 通过 `scripts/publish-release-lib.sh` 推送到 `library-release` 分支触发 Greasy Fork Library 同步；脚本会等待 Library 新版本上线、把返回的不可变 `code_url` 自动回填到主脚本 `@require` 并重建。
 
 ---
 

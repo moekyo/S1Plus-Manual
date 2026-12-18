@@ -59,7 +59,10 @@ Run this workflow when the user gives a target version (for example `6.4.0`).
 9. Report completion.
    - Summarize changed files, commit hash, and tag.
    - Ask whether to push with `git push` and `git push --tags`.
-   - Publishing `S1Plus-UI.lib.js` to Greasy Fork Library, pushing the `release` branch via `scripts/publish-release-source.sh`, and creating the GitHub Release are owned by `userscript-release`. A pushed tag alone does not update the Releases page.
+   - Publishing `S1Plus-UI.lib.js` to Greasy Fork Library via
+     `scripts/publish-release-lib.sh` (`library-release` branch), pushing the
+     `release` branch via `scripts/publish-release-source.sh`, and creating the
+     GitHub Release are owned by `userscript-release`. A pushed tag alone does not update the Releases page.
 
 ## Guardrails
 

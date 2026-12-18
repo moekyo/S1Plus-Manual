@@ -7,9 +7,10 @@
 
 ## Current Readable-Source Publishing Flow
 
-1. `S1Plus-UI.lib.js` is published as a non-minified Greasy Fork Library and
-   referenced from `S1Plus.js` via a version-pinned `@require`:
-   `https://update.greasyfork.org/scripts/<LIB_ID>/<version>/S1Plus-UI.lib.js`.
+1. `S1Plus-UI.lib.js` is published as a non-minified Greasy Fork Library from the
+   `library-release` branch (`scripts/publish-release-lib.sh`), then referenced
+   from `S1Plus.js` via the immutable Greasy Fork `code_url` returned by the
+   Library JSON API (`https://update.greasyfork.org/scripts/<LIB_ID>/<version_id>/S1Plus%20UI%20Library.js`).
 2. `scripts/build-release-source.js` copies `S1Plus.js` with only a single-point
    replacement (`S1P_DEBUG_ENTRY_QUICK_ACCESS = true` → `false`) to
    `dist/S1Plus.release.js` (non-minified, `lines >= 1000`, `maxLineLen <= 2000`).

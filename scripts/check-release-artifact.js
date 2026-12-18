@@ -197,7 +197,7 @@ if (requireUrls.length === 0) {
   fail("main script metadata must include @require for S1Plus-UI.lib.js");
 }
 const GREASY_FORK_PINNED_LIB_RE =
-  /^https:\/\/update\.greasyfork\.org\/scripts\/(\d+)\/(\d+\.\d+\.\d+)\/([A-Za-z0-9._-]+\.js)$/;
+  /^https:\/\/update\.greasyfork\.org\/scripts\/(\d+)\/(\d+(?:\.\d+)*)\/((?:[A-Za-z0-9._-]|%[0-9A-Fa-f]{2})+\.js)$/;
 let matchedUiLibRequire = false;
 for (const url of requireUrls) {
   if (url.includes("<LIB_ID>")) {
@@ -208,10 +208,16 @@ for (const url of requireUrls) {
     fail(`@require URL is not an allowed pinned Greasy Fork library URL: ${url}`);
   }
   const reqVersion = m[2];
-  if (reqVersion !== sourceVersion) {
+  if (/^\d+\.\d+\.\d+$/.test(reqVersion) && reqVersion !== sourceVersion) {
     fail(`@require version mismatch: main ${sourceVersion}, @require ${reqVersion} (${url})`);
   }
-  if (m[3] === "S1Plus-UI.lib.js") {
+  let reqName = "";
+  try {
+    reqName = decodeURIComponent(m[3]);
+  } catch (error) {
+    fail(`@require URL contains invalid percent-encoding: ${url}`);
+  }
+  if (reqName === "S1Plus-UI.lib.js" || reqName === "S1Plus UI Library.js") {
     matchedUiLibRequire = true;
   }
 }

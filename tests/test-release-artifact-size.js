@@ -70,7 +70,7 @@ assert.ok(requireMatches.length >= 1, "S1Plus.js 应通过 @require 引入 UI Li
 // 日常门禁允许 <LIB_ID> 占位符（Library 条目尚未创建时），发布门禁
 // scripts/check-release-artifact.js 会硬拦截占位符；不要在此处改成硬失败。
 const GREASY_FORK_PINNED_REQUIRE_RE =
-  /^https:\/\/update\.greasyfork\.org\/scripts\/(?:\d+|<LIB_ID>)\/\d+(?:\.\d+)*\/[A-Za-z0-9._-]+\.js$/;
+  /^https:\/\/update\.greasyfork\.org\/scripts\/(?:\d+|<LIB_ID>)\/\d+(?:\.\d+)*\/(?:[A-Za-z0-9._-]|%[0-9A-Fa-f]{2})+\.js$/;
 for (const match of requireMatches) {
   const url = match[1];
   assert.match(

@@ -31,16 +31,20 @@ it.
   `package.json`, then run `npm run build && npm run build:check` — never hand-edit the
   generated root files.
 - **Publish order is strict**: `S1Plus-UI.lib.js` @version `X.Y.Z` MUST be published
-  to Greasy Fork Library **before** `S1Plus.js` `X.Y.Z` (whose `@require` pins
-  `.../scripts/<LIB_ID>/X.Y.Z/S1Plus-UI.lib.js`).
+  to Greasy Fork Library **before** `S1Plus.js` `X.Y.Z`. The Library is published
+  automatically by pushing `S1Plus-UI.lib.js` to the `library-release` branch
+  (`scripts/publish-release-lib.sh`), then Greasy Fork returns an immutable
+  `code_url` with its numeric version id and that URL is pinned in `S1Plus.js`
+  `@require` before the main script is published.
 - **Four-way version lock**: `S1Plus-UI.lib.js` `@version` === `S1Plus.js` `@version`
   === `@require` pin version in `S1Plus.js` === `package.json` `version` (plus
   `SCRIPT_VERSION` in `src/main/index.js`).
 - Greasy Fork matches a push by ref: it builds
   `https://raw.githubusercontent.com/moekyo/S1Plus-Manual/<ref>/S1Plus.js` and
   compares that against the script's `sync_identifier`
-  (`.../release/S1Plus.js`). A `main` push cannot publish; a tag push never
-  matches.
+  (`.../release/S1Plus.js`). The Library follows the same rule on
+  `.../library-release/S1Plus-UI.lib.js`. A `main` push cannot publish; a tag
+  push never matches.
 - `@version` must increase every release. The webhook saves with
   `do_lenient_saving`, which bypasses Greasy Fork's version guard: nothing warns
   you, and Tampermonkey users simply never receive the update.
@@ -54,8 +58,12 @@ it.
 1. Greasy Fork main script → Source Syncing → `sync_identifier` =
    `https://raw.githubusercontent.com/moekyo/S1Plus-Manual/release/S1Plus.js`,
    type `Manual`, saved.
-2. Greasy Fork UI Library (`S1Plus-UI.lib.js`) has its own numeric `<LIB_ID>`
-   pinned in `S1Plus.js` `@require` (never leave `<LIB_ID>` placeholder in a release).
+2. Greasy Fork UI Library (`S1Plus-UI.lib.js`) → Source Syncing →
+   `sync_identifier` =
+   `https://raw.githubusercontent.com/moekyo/S1Plus-Manual/library-release/S1Plus-UI.lib.js`,
+   with the GitHub webhook enabled. Its numeric ID (`611607`) and immutable
+   version URL are pinned in `S1Plus.js` `@require` (never leave `<LIB_ID>`
+   placeholder in a release).
 
 ## Workflow
 
@@ -114,13 +122,22 @@ it.
    then `git push origin vX.Y.Z`. Neither publishes.
 
 7. Publish Library first, then main script (after the user confirms):
-   - Publish/sync `S1Plus-UI.lib.js` `vX.Y.Z` on Greasy Fork Library (`<LIB_ID>`)
-     and verify `https://update.greasyfork.org/scripts/<LIB_ID>/X.Y.Z/S1Plus-UI.lib.js`
-     is live.
-   - Build and push `release` branch:
+   - Bump both headers/package and `npm run build` first. Publish the Library by
+     pushing the linear `library-release` branch; the script waits for Greasy Fork
+     JSON to report `vX.Y.Z`, pins the returned immutable `code_url` into
+     `src/main/header.txt`, and rebuilds:
+     ```bash
+     scripts/publish-release-lib.sh --version X.Y.Z --dry-run
+     scripts/publish-release-lib.sh --version X.Y.Z
+     ```
+     If the branch push already happened, recover the pin with
+     `scripts/publish-release-lib.sh --version X.Y.Z --resolve-only`.
+   - Run final gates after the `@require` pin is updated, then build and push
+     `release` branch:
      ```bash
      node scripts/build-release-source.js
      node scripts/check-release-artifact.js
+     node scripts/check-release-artifact.js --source dist/S1Plus.release.js
      scripts/publish-release-source.sh --version X.Y.Z
      ```
      A dry run is available with `--dry-run`.

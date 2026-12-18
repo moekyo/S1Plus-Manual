@@ -768,7 +768,7 @@ sequenceDiagram
 3. 更新 `CHANGELOG.md`
 4. 运行全量测试与发布校验（`node scripts/build-release-source.js && node scripts/check-release-artifact.js`）
 5. 更新 `README.md` 与本开发文档（若行为变更）
-6. 先发布 `S1Plus-UI.lib.js` 到 Greasy Fork Library，再通过 `scripts/publish-release-source.sh --version X.Y.Z` 推送 `release` 分支发布主脚本
+6. 推送 `library-release` 分支自动发布 `S1Plus-UI.lib.js` 到 Greasy Fork Library（`scripts/publish-release-lib.sh --version X.Y.Z` 会自动等待新版本、把返回的固定版本 URL 写回 `src/main/header.txt` 并重建），再通过 `scripts/publish-release-source.sh --version X.Y.Z` 推送 `release` 分支发布主脚本
 
 ## 10. 常见坑位
 
