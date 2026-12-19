@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         S1 Plus - Stage1st 体验增强套件
 // @namespace    http://tampermonkey.net/
-// @version      7.3.0
+// @version      7.3.1
 // @description  为Stage1st论坛提供帖子/用户/楼层屏蔽、导航栏自定义、自动签到、阅读进度跟踪、回复收藏、远程同步等多种功能，全方位优化你的论坛体验。
 // @author       moekyo
 // @match        https://stage1st.com/2b/*
-// @resource     s1p-base-css https://raw.githubusercontent.com/moekyo/S1Plus-Manual/3e06c092eadc10976995b5db6da2ed813147f1d6/S1Plus.css
+// @resource     s1p-base-css https://raw.githubusercontent.com/moekyo/S1Plus-Manual/3260cd2e83248e08d43ca594c02d0f5f45e73a9c/S1Plus.css
 // @resource     s1p-static-data https://raw.githubusercontent.com/moekyo/S1Plus-Manual/a9365b2665d0487ac55a796ad70de5c8783f9051/S1Plus-static-data.json
-// @require      https://update.greasyfork.org/scripts/611607/2038732/S1Plus%20UI%20Library.js
+// @require      https://update.greasyfork.org/scripts/611607/2039652/S1Plus%20UI%20Library.js
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        GM_getResourceText
@@ -4989,6 +4989,54 @@
     return postWrap;
   };
 
+  const createRevealedPostContent = ({
+    doc,
+    contentCell,
+    pid,
+    sanitized,
+    baseUrl,
+  }) => {
+    const container = doc.createElement("div");
+    container.className = S1P_THREAD_API_REVEALED_CLASS;
+    container.setAttribute("data-s1p-thread-api-revealed", "true");
+    const isTableCell =
+      /^(?:TD|TH)$/i.test(String(contentCell?.tagName || ""));
+    let contentRoot = container;
+    if (isTableCell) {
+      contentCell.classList?.add?.("t_f");
+      if (pid && !contentCell.id) {
+        contentCell.id = `postmessage_${pid}`;
+      }
+      container.innerHTML = String(sanitized);
+    } else {
+      // 部分屏蔽楼层没有正常的 td.t_f/t_fsz 结构，补成与普通楼层一致的正文 DOM，
+      // 让论坛样式和 S1 Plus 的正文相关功能（图片、补链、收藏预览等）都能按 td.t_f 复用。
+      container.className = `${S1P_THREAD_API_REVEALED_CLASS} t_fsz`;
+      const contentTable = doc.createElement("table");
+      contentTable.className = "t_f";
+      contentTable.setAttribute("cellspacing", "0");
+      contentTable.setAttribute("cellpadding", "0");
+      const contentTbody = doc.createElement("tbody");
+      const contentTr = doc.createElement("tr");
+      const contentTd = doc.createElement("td");
+      contentTd.className = "t_f";
+      if (pid) {
+        contentTd.id = `postmessage_${pid}`;
+      }
+      contentTd.innerHTML = String(sanitized);
+      contentTr.appendChild(contentTd);
+      contentTbody.appendChild(contentTr);
+      contentTable.appendChild(contentTbody);
+      container.appendChild(contentTable);
+      contentRoot = contentTd;
+    }
+    postProcessSanitizedContent(contentRoot, baseUrl);
+    if (!hasMeaningfulThreadApiElement(contentRoot, sanitized)) {
+      return null;
+    }
+    return { container, contentRoot };
+  };
+
   const getVisiblePagerNumbers = (currentPage, totalPages) => {
     const total = Math.max(1, Number(totalPages) || 1);
     const current = clampPageNumber(currentPage, total);
@@ -5063,6 +5111,7 @@
     showMessage,
     getSettings,
     setSanitizedIconHtml,
+    refreshPostTables = null,
     getDocument = () => (typeof document !== "undefined" ? document : null),
     getLocation = () => (typeof window !== "undefined" ? window.location : null),
     getStorage = () => {
@@ -5114,6 +5163,8 @@
         showMessageFn: overrides.showMessageFn || showMessage,
         setSanitizedIconHtml:
           overrides.setSanitizedIconHtml || setSanitizedIconHtml,
+        refreshPostTables:
+          overrides.refreshPostTables || refreshPostTables,
       };
     };
 
@@ -5950,6 +6001,7 @@
         sanitizeHtml,
         showMessageFn,
         setSanitizedIconHtml: setIconHtml,
+        refreshPostTables: refreshPostTablesFn,
       } = resolveDependencies(overrides);
 
       if (!isThreadApiFeatureEnabled(settings)) {
@@ -6119,6 +6171,7 @@
           locationLike?.href || "https://stage1st.com/2b/"
         );
         let revealedCount = 0;
+        const revealedPostTables = [];
         candidates.forEach((candidate) => {
           const post = postsByPid.get(candidate.pid);
           if (!post) {
@@ -6156,16 +6209,17 @@
           }
 
           try {
-            const container = doc.createElement("div");
-            container.className = S1P_THREAD_API_REVEALED_CLASS;
-            container.setAttribute("data-s1p-thread-api-revealed", "true");
-            container.innerHTML = String(sanitized);
-            postProcessSanitizedContent(container, baseUrl);
-            if (
-              !hasMeaningfulThreadApiElement(container, sanitized)
-            ) {
+            const revealedContent = createRevealedPostContent({
+              doc,
+              contentCell: candidate.contentCell,
+              pid: candidate.pid,
+              sanitized,
+              baseUrl,
+            });
+            if (!revealedContent) {
               return;
             }
+            const { container } = revealedContent;
 
             const originalNodes = Array.from(
               candidate.contentCell.childNodes ||
@@ -6219,11 +6273,18 @@
               revealedContainer: container,
               pid: candidate.pid,
             });
+            revealedPostTables.push(candidate.postTable);
             revealedCount += 1;
           } catch (_) {
             // 单楼解析或渲染失败时保持原楼层隐藏状态。
           }
         });
+
+        if (revealedPostTables.length > 0) {
+          try {
+            refreshPostTablesFn?.(revealedPostTables);
+          } catch (_) {}
+        }
 
         if (revealedCount > 0) {
           clearNotice(doc);
@@ -14432,8 +14493,8 @@
     };
   };
 
-  const SCRIPT_VERSION = "7.3.0";
-  const SCRIPT_RELEASE_DATE = "2026-12-18";
+  const SCRIPT_VERSION = "7.3.1";
+  const SCRIPT_RELEASE_DATE = "2026-12-19";
   // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区，一次点击即可打开；
   // 发布产物由 scripts/build-release-artifact.js 把这里翻成 false，回落到原来的
   // 「页脚悬停 5 秒出现小圆点，再点击」入口。
@@ -43574,10 +43635,8 @@
     // [OPTIMIZED] 优化HTML结构以改善文本布局和换行
     const bodyHtml = `
     <p>已更新至 v${SCRIPT_VERSION}！</p>
-    <p><strong>新标签页标题更稳定</strong>：从后台打开、中键或右键新建帖子标签页时，不再被重置成「Stage1st」；站点或其他脚本改写标题后会自动恢复正确的帖子标题。</p>
-    <p><strong>搜索栏支持按作者搜索</strong>：新增「作者」类型选项，可直接搜索某位用户发表的主题。</p>
-    <p><strong>新增「还原屏蔽内容」</strong>：登录 App 账号后，可通过 App / 移动版接口尝试读取被屏蔽楼层和无法正常打开的帖子。</p>
-    <p><strong>界面与兼容性优化</strong>：图片懒加载占位环缩小到 18px；同域人机验证页不再注入样式或改写标题；导航栏同步控件跟随最新 S1 NUX 对齐。</p>
+    <p><strong>优化封禁用户还原内容的展示</strong>：还原后的楼层现在与普通楼层保持一致，文本样式、链接和图片等显示更自然。</p>
+    <p><strong>修复一些问题</strong>：同时修复了还原楼层在功能复用和批量显示时的相关问题，使用体验更稳定。</p>
   `;
 
     const buttons = [
@@ -43803,12 +43862,27 @@
       notificationScopes: OBSERVER_INCREMENTAL_NOTIFICATION_SCOPE_LIMIT,
     },
   });
+  const refreshThreadApiPostTables = (postTables) => {
+    const connectedTables = (Array.isArray(postTables) ? postTables : []).filter(
+      (postTable) => postTable instanceof Element && postTable.isConnected
+    );
+    if (connectedTables.length === 0) {
+      return;
+    }
+    s1pPageEnhancementProjection.project({
+      type: "mutation",
+      settings: getSettings(),
+      refresh: { posts: true, quotes: true },
+      scopes: { postTables: connectedTables },
+    });
+  };
   const s1pThreadApiFallback = createThreadApiFallbackModule({
     sanitizeHtmlFragment,
     createAdvancedConfirmationModal,
     showMessage,
     getSettings,
     setSanitizedIconHtml,
+    refreshPostTables: refreshThreadApiPostTables,
   });
   /*__S1P_TEST_HOOK_24__*/
   /*__S1P_TEST_HOOK_23__*/
