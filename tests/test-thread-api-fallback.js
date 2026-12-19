@@ -1283,6 +1283,7 @@ const run = async () => {
     .getElementById("pid69739281")
     .querySelector(".s1p-thread-api-revealed");
   assert.ok(revealedContainer);
+  assert.equal(revealedContainer.classList.contains("t_fsz"), false);
   assert.match(revealedContainer.innerHTML, /首楼内容/);
   assert.equal(/<script/i.test(revealedContainer.innerHTML), false);
   const lockedBadge = locked.doc
@@ -2822,6 +2823,7 @@ const run = async () => {
   pctPostlist.appendChild(pctTable);
   pctWp.appendChild(pctPostlist);
   pctDoc.body.appendChild(pctWp);
+  const refreshedPostTables = [];
   const pctResult = await s1pThreadApiFallback.revealBlockedPosts({
     settingsSnapshot: { enableGeneralSettings: true },
     doc: pctDoc,
@@ -2830,9 +2832,16 @@ const run = async () => {
     fetchImpl: createFakeFetch(),
     sanitizeHtml: createSafeSanitizer(),
     setSanitizedIconHtml: () => {},
+    refreshPostTables: (postTables) => refreshedPostTables.push(...postTables),
   });
   assert.equal(pctResult.status, "revealed");
-  assert.ok(pcb.querySelector(".s1p-thread-api-revealed"));
+  const pcbRevealed = pcb.querySelector(".s1p-thread-api-revealed");
+  assert.ok(pcbRevealed);
+  assert.deepEqual(refreshedPostTables, [pctTable]);
+  assert.ok(pcbRevealed.classList.contains("t_fsz"));
+  const pcbTd = pcbRevealed.querySelector("td.t_f");
+  assert.ok(pcbTd);
+  assert.equal(pcbTd.id, "postmessage_69739281");
   assert.equal(pcb.querySelector(".locked"), null);
   assert.ok(pctTable.querySelector(".s1p-thread-api-badge"));
   const pctRestore = await s1pThreadApiFallback.revealBlockedPosts({

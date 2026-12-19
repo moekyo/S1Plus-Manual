@@ -29457,12 +29457,27 @@ const s1pPageEnhancementProjection = s1pCreatePageEnhancementProjection({
     notificationScopes: OBSERVER_INCREMENTAL_NOTIFICATION_SCOPE_LIMIT,
   },
 });
+const refreshThreadApiPostTables = (postTables) => {
+  const connectedTables = (Array.isArray(postTables) ? postTables : []).filter(
+    (postTable) => postTable instanceof Element && postTable.isConnected
+  );
+  if (connectedTables.length === 0) {
+    return;
+  }
+  s1pPageEnhancementProjection.project({
+    type: "mutation",
+    settings: getSettings(),
+    refresh: { posts: true, quotes: true },
+    scopes: { postTables: connectedTables },
+  });
+};
 const s1pThreadApiFallback = createThreadApiFallbackModule({
   sanitizeHtmlFragment,
   createAdvancedConfirmationModal,
   showMessage,
   getSettings,
   setSanitizedIconHtml,
+  refreshPostTables: refreshThreadApiPostTables,
 });
 /*__S1P_TEST_HOOK_24__*/
 /*__S1P_TEST_HOOK_23__*/

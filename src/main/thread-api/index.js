@@ -1124,6 +1124,54 @@ const renderThreadApiPost = ({
   return postWrap;
 };
 
+const createRevealedPostContent = ({
+  doc,
+  contentCell,
+  pid,
+  sanitized,
+  baseUrl,
+}) => {
+  const container = doc.createElement("div");
+  container.className = S1P_THREAD_API_REVEALED_CLASS;
+  container.setAttribute("data-s1p-thread-api-revealed", "true");
+  const isTableCell =
+    /^(?:TD|TH)$/i.test(String(contentCell?.tagName || ""));
+  let contentRoot = container;
+  if (isTableCell) {
+    contentCell.classList?.add?.("t_f");
+    if (pid && !contentCell.id) {
+      contentCell.id = `postmessage_${pid}`;
+    }
+    container.innerHTML = String(sanitized);
+  } else {
+    // 部分屏蔽楼层没有正常的 td.t_f/t_fsz 结构，补成与普通楼层一致的正文 DOM，
+    // 让论坛样式和 S1 Plus 的正文相关功能（图片、补链、收藏预览等）都能按 td.t_f 复用。
+    container.className = `${S1P_THREAD_API_REVEALED_CLASS} t_fsz`;
+    const contentTable = doc.createElement("table");
+    contentTable.className = "t_f";
+    contentTable.setAttribute("cellspacing", "0");
+    contentTable.setAttribute("cellpadding", "0");
+    const contentTbody = doc.createElement("tbody");
+    const contentTr = doc.createElement("tr");
+    const contentTd = doc.createElement("td");
+    contentTd.className = "t_f";
+    if (pid) {
+      contentTd.id = `postmessage_${pid}`;
+    }
+    contentTd.innerHTML = String(sanitized);
+    contentTr.appendChild(contentTd);
+    contentTbody.appendChild(contentTr);
+    contentTable.appendChild(contentTbody);
+    container.appendChild(contentTable);
+    contentRoot = contentTd;
+  }
+  postProcessSanitizedContent(contentRoot, baseUrl);
+  if (!hasMeaningfulThreadApiElement(contentRoot, sanitized)) {
+    return null;
+  }
+  return { container, contentRoot };
+};
+
 const getVisiblePagerNumbers = (currentPage, totalPages) => {
   const total = Math.max(1, Number(totalPages) || 1);
   const current = clampPageNumber(currentPage, total);
@@ -1198,6 +1246,7 @@ export const createThreadApiFallbackModule = ({
   showMessage,
   getSettings,
   setSanitizedIconHtml,
+  refreshPostTables = null,
   getDocument = () => (typeof document !== "undefined" ? document : null),
   getLocation = () => (typeof window !== "undefined" ? window.location : null),
   getStorage = () => {
@@ -1249,6 +1298,8 @@ export const createThreadApiFallbackModule = ({
       showMessageFn: overrides.showMessageFn || showMessage,
       setSanitizedIconHtml:
         overrides.setSanitizedIconHtml || setSanitizedIconHtml,
+      refreshPostTables:
+        overrides.refreshPostTables || refreshPostTables,
     };
   };
 
@@ -2085,6 +2136,7 @@ export const createThreadApiFallbackModule = ({
       sanitizeHtml,
       showMessageFn,
       setSanitizedIconHtml: setIconHtml,
+      refreshPostTables: refreshPostTablesFn,
     } = resolveDependencies(overrides);
 
     if (!isThreadApiFeatureEnabled(settings)) {
@@ -2254,6 +2306,7 @@ export const createThreadApiFallbackModule = ({
         locationLike?.href || "https://stage1st.com/2b/"
       );
       let revealedCount = 0;
+      const revealedPostTables = [];
       candidates.forEach((candidate) => {
         const post = postsByPid.get(candidate.pid);
         if (!post) {
@@ -2291,16 +2344,17 @@ export const createThreadApiFallbackModule = ({
         }
 
         try {
-          const container = doc.createElement("div");
-          container.className = S1P_THREAD_API_REVEALED_CLASS;
-          container.setAttribute("data-s1p-thread-api-revealed", "true");
-          container.innerHTML = String(sanitized);
-          postProcessSanitizedContent(container, baseUrl);
-          if (
-            !hasMeaningfulThreadApiElement(container, sanitized)
-          ) {
+          const revealedContent = createRevealedPostContent({
+            doc,
+            contentCell: candidate.contentCell,
+            pid: candidate.pid,
+            sanitized,
+            baseUrl,
+          });
+          if (!revealedContent) {
             return;
           }
+          const { container } = revealedContent;
 
           const originalNodes = Array.from(
             candidate.contentCell.childNodes ||
@@ -2354,11 +2408,18 @@ export const createThreadApiFallbackModule = ({
             revealedContainer: container,
             pid: candidate.pid,
           });
+          revealedPostTables.push(candidate.postTable);
           revealedCount += 1;
         } catch (_) {
           // 单楼解析或渲染失败时保持原楼层隐藏状态。
         }
       });
+
+      if (revealedPostTables.length > 0) {
+        try {
+          refreshPostTablesFn?.(revealedPostTables);
+        } catch (_) {}
+      }
 
       if (revealedCount > 0) {
         clearNotice(doc);
