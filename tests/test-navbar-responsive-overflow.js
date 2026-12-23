@@ -331,6 +331,62 @@ assert.match(
   /\.s1p-nav-overflow > a:focus-visible[\s\S]*?background:\s*var\(--s1p-hover-overlay\) !important/,
   "“更多”入口应保留清晰的 focus-visible 状态。"
 );
+const readNavbarRuleBody = (ruleStart, message) => {
+  const start = navbarStyleBlock.indexOf(ruleStart);
+  assert.notEqual(start, -1, message);
+  const open = navbarStyleBlock.indexOf("{", start);
+  assert.notEqual(open, -1, message);
+  const close = navbarStyleBlock.indexOf("}", open);
+  assert.notEqual(close, -1, message);
+  assert.equal(
+    navbarStyleBlock.slice(start, open).includes("}"),
+    false,
+    `${message}（规则起始位置必须落在单个规则的选择器内）`
+  );
+  return navbarStyleBlock.slice(open + 1, close);
+};
+
+const overflowRuleBody = readNavbarRuleBody(
+  ".s1p-nav-overflow {",
+  "缺少“更多”入口 li 规则。"
+);
+assert.match(
+  overflowRuleBody,
+  /\bflex:\s*0 0 auto !important;/,
+  "“更多”入口在最终投影下不得被 flex 收缩。"
+);
+const customItemRuleBody = readNavbarRuleBody(
+  "#nv > ul > li.s1p-nav-custom-item {",
+  "缺少自定义导航项 flex 规则。"
+);
+assert.match(
+  customItemRuleBody,
+  /\bflex:\s*0 0 auto !important;/,
+  "自定义导航项在最终投影下不得被 flex 收缩，否则 li 与内部 a 宽度错位。"
+);
+const navAnchorRuleBody = readNavbarRuleBody(
+  "#nv > ul > li > a {",
+  "缺少导航项锚点覆盖规则。"
+);
+assert.match(
+  navAnchorRuleBody,
+  /\bwidth:\s*100% !important;/,
+  "导航锚点必须完整覆盖 li 宽度，使 hover 背景与激活背景同宽。"
+);
+assert.match(
+  navAnchorRuleBody,
+  /\bbox-sizing:\s*border-box !important;/,
+  "导航锚点必须使用 border-box，避免 NUX 的百分比宽度与内边距叠加出错。"
+);
+const activeHoverRuleBody = readNavbarRuleBody(
+  "#nv > ul > li.a > a:hover {",
+  "缺少激活项悬停规则。"
+);
+assert.match(
+  activeHoverRuleBody,
+  /\bbackground:\s*transparent !important;/,
+  "激活项悬停时不得在 li.a 背景上再叠加 a:hover 背景。"
+);
 assert.match(
   navbarStyleBlock,
   /\.s1p-nav-search-popover[\s\S]*?position:\s*fixed[\s\S]*?display:\s*flex/,

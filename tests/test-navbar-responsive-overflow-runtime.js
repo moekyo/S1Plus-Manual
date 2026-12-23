@@ -1292,6 +1292,11 @@ const run = () => {
   assert.equal(forum.document.listenerCount("click"), 0);
   assert.equal(forum.document.listenerCount("keydown"), 0);
   assert.equal(forum.searchBar.parentNode, forum.searchParent);
+  assert.equal(
+    forum.navRoot.classList.contains("s1p-nav-customized-root"),
+    false,
+    "disabled customization must not retain customized-root marker"
+  );
 
   setSettings(runtime, hooks, createSettings([unsafeLink, validLinkB, validLinkC]));
   hooks.initializeNavbar();
@@ -1302,6 +1307,11 @@ const run = () => {
   assert.deepStrictEqual(customItems.map((item) => item.textContent), ["B valid", "C valid"]);
   assert.equal(FakeResizeObserver.activeCount(), 1);
   assert.equal(forum.document.querySelectorAll("#s1p-nav-overflow").length, 1);
+  assert.equal(
+    forum.navRoot.classList.contains("s1p-nav-customized-root"),
+    true,
+    "custom links must mark the nav root for customized layout rules"
+  );
 
   setSettings(runtime, hooks, createSettings([unsafeLink]));
   hooks.initializeNavbar();
@@ -1318,6 +1328,40 @@ const run = () => {
   );
   assert.equal(forum.document.querySelectorAll(".s1p-nav-overflow-menu").length, 0);
   assert.equal(forum.document.querySelectorAll("#s1p-nav-overflow").length, 0);
+  assert.equal(
+    forum.navRoot.classList.contains("s1p-nav-customized-root"),
+    false,
+    "all rejected links must remove the customized-root marker"
+  );
+
+  {
+    const activeRuntime = createHarness({
+      href: "https://stage1st.com/2b/forum.php?fid=2",
+    });
+    const activeForum = installForumDom(activeRuntime);
+    setSettings(
+      activeRuntime,
+      activeRuntime.hooks,
+      createSettings([{ name: "Active", href: "forum.php?fid=2" }])
+    );
+    activeRuntime.hooks.initializeNavbar();
+    activeForum.flushAnimationFrames();
+    const activeItem = activeForum.navUl.children.find((item) =>
+      item.classList.contains("s1p-nav-custom-item")
+    );
+    assert.ok(activeItem, "active nav scenario must render a custom item");
+    assert.equal(
+      activeItem.classList.contains("a"),
+      true,
+      "custom item matching current URL must carry the active .a class"
+    );
+    activeRuntime.hooks.teardownNavbarCustomOverflow();
+    assert.equal(
+      activeForum.navRoot.classList.contains("s1p-nav-customized-root"),
+      false,
+      "teardown must remove the customized-root class"
+    );
+  }
 
   runStabilityScenarios();
   runUnmeasuredFallbackScenario();

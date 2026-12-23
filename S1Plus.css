@@ -400,7 +400,7 @@
       min-width: 0;
     }
     .s1p-nav-overflow {
-      flex: 0 0 auto;
+      flex: 0 0 auto !important;
     }
     .s1p-nav-overflow > a:hover,
     .s1p-nav-overflow > a:focus-visible {
@@ -410,6 +410,21 @@
     .s1p-nav-overflow[hidden],
     .s1p-nav-overflow-hidden {
       display: none !important;
+    }
+    /* 自定义链接项在最终投影下不允许 flex 收缩，否则 li（激活态背景）
+     * 会窄于内部 a（hover 背景与文字）。「S1 Plus 设置」入口保留默认可收缩性，
+     * 让 <=2px 的布局量化缺口由它吸收，避免裁剪右侧同步控件。 */
+    #nv > ul > li.s1p-nav-custom-item {
+      flex: 0 0 auto !important;
+    }
+    /* 导航锚点完整覆盖所在 li，hover 背景与激活背景落在同一宽度上。 */
+    #nv > ul > li > a {
+      width: 100% !important;
+      box-sizing: border-box !important;
+    }
+    /* 激活项已由 li.a 提供背景；再叠加 a:hover 会让颜色在 NUX 下被加深。 */
+    #nv > ul > li.a > a:hover {
+      background: transparent !important;
     }
     /* 测量态：只用于读取每个导航项自身的内容宽度。
      * 该状态下禁止 flex 把导航项收缩成当前分配宽度，否则“需求宽度”会
