@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         S1 Plus - Stage1st 体验增强套件
 // @namespace    http://tampermonkey.net/
-// @version      7.3.1
+// @version      7.3.2
 // @description  为Stage1st论坛提供帖子/用户/楼层屏蔽、导航栏自定义、自动签到、阅读进度跟踪、回复收藏、远程同步等多种功能，全方位优化你的论坛体验。
 // @author       moekyo
 // @match        https://stage1st.com/2b/*
-// @resource     s1p-base-css https://raw.githubusercontent.com/moekyo/S1Plus-Manual/3260cd2e83248e08d43ca594c02d0f5f45e73a9c/S1Plus.css
+// @resource     s1p-base-css https://raw.githubusercontent.com/moekyo/S1Plus-Manual/9759707434b2a0a4ecc0239e61346b6a42d3f3d1/S1Plus.css
 // @resource     s1p-static-data https://raw.githubusercontent.com/moekyo/S1Plus-Manual/a9365b2665d0487ac55a796ad70de5c8783f9051/S1Plus-static-data.json
-// @require      https://update.greasyfork.org/scripts/611607/2039652/S1Plus%20UI%20Library.js
+// @require      https://update.greasyfork.org/scripts/611607/2046277/S1Plus%20UI%20Library.js
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        GM_getResourceText

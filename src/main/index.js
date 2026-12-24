@@ -86,8 +86,8 @@ disposeS1pThemeSynchronization,
 detectS1Nux,
 } from "./theme/index.js";
 
-const SCRIPT_VERSION = "7.3.1";
-const SCRIPT_RELEASE_DATE = "2026-12-19";
+const SCRIPT_VERSION = "7.3.2";
+const SCRIPT_RELEASE_DATE = "2026-12-23";
 // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区，一次点击即可打开；
 // 发布产物由 scripts/build-release-artifact.js 把这里翻成 false，回落到原来的
 // 「页脚悬停 5 秒出现小圆点，再点击」入口。
@@ -29228,8 +29228,8 @@ const showFirstTimeWelcomeIfNeeded = () => {
   // [OPTIMIZED] 优化HTML结构以改善文本布局和换行
   const bodyHtml = `
     <p>已更新至 v${SCRIPT_VERSION}！</p>
-    <p><strong>优化封禁用户还原内容的展示</strong>：还原后的楼层现在与普通楼层保持一致，文本样式、链接和图片等显示更自然。</p>
-    <p><strong>修复一些问题</strong>：同时修复了还原楼层在功能复用和批量显示时的相关问题，使用体验更稳定。</p>
+    <p><strong>导航栏悬停高亮对齐</strong>：自定义导航项在悬停和激活时，高亮背景与文字完整对齐，不再出现偏窄或缺一块。</p>
+    <p><strong>避免高亮叠色</strong>：开启 S1 NUX 后，悬停已激活的导航项不会再叠加第二层背景导致颜色加深。</p>
   `;
 
   const buttons = [
