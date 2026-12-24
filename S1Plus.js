@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         S1 Plus - Stage1st 体验增强套件
 // @namespace    http://tampermonkey.net/
-// @version      7.3.1
+// @version      7.3.2
 // @description  为Stage1st论坛提供帖子/用户/楼层屏蔽、导航栏自定义、自动签到、阅读进度跟踪、回复收藏、远程同步等多种功能，全方位优化你的论坛体验。
 // @author       moekyo
 // @match        https://stage1st.com/2b/*
-// @resource     s1p-base-css https://raw.githubusercontent.com/moekyo/S1Plus-Manual/3260cd2e83248e08d43ca594c02d0f5f45e73a9c/S1Plus.css
+// @resource     s1p-base-css https://raw.githubusercontent.com/moekyo/S1Plus-Manual/9759707434b2a0a4ecc0239e61346b6a42d3f3d1/S1Plus.css
 // @resource     s1p-static-data https://raw.githubusercontent.com/moekyo/S1Plus-Manual/a9365b2665d0487ac55a796ad70de5c8783f9051/S1Plus-static-data.json
-// @require      https://update.greasyfork.org/scripts/611607/2039652/S1Plus%20UI%20Library.js
+// @require      https://update.greasyfork.org/scripts/611607/2046277/S1Plus%20UI%20Library.js
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        GM_getResourceText
@@ -14493,8 +14493,8 @@
     };
   };
 
-  const SCRIPT_VERSION = "7.3.1";
-  const SCRIPT_RELEASE_DATE = "2026-12-19";
+  const SCRIPT_VERSION = "7.3.2";
+  const SCRIPT_RELEASE_DATE = "2026-12-23";
   // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区，一次点击即可打开；
   // 发布产物由 scripts/build-release-artifact.js 把这里翻成 false，回落到原来的
   // 「页脚悬停 5 秒出现小圆点，再点击」入口。
@@ -43635,8 +43635,8 @@
     // [OPTIMIZED] 优化HTML结构以改善文本布局和换行
     const bodyHtml = `
     <p>已更新至 v${SCRIPT_VERSION}！</p>
-    <p><strong>优化封禁用户还原内容的展示</strong>：还原后的楼层现在与普通楼层保持一致，文本样式、链接和图片等显示更自然。</p>
-    <p><strong>修复一些问题</strong>：同时修复了还原楼层在功能复用和批量显示时的相关问题，使用体验更稳定。</p>
+    <p><strong>导航栏悬停高亮对齐</strong>：自定义导航项在悬停和激活时，高亮背景与文字完整对齐，不再出现偏窄或缺一块。</p>
+    <p><strong>避免高亮叠色</strong>：开启 S1 NUX 后，悬停已激活的导航项不会再叠加第二层背景导致颜色加深。</p>
   `;
 
     const buttons = [
