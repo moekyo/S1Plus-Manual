@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         S1Plus UI Library
 // @namespace    http://tampermonkey.net/
-// @version      7.3.2
+// @version      7.3.3
 // @description  S1 Plus 的 UI 库：设置弹窗、确认/输入对话框、日期选择器、标签与显示浮层、楼层按钮、阅读进度 UI、自动签到与浮动控件
 // @author       moekyo
 // @license      MIT
@@ -2874,7 +2874,7 @@ function createS1pUiModule(deps) {
                 S1P_DEBUG_ENTRY_QUICK_ACCESS
                   ? '<button type="button" class="s1p-debug-footer-entry" data-s1p-debug-entry="panel" aria-label="调试面板"></button>'
                   : ""
-              }版本: ${SCRIPT_VERSION} (${SCRIPT_RELEASE_DATE})</span></div>
+              }版本：${SCRIPT_VERSION}（${SCRIPT_RELEASE_DATE}）</span></div>
         </div>`;
 
       const modalContent = modal.querySelector(".s1p-modal-content");
@@ -4660,7 +4660,7 @@ function createS1pUiModule(deps) {
           dateEl.textContent = dateStr;
           infoContainer.appendChild(dateEl);
           infoContainer.appendChild(
-            document.createTextNode(` (剩余 ${daysLeft} 天) `)
+            document.createTextNode(`（剩余 ${daysLeft} 天）`)
           );
 
           const editBtn = document.createElement("button");
@@ -4923,7 +4923,7 @@ function createS1pUiModule(deps) {
               meta.appendChild(idSpan);
 
               if (String(id) !== normalizedEditingUserId) {
-                meta.appendChild(document.createTextNode(" \u00A0 标记于: "));
+                meta.appendChild(document.createTextNode(" \u00A0 标记于："));
                 meta.appendChild(
                   document.createTextNode(formatDate(data?.timestamp || Date.now()))
                 );
@@ -5241,7 +5241,7 @@ function createS1pUiModule(deps) {
               authorEl.textContent = authorName;
               metaEl.appendChild(authorEl);
               metaEl.appendChild(
-                document.createTextNode(` · 收藏于: ${formatDate(item?.timestamp)}`)
+                document.createTextNode(` · 收藏于：${formatDate(item?.timestamp)}`)
               );
 
               const metaLine = document.createElement("div");
@@ -5656,7 +5656,7 @@ function createS1pUiModule(deps) {
 		                <div class="s1p-blocked-user-top-row">
 		                    <div class="s1p-item-info s1p-item-info-no-margin">
 		                        <div class="s1p-item-title">${safeDisplayName}${syncStatusHtml}</div>
-		                        <div class="s1p-item-meta">屏蔽时间: ${formatDate(item.timestamp)}</div>
+		                        <div class="s1p-item-meta">屏蔽时间：${formatDate(item.timestamp)}</div>
 		                    </div>
 	                    <button class="s1p-unblock-btn s1p-btn" data-unblock-user-id="${safeIdAttr}">取消屏蔽</button>
 	                </div>
@@ -5909,12 +5909,12 @@ function createS1pUiModule(deps) {
                 const safeTitleText = escapeHTML(item.title || `帖子 #${id}`);
                 const reasonText =
                   item.reason && item.reason !== "manual"
-                    ? `(因屏蔽用户${escapeHTML(
+                    ? `（因屏蔽用户${escapeHTML(
                       String(item.reason).replace("user_", "")
-                    )})`
+                    )}）`
                     : "";
                 return `<div class="s1p-item" data-thread-id="${safeThreadIdAttr}"><div class="s1p-item-info"><div class="s1p-item-title">${safeTitleText
-                  }</div><div class="s1p-item-meta">屏蔽时间: ${formatDate(
+                  }</div><div class="s1p-item-meta">屏蔽时间：${formatDate(
                     item.timestamp
                   )} ${reasonText}</div></div><button class="s1p-unblock-btn s1p-btn" data-unblock-thread-id="${safeThreadIdAttr}">取消屏蔽</button></div>`;
               })
@@ -5959,7 +5959,7 @@ function createS1pUiModule(deps) {
 	                                    <div class="s1p-thread-group" data-thread-id="${safeThreadIdAttr}">
 	                                        <div class="s1p-thread-header s1p-collapsible-header ${isCollapsed ? '' : 'expanded'}">
 	                                            <span class="s1p-thread-title">${safeThreadTitleText}</span>
-	                                            <span class="s1p-thread-count">(${thread.posts.length}个${hasSearchQuery ? "匹配" : ""}楼层)</span>
+	                                            <span class="s1p-thread-count">（${thread.posts.length}个${hasSearchQuery ? "匹配" : ""}楼层）</span>
 	                                            <span class="s1p-expander-arrow ${isCollapsed ? '' : 'expanded'}"></span>
 	                                        </div>
 	                                        <div class="s1p-thread-posts s1p-collapsible-content ${isCollapsed ? '' : 'expanded'}">
@@ -5970,7 +5970,7 @@ function createS1pUiModule(deps) {
                       const safeAuthorText = escapeHTML(
                         post.authorName || `用户 #${post.authorId}`
                       );
-                      return `<div class="s1p-item" data-post-id="${safePostIdAttr}"><div class="s1p-item-info"><div class="s1p-item-title">第${safeFloorText}楼</div><div class="s1p-item-meta">作者: ${safeAuthorText} | 屏蔽时间: ${formatDate(post.timestamp)}</div></div><button class="s1p-unblock-post-btn s1p-btn" data-unblock-post-id="${safePostIdAttr}">取消屏蔽</button></div>`;
+                      return `<div class="s1p-item" data-post-id="${safePostIdAttr}"><div class="s1p-item-info"><div class="s1p-item-title">第${safeFloorText}楼</div><div class="s1p-item-meta">作者：${safeAuthorText} | 屏蔽时间：${formatDate(post.timestamp)}</div></div><button class="s1p-unblock-post-btn s1p-btn" data-unblock-post-id="${safePostIdAttr}">取消屏蔽</button></div>`;
                     })
                     .join("")}</div>
 	                                        </div>
@@ -6101,7 +6101,7 @@ function createS1pUiModule(deps) {
 
               const metaEl = document.createElement("div");
               metaEl.className = "s1p-item-meta";
-              metaEl.appendChild(document.createTextNode("匹配规则: "));
+              metaEl.appendChild(document.createTextNode("匹配规则："));
 
               const codeEl = document.createElement("code");
               codeEl.style.background = "var(--s1p-code-bg)";
@@ -6285,7 +6285,7 @@ function createS1pUiModule(deps) {
             const safePatternForHtml = escapeHTML(pattern);
             createSettingsConfirmationModal(
               "确认删除该屏蔽规则吗？",
-              `规则内容: <code class="s1p-inline-code-badge">${safePatternForHtml}</code><br>此操作将立即生效并从存储中删除该规则。`,
+              `规则内容：<code class="s1p-inline-code-badge">${safePatternForHtml}</code><br>此操作将立即生效并从存储中删除该规则。`,
               () => {
                 const ruleIdToDelete = item.dataset.ruleId;
                 if (!ruleIdToDelete || ruleIdToDelete.startsWith("new_")) {
@@ -6702,7 +6702,7 @@ function createS1pUiModule(deps) {
                 <div class="s1p-settings-group s1p-link-open-mode-section">
                         <div class="s1p-settings-group-head">
                             <div class="s1p-settings-group-title s1p-settings-group-title-with-help">
-                                <span>链接打开方式（新标签页）</span>
+                                <span>链接打开方式</span>
                                 <button id="s1p-link-open-mode-help-btn" type="button" class="s1p-help-icon-btn" aria-label="查看链接打开方式说明">${SVG_ICON_HELP_CIRCLE}</button>
                             </div>
                             <button id="s1p-reset-open-in-new-tab-settings-btn" type="button" class="s1p-btn">恢复默认</button>
@@ -6718,7 +6718,7 @@ function createS1pUiModule(deps) {
                         <label class="s1p-switch"><input type="checkbox" id="s1p-recommendS1Nux" class="s1p-settings-checkbox" data-setting="recommendS1Nux" ${settings.recommendS1Nux ? "checked" : ""
           }><span class="s1p-slider"></span></label>
                     </div>
-                    <p class="s1p-setting-desc">S1 Plus 与 S1 NUX 论坛美化美化扩展搭配使用效果更佳。开启后，若检测到您未安装 S1 NUX，脚本会适时弹出对话框进行推荐。</p>
+                    <p class="s1p-setting-desc">S1 Plus 与 S1 NUX 论坛美化扩展搭配使用效果更佳。开启后，若检测到您未安装 S1 NUX，脚本会适时弹出对话框进行推荐。</p>
                     <div class="s1p-settings-item">
                         <label class="s1p-settings-label" for="s1p-enhanceFloatingControls">使用 S1 Plus 增强型悬浮控件</label>
                         <label class="s1p-switch"><input type="checkbox" id="s1p-enhanceFloatingControls" class="s1p-settings-checkbox" data-setting="enhanceFloatingControls" ${settings.enhanceFloatingControls ? "checked" : ""
@@ -6726,7 +6726,7 @@ function createS1pUiModule(deps) {
                     </div>
                     <p class="s1p-setting-desc">开启后，将使用脚本提供的全新悬停展开式控件；关闭则恢复使用论坛原生的滚动控件。</p>
                     <div class="s1p-settings-item">
-                        <label class="s1p-settings-label" for="s1p-changeLogoLink">修改论坛Logo链接 (指向论坛首页)</label>
+                        <label class="s1p-settings-label" for="s1p-changeLogoLink">修改论坛 Logo 链接（指向论坛首页）</label>
                         <label class="s1p-switch"><input type="checkbox" id="s1p-changeLogoLink" class="s1p-settings-checkbox" data-setting="changeLogoLink" ${settings.changeLogoLink ? "checked" : ""
           }><span class="s1p-slider"></span></label>
                     </div>
@@ -6797,7 +6797,7 @@ function createS1pUiModule(deps) {
               addProgressJumpButtons();
             }
             renderGeneralSettingsTab();
-            showSettingsMessage("“链接打开方式（新标签页）”已恢复默认。", true);
+            showSettingsMessage("“链接打开方式”已恢复默认。", true);
           });
         }
 
@@ -7300,7 +7300,7 @@ function createS1pUiModule(deps) {
             }
             applyImageSizeLimits();
             showSettingsMessage(
-              "\u5df2\u6062\u590d\u9ed8\u8ba4\u5927\u56fe\u9650\u5236\uff1a800 / 1200 px\u3002",
+              "已恢复默认大图限制：800 × 1200 px。",
               true
             );
           });
@@ -7474,7 +7474,7 @@ function createS1pUiModule(deps) {
             const safeNameForHtml = escapeHTML(name);
             createSettingsConfirmationModal(
               "确认删除该导航链接吗？",
-              `链接名称: ${safeNameForHtml}<br>此操作仅在UI上移除，需要点击下方的“保存设置”按钮才会真正生效。`,
+              `链接名称：${safeNameForHtml}<br>此操作仅在 UI 上移除，需要点击下方的“保存设置”按钮才会真正生效。`,
               () => {
                 item.remove();
                 setListSummaryText(
@@ -8181,7 +8181,7 @@ function createS1pUiModule(deps) {
             !contentWrapper.classList.contains("s1p-feature-content")
           ) {
             console.warn(
-              "S1 Plus Debug: Animation structure not found for this toggle, but will proceed with saving."
+              "S1 Plus Debug: animation structure not found for this toggle; saving without height animation."
             );
           }
 
@@ -8356,7 +8356,7 @@ function createS1pUiModule(deps) {
             : `帖子 #${unblockThreadId}`;
           createSettingsConfirmationModal(
             "确认取消屏蔽该帖子吗？",
-            `帖子标题: ${title}`,
+            `帖子标题：${title}`,
                 () => {
                   unblockThread(unblockThreadId);
                   const modalBody = modal.querySelector(".s1p-modal-body");
@@ -8439,7 +8439,7 @@ function createS1pUiModule(deps) {
             : `楼层 #${unblockPostId}`;
           createSettingsConfirmationModal(
             "确认取消屏蔽该楼层吗？",
-            `楼层信息: ${title}`,
+            `楼层信息：${title}`,
             () => {
               unblockPost(unblockPostId);
               const modalBody = modal.querySelector(".s1p-modal-body");
@@ -8875,7 +8875,7 @@ function createS1pUiModule(deps) {
           if (action === "delete-tag-item") {
             const userName = target.dataset.userName;
             createSettingsConfirmationModal(
-              `确认删除对 "${userName}" 的标记吗?`,
+              `确认删除对“${userName}”的标记吗？`,
               "此操作不可撤销。",
               () => {
                 const tags = getUserTags();
@@ -8975,7 +8975,7 @@ function createS1pUiModule(deps) {
                 "确认导入"
               );
             } catch (e) {
-              showSettingsMessage(`导入失败: ${e.message}`, false);
+              showSettingsMessage(`导入失败：${e.message}`, false);
             }
           }
         }
@@ -9107,7 +9107,7 @@ function createS1pUiModule(deps) {
           "zh-CN",
           { hour12: false }
         );
-        lastActionHtml = `<div class="s1p-sync-last-action">这台电脑上次手动操作: 于 ${formattedTime} <strong>${actionText}</strong>了数据</div>`;
+        lastActionHtml = `<div class="s1p-sync-last-action">这台电脑上次手动操作：${formattedTime} 已<strong>${actionText}</strong>数据</div>`;
       }
 
       const conflictPauseState =
@@ -9147,7 +9147,7 @@ function createS1pUiModule(deps) {
         new Date(ts || 0).toLocaleString("zh-CN", { hour12: false });
       const localTime = formatTime(localDataObj.lastUpdated);
       const remoteTime = formatTime(remoteDataObj.lastUpdated);
-      const newerBadge = '<span class="s1p-newer-badge">(较新)</span>';
+      const newerBadge = '<span class="s1p-newer-badge">（较新）</span>';
 
       const categories = [
         { label: "屏蔽用户", key: "users" },
@@ -9193,7 +9193,7 @@ function createS1pUiModule(deps) {
             if (localContentStr !== remoteContentStr) {
               // 内容不一致，根据整体时间戳判断哪边是更新的
               const updateBadge =
-                '<span class="s1p-progress-update-badge">(内容更新)</span>';
+                '<span class="s1p-progress-update-badge">（内容更新）</span>';
               if (localNewer) {
                 localBadge = updateBadge;
               } else {
@@ -9712,7 +9712,7 @@ function createS1pUiModule(deps) {
                       resolveManualSync(true);
                     } else {
                       noteManualFailure(result.message);
-                      showMessage(`恢复失败: ${result.message}`, false);
+                      showMessage(`恢复失败：${String(result.message || "未知错误").replace(/^导入失败[:：]\s*/, "")}`, false);
                       resolveManualSync(false);
                     }
                   } catch (error) {
@@ -9720,7 +9720,7 @@ function createS1pUiModule(deps) {
                       return;
                     }
                     noteManualFailure(error?.message || "恢复失败");
-                    showMessage(`恢复失败: ${error?.message || "未知错误"}`, false);
+                    showMessage(`恢复失败：${error?.message || "未知错误"}`, false);
                     resolveManualSync(false);
                   }
                 },
@@ -9808,7 +9808,7 @@ function createS1pUiModule(deps) {
                       return;
                     }
                     noteManualFailure(e.message);
-                    showMessage(`推送失败: ${e.message}`, false);
+                    showMessage(`推送失败：${e.message}`, false);
                     resolveManualSync(false);
                   }
                 },
@@ -9986,7 +9986,7 @@ function createS1pUiModule(deps) {
                   return resolveManualSync(false);
                 }
                 noteManualFailure(e.message, decisionDiagnostics);
-                showMessage(`自动推送失败: ${e.message}`, false);
+                showMessage(`自动推送失败：${e.message}`, false);
                 return resolveManualSync(false);
               }
             }
@@ -10045,7 +10045,7 @@ function createS1pUiModule(deps) {
                     return resolveManualSync(false);
                   }
                   noteManualFailure(e.message, decisionDiagnostics);
-                  showMessage(`自动推送失败: ${e.message}`, false);
+                  showMessage(`自动推送失败：${e.message}`, false);
                   return resolveManualSync(false);
                 }
               } else {
@@ -10164,7 +10164,7 @@ function createS1pUiModule(deps) {
                     resolveManualSync(true);
                   } else {
                     noteManualFailure(result.message, decisionDiagnostics);
-                    showMessage(`导入失败: ${result.message}`, false);
+                    showMessage(result.message || "导入失败", false);
                     resolveManualSync(false);
                   }
                 } catch (error) {
@@ -10175,7 +10175,7 @@ function createS1pUiModule(deps) {
                     error?.message || "导入失败",
                     decisionDiagnostics
                   );
-                  showMessage(`导入失败: ${error?.message || "未知错误"}`, false);
+                  showMessage(`导入失败：${error?.message || "未知错误"}`, false);
                   resolveManualSync(false);
                 }
               },
@@ -10235,7 +10235,7 @@ function createS1pUiModule(deps) {
                     return;
                   }
                   noteManualFailure(e.message, decisionDiagnostics);
-                  showMessage(`推送失败: ${e.message}`, false);
+                  showMessage(`推送失败：${e.message}`, false);
                   resolveManualSync(false);
                 }
               },
@@ -10341,7 +10341,7 @@ function createS1pUiModule(deps) {
                       return;
                     }
                     noteManualFailure(e.message);
-                    showMessage(`强制推送失败: ${e.message}`, false);
+                    showMessage(`强制推送失败：${e.message}`, false);
                     resolveManualSync(false);
                   }
                 },
@@ -10376,7 +10376,7 @@ function createS1pUiModule(deps) {
               );
             } else {
               noteManualFailure(error.message);
-              showMessage(`操作失败: ${error.message}`, false);
+              showMessage(`操作失败：${error.message}`, false);
               resolveManualSync(false);
             }
           }
@@ -10394,7 +10394,7 @@ function createS1pUiModule(deps) {
           console.error("S1 Plus: 手动同步发生未捕获异常:", error);
           recordSyncFailure(fallbackMessage, "manual");
           updateLastSyncTimeDisplay();
-          showMessage(`操作失败: ${fallbackMessage}`, false);
+          showMessage(`操作失败：${fallbackMessage}`, false);
           resolveManualSync(false);
         });
       });
@@ -13943,7 +13943,7 @@ function createS1pUiModule(deps) {
             }
 
             if (!threadId) {
-              showMessage("无法获取帖子ID，收藏失败。", false);
+              showMessage("无法获取帖子 ID，收藏失败。", false);
               return;
             }
             currentBookmarks[postId] = {
@@ -13991,7 +13991,7 @@ function createS1pUiModule(deps) {
                   getSettings()
                 );
               },
-              { inputPlaceholder: "添加备注 (可选)" }
+              { inputPlaceholder: "添加备注（可选）" }
             );
           });
           scriptActionsWrapper.appendChild(blockLink);
@@ -14273,7 +14273,7 @@ function createS1pUiModule(deps) {
                 getSettings()
               );
             },
-            { inputPlaceholder: "添加备注 (可选)" }
+            { inputPlaceholder: "添加备注（可选）" }
           );
         }
       });
@@ -23089,7 +23089,7 @@ function createS1pUiModule(deps) {
         coverage: { scope: "current_tab_including_retained_reload_history", otherTabs: "not_collected; merge owner export by executionId",
           sharedReceiptStorage: typeof GM_listValues === "function" ? "immutable_event_keys" : "legacy_shared_ring",
           consoleCapture: logCollectorStarted, verboseUntil: s1pVerboseUntil, essentials: true,
-          sharedLockHistory: "immutable receipts when GM_listValues is available; legacy fallback may lose concurrent writes; bounded to 256 events / 7 days; abrupt termination or storage failure may omit events; absence is not proof of release",
+          sharedLockHistory: "Immutable receipts when GM_listValues is available. Legacy fallback can lose concurrent writes. Bounded to 256 events / 7 days. Abrupt termination or storage failure can omit events. Missing receipts do not prove release.",
           sessionStorageAvailable: state.sessionStorageAvailable,
           pendingForegroundRemoteSync: "selected intent plus its raw stored record from this tab's view; other tabs' candidate records are not enumerated",
           retainedFrom: logBuffer.length ? Math.min(...logBuffer.map((entry) => entry.ts)) : null,
@@ -23282,7 +23282,7 @@ function createS1pUiModule(deps) {
       return { schemaVersion: 1, kind: "merged_diagnostics", exportedAt: new Date().toISOString(), sources,
         operations: s1pGetDiagnosticOperationSummaries(merged, sharedLockHistory), events: merged,
         sharedLockHistory,
-        coverage: { scope: "selected_exports", ordering: "wall_clock; compare executionId and context for causality; device clocks may differ" } };
+        coverage: { scope: "selected_exports", ordering: "Wall clock order. Compare executionId and context for causality. Device clocks can differ." } };
     };
 
     const s1pDownloadDiagnosticExport = (bundle) => {
@@ -24123,7 +24123,7 @@ function createS1pUiModule(deps) {
         } else if (action === "open-input-modal") {
           if (typeof createInputModal === "function") {
             createInputModal("输入框标题", "请输入内容", "", (val) => {
-              if (typeof showMessage === "function") showMessage("输入值: " + (val || "(空)"));
+              if (typeof showMessage === "function") showMessage("输入值：" + (val || "（空）"));
             }, "确定", "请输入内容");
           }
         } else if (action === "open-advanced-confirm") {
