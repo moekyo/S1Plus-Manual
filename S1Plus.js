@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         S1 Plus - Stage1st 体验增强套件
 // @namespace    http://tampermonkey.net/
-// @version      7.3.2
+// @version      7.3.3
 // @description  为Stage1st论坛提供帖子/用户/楼层屏蔽、导航栏自定义、自动签到、阅读进度跟踪、回复收藏、远程同步等多种功能，全方位优化你的论坛体验。
 // @author       moekyo
 // @match        https://stage1st.com/2b/*
-// @resource     s1p-base-css https://raw.githubusercontent.com/moekyo/S1Plus-Manual/9759707434b2a0a4ecc0239e61346b6a42d3f3d1/S1Plus.css
-// @resource     s1p-static-data https://raw.githubusercontent.com/moekyo/S1Plus-Manual/a9365b2665d0487ac55a796ad70de5c8783f9051/S1Plus-static-data.json
-// @require      https://update.greasyfork.org/scripts/611607/2046277/S1Plus%20UI%20Library.js
+// @resource     s1p-base-css https://raw.githubusercontent.com/moekyo/S1Plus-Manual/bf8233c07f35a6e901ea33676b0bd883199ad8f9/S1Plus.css
+// @resource     s1p-static-data https://raw.githubusercontent.com/moekyo/S1Plus-Manual/bf8233c07f35a6e901ea33676b0bd883199ad8f9/S1Plus-static-data.json
+// @require      https://update.greasyfork.org/scripts/611607/2050394/S1Plus%20UI%20Library.js
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        GM_getResourceText
@@ -10219,7 +10219,7 @@
         typeof response.json !== "object"
       ) {
         throw createS1pLanSyncError(
-          `LAN Hub 健康检查失败 (状态码: ${response.status})。`,
+          `LAN Hub 健康检查失败（状态码：${response.status}）。`,
           {
             status: response.status,
             response: response.response,
@@ -10303,7 +10303,7 @@
             typeof response.json !== "object"
           ) {
             throw createS1pLanSyncError(
-              `LAN Hub 读取失败 (状态码: ${response.status})。`,
+              `LAN Hub 读取失败（状态码：${response.status}）。`,
               {
                 status: response.status,
                 response: response.response,
@@ -10559,7 +10559,7 @@
           throw conflictError;
         }
         throw createS1pLanSyncError(
-          `LAN Hub 更新失败 (状态码: ${response.status})。`,
+          `LAN Hub 更新失败（状态码：${response.status}）。`,
           {
             status: response.status,
             response: response.response,
@@ -10795,7 +10795,7 @@
             details: { metadataOnly, error: error.message },
             level: "error",
           });
-          throw new Error("解析Gist元数据失败。");
+          throw new Error("解析 Gist 元数据失败。");
         }
         if (error?.code === REMOTE_SYNC_CANCELLED_CODE) {
           recordSyncTraceEvent("remote_fetch_cancelled", {
@@ -10826,7 +10826,7 @@
             throw createRemoteSyncAuthRejectedError(error, metadataOnly ? "remote_probe" : "remote_fetch");
           }
           const requestError = new Error(
-            `GitHub API请求失败，状态码: ${error.status}`
+            `GitHub API 请求失败，状态码：${error.status}`
           );
           requestError.status = error.status;
           requestError.response = error.response;
@@ -10868,7 +10868,7 @@
           try {
             parsedData = JSON.parse(fileContent);
           } catch (error) {
-            throw new Error(`解析Gist数据失败: ${error.message}`);
+            throw new Error(`解析 Gist 数据失败：${error.message}`);
           }
         }
       }
@@ -10944,7 +10944,7 @@
         });
         return {
           success: true,
-          message: "数据已成功推送到Gist。",
+          message: "数据已成功推送到 Gist。",
           updatedAt: meta?.updatedAt || null,
           writerMetadata,
           confirmedAfterError: true,
@@ -11075,7 +11075,7 @@
         });
         return {
           success: true,
-          message: "数据已成功推送到Gist。",
+          message: "数据已成功推送到 Gist。",
           updatedAt,
           writerMetadata,
         };
@@ -11124,12 +11124,12 @@
           }
         }
 
-        let errorMessage = `Gist 更新失败${typeof error.status === "number" ? ` (状态码: ${error.status})` : ""
+        let errorMessage = `Gist 更新失败${typeof error.status === "number" ? `（状态码：${error.status}）` : ""
           }。`;
         try {
           const apiResponse = JSON.parse(error.response?.responseText || "{}");
           if (apiResponse && apiResponse.message) {
-            errorMessage += `原因: ${apiResponse.message}`;
+            errorMessage += `原因：${apiResponse.message}`;
           } else {
             errorMessage += "请检查网络连接或 Gist 配置。";
           }
@@ -11365,7 +11365,7 @@
           showMessageFn("每日首次同步完成，数据已是最新。", true);
           return "notified";
         case "failure":
-          showMessageFn(`每日首次同步失败: ${result.error}`, false);
+          showMessageFn(`每日首次同步失败：${result.error}`, false);
           return "notified";
         case "conflict":
         case "conflict_local_changed_during_sync":
@@ -14493,8 +14493,8 @@
     };
   };
 
-  const SCRIPT_VERSION = "7.3.2";
-  const SCRIPT_RELEASE_DATE = "2026-12-23";
+  const SCRIPT_VERSION = "7.3.3";
+  const SCRIPT_RELEASE_DATE = "2026-12-27";
   // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区，一次点击即可打开；
   // 发布产物由 scripts/build-release-artifact.js 把这里翻成 false，回落到原来的
   // 「页脚悬停 5 秒出现小圆点，再点击」入口。
@@ -18747,7 +18747,7 @@
     const diagnostics = getSyncDiagnostics();
     const lines = [
       `S1 Plus 同步诊断快照`,
-      `版本: ${SCRIPT_VERSION} (${SCRIPT_RELEASE_DATE})`,
+      `版本：${SCRIPT_VERSION}（${SCRIPT_RELEASE_DATE}）`,
       ...buildSyncDiagnosticsRows(diagnostics).map(
         ([label, value]) => `${label}: ${value}`
       ),
@@ -29976,7 +29976,7 @@
     const lastSyncTs = GM_getValue("s1p_last_sync_timestamp", 0);
 
     if (lastSyncTs > 0) {
-      container.textContent = `上次成功同步于: ${new Date(lastSyncTs).toLocaleString(
+      container.textContent = `上次成功同步于：${new Date(lastSyncTs).toLocaleString(
         "zh-CN",
         { hour12: false }
       )}`;
@@ -30201,7 +30201,7 @@
         ? "屏蔽用户并隐藏其主题帖？"
         : "确认屏蔽该用户？";
     return settings.syncWithNativeBlacklist === true
-      ? `${baseText} (将同步至论坛黑名单)`
+      ? `${baseText}（将同步至论坛黑名单）`
       : baseText;
   };
 
@@ -30561,7 +30561,7 @@
           }
 
           showMessage(
-            `${pageSuffix}导入完成：新增 ${result.addedCount}，更新 ${result.updatedCount}，重复UID ${result.duplicatedByIdCount}，重名跳过 ${result.duplicatedByNameCount}。${continueHint}`,
+            `${pageSuffix}导入完成：新增 ${result.addedCount}，更新 ${result.updatedCount}，重复 UID ${result.duplicatedByIdCount}，重名跳过 ${result.duplicatedByNameCount}。${continueHint}`,
             true
           );
         } catch (error) {
@@ -33185,7 +33185,7 @@
     } catch (e) {
       s1pRecordDiagnosticEvent("import.failed", { module: "import", operationId: s1pImportOperationId,
         status: "failure", level: "error", message: "数据导入失败", details: { error: e } });
-      return { success: false, message: `导入失败: ${e.message}` };
+      return { success: false, message: `导入失败：${e.message}` };
     } finally {
       s1pReadingProgressSession.attach();
     }
@@ -34857,7 +34857,7 @@
 
   const createSyncLockLostError = (mode, stage = "unknown") => {
     const error = new Error(
-      `${getSyncLockModeDisplayName(mode)}锁已失效，任务已中止（阶段: ${stage}）。`
+      `${getSyncLockModeDisplayName(mode)}锁已失效，任务已中止（阶段：${stage}）。`
     );
     error.code = SYNC_LOCK_LOST_CODE;
     error.syncLockMode = mode;
@@ -36058,7 +36058,7 @@
         );
         return "popup_shown";
       case "failure":
-        showMessageFn(`后台同步失败: ${result.error}`, false);
+        showMessageFn(`后台同步失败：${result.error}`, false);
         return "notified";
       case "conflict_paused":
         console.log("S1 Plus: 后台自动同步因冲突暂停状态被门控。");
@@ -36725,7 +36725,7 @@
       const calculatedHash = await calculateDataHash(data);
       if (calculatedHash !== contentHash) {
         throw new Error(
-          "云端备份已损坏 (哈希校验失败)，同步已暂停以保护您的本地数据。"
+          "云端备份已损坏（哈希校验失败），同步已暂停以保护您的本地数据。"
         );
       }
 
@@ -40671,7 +40671,7 @@
       });
       updateLastSyncTimeDisplay();
       completionResult = { status: "failure", error: e.message };
-      showMessage(`推送失败: ${e.message}`, false);
+      showMessage(`推送失败：${e.message}`, false);
     } finally {
       emitSyncCompletionLog({
         scope: "force_push",
@@ -40842,7 +40842,7 @@
       });
       updateLastSyncTimeDisplay();
       completionResult = { status: "failure", error: e.message };
-      showMessage(`拉取失败: ${e.message}`, false);
+      showMessage(`拉取失败：${e.message}`, false);
     } finally {
       emitSyncCompletionLog({
         scope: "force_pull",
@@ -43635,8 +43635,9 @@
     // [OPTIMIZED] 优化HTML结构以改善文本布局和换行
     const bodyHtml = `
     <p>已更新至 v${SCRIPT_VERSION}！</p>
-    <p><strong>导航栏悬停高亮对齐</strong>：自定义导航项在悬停和激活时，高亮背景与文字完整对齐，不再出现偏窄或缺一块。</p>
-    <p><strong>避免高亮叠色</strong>：开启 S1 NUX 后，悬停已激活的导航项不会再叠加第二层背景导致颜色加深。</p>
+    <p><strong>界面文案更统一</strong>：设置面板、同步提示与确认弹窗的标点、中英文间距和术语已统一，修正重复“美化”等旧文案。</p>
+    <p><strong>阅读更舒适</strong>：弹窗标题行高与换行更自然，列表、分页和同步对比数值使用等宽数字，减少跳动。</p>
+    <p><strong>同步设置更安全</strong>：Token 输入框改用无凭据提示文本，避免疑似 Token 的占位符随静态资源分发。</p>
   `;
 
     const buttons = [
