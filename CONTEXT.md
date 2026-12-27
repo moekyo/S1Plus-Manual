@@ -17,7 +17,7 @@ A mutual-exclusion guard stored in GM storage that prevents multiple tabs from e
 _Avoid_: mutex, semaphore
 
 **Running Sync**:
-An active sync worker — a Promise executing in a specific tab's JS context. Running sync is NOT transferable between tabs. If the worker's tab closes, the Promise is lost. A lock still waiting for ownership verification is a provisional acquisition and may be canceled safely by the lifecycle fence before any transaction starts.
+An active sync worker — a Promise executing in a specific tab's JS context. Running sync is NOT transferable between tabs. If the worker's tab closes, the Promise is lost. A lock still waiting for ownership verification is a provisional acquisition and can be canceled safely by the lifecycle fence before any transaction starts.
 _Avoid_: in-flight sync, active sync (ambiguous with lock state)
 
 **Title Owner**:
@@ -37,7 +37,7 @@ The per-thread record of the furthest page and floor the reader has confirmed. I
 _Avoid_: scroll position, last seen post
 
 **Reading Progress Session**:
-The bounded visit to one thread page in which visible posts and foreground reader activity may confirm an advance to Read Progress. A passively opened or hidden-starting visit remains unconfirmed until it reaches the foreground.
+The bounded visit to one thread page in which visible posts and foreground reader activity can confirm an advance to Read Progress. A passively opened or hidden-starting visit remains unconfirmed until it reaches the foreground.
 _Avoid_: tracker state, observer session
 
 **Core Business Data**:
@@ -77,7 +77,7 @@ The deep module interface `s1pSyncResultPhasePolicy.handle(result, context)`. Af
 _Avoid_: result switch, post-sync UI handler
 
 **Foreground Pending Soft Block**:
-A durable foreground remote intent whose exact `requestId` and `remoteUpdatedAt` have produced a non-retryable `blocked + soft` result. It remains as an auditable fact, while recovery and repeated metadata probes are suppressed until a new local mutation, a newer remote version, or a successful explicit sync supplies new evidence. Retryable read-progress pending-write, debounce, and initialization-noise reasons remain separate and may continue their bounded retry.
+A durable foreground remote intent whose exact `requestId` and `remoteUpdatedAt` have produced a non-retryable `blocked + soft` result. It remains as an auditable fact, while recovery and repeated metadata probes are suppressed until a new local mutation, a newer remote version, or a successful explicit sync supplies new evidence. Retryable read-progress pending-write, debounce, and initialization-noise reasons remain separate and can continue their bounded retry.
 _Avoid_: stuck sync, global pause
 
 **Sync System Façade**:
@@ -89,11 +89,11 @@ A title display of `[同步中...]` that appears when a tab sees a fresh sync lo
 _Avoid_: phantom sync, false running
 
 **Live Runner**:
-A tab that demonstrably owns an active sync lock (its `BACKGROUND_SYNC_OWNER_ID` matches the lock owner) AND has a running JS context. Only a Live Runner is credible evidence that sync is actually executing, and only the Live Runner may show a running title prefix.
+A tab that demonstrably owns an active sync lock (its `BACKGROUND_SYNC_OWNER_ID` matches the lock owner) AND has a running JS context. Only a Live Runner is credible evidence that sync is actually executing, and only the Live Runner is allowed to show a running title prefix.
 _Avoid_: active worker, running tab (ambiguous with "tab that last showed running")
 
 **Title Live Runner Mapping**:
-For title display, the resolved Sync Indicator State may expose `displayLiveRunnerOwnerId`, and each title presence record carries `syncOwnerId`. The title runtime matches those values to pick the Live Runner tab for Running Phase. If no live presence record matches, the title goes idle instead of falling back to Result Phase or recency.
+For title display, the resolved Sync Indicator State can expose `displayLiveRunnerOwnerId`, and each title presence record carries `syncOwnerId`. The title runtime matches those values to pick the Live Runner tab for Running Phase. If no live presence record matches, the title goes idle instead of falling back to Result Phase or recency.
 _Avoid_: live-runner heartbeat, runner election
 
 ## Relationships
@@ -102,7 +102,7 @@ _Avoid_: live-runner heartbeat, runner election
 - A **Running Sync** holds a **Sync Lock** and renews it via heartbeat
 - **Ghost Running** occurs when a **Sync Lock** exists but no **Live Runner** holds it
 - The **Sync Indicator State Projection** derives the displayed phase from **Sync Indicator State**, **Sync Lock** freshness, **Pending Dirty**, and the last recorded **Result Phase**
-- For the navbar, **Pending Dirty** takes precedence over a foreign background **Sync Lock**. Another tab's fresh background lock must not upgrade a pending local push into a running push animation; only the current tab as **Live Runner** may do that.
+- For the navbar, **Pending Dirty** takes precedence over a foreign background **Sync Lock**. Another tab's fresh background lock must not upgrade a pending local push into a running push animation; only the current tab as **Live Runner** is allowed to do that.
 - The navbar and **Title Owner** both read the **Sync Indicator State Projection**; neither reinterprets locks, pending work, directions, or Result Phase TTL independently
 - For **Running Sync**, the **Title Owner** must resolve to the **Live Runner** using the title live-runner mapping; ordinary recency-based ownership applies to **Result Phases**
 - The **Scheduler Owner** manages the debounce timer independently from both **Sync Lock** and **Title Owner**

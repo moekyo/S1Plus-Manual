@@ -110,7 +110,7 @@ export const createSyncTransportModule = ({
       typeof response.json !== "object"
     ) {
       throw createS1pLanSyncError(
-        `LAN Hub 健康检查失败 (状态码: ${response.status})。`,
+        `LAN Hub 健康检查失败（状态码：${response.status}）。`,
         {
           status: response.status,
           response: response.response,
@@ -194,7 +194,7 @@ export const createSyncTransportModule = ({
           typeof response.json !== "object"
         ) {
           throw createS1pLanSyncError(
-            `LAN Hub 读取失败 (状态码: ${response.status})。`,
+            `LAN Hub 读取失败（状态码：${response.status}）。`,
             {
               status: response.status,
               response: response.response,
@@ -450,7 +450,7 @@ export const createSyncTransportModule = ({
         throw conflictError;
       }
       throw createS1pLanSyncError(
-        `LAN Hub 更新失败 (状态码: ${response.status})。`,
+        `LAN Hub 更新失败（状态码：${response.status}）。`,
         {
           status: response.status,
           response: response.response,
@@ -686,7 +686,7 @@ export const createSyncTransportModule = ({
           details: { metadataOnly, error: error.message },
           level: "error",
         });
-        throw new Error("解析Gist元数据失败。");
+        throw new Error("解析 Gist 元数据失败。");
       }
       if (error?.code === REMOTE_SYNC_CANCELLED_CODE) {
         recordSyncTraceEvent("remote_fetch_cancelled", {
@@ -717,7 +717,7 @@ export const createSyncTransportModule = ({
           throw createRemoteSyncAuthRejectedError(error, metadataOnly ? "remote_probe" : "remote_fetch");
         }
         const requestError = new Error(
-          `GitHub API请求失败，状态码: ${error.status}`
+          `GitHub API 请求失败，状态码：${error.status}`
         );
         requestError.status = error.status;
         requestError.response = error.response;
@@ -759,7 +759,7 @@ export const createSyncTransportModule = ({
         try {
           parsedData = JSON.parse(fileContent);
         } catch (error) {
-          throw new Error(`解析Gist数据失败: ${error.message}`);
+          throw new Error(`解析 Gist 数据失败：${error.message}`);
         }
       }
     }
@@ -835,7 +835,7 @@ export const createSyncTransportModule = ({
       });
       return {
         success: true,
-        message: "数据已成功推送到Gist。",
+        message: "数据已成功推送到 Gist。",
         updatedAt: meta?.updatedAt || null,
         writerMetadata,
         confirmedAfterError: true,
@@ -966,7 +966,7 @@ export const createSyncTransportModule = ({
       });
       return {
         success: true,
-        message: "数据已成功推送到Gist。",
+        message: "数据已成功推送到 Gist。",
         updatedAt,
         writerMetadata,
       };
@@ -1015,12 +1015,12 @@ export const createSyncTransportModule = ({
         }
       }
 
-      let errorMessage = `Gist 更新失败${typeof error.status === "number" ? ` (状态码: ${error.status})` : ""
+      let errorMessage = `Gist 更新失败${typeof error.status === "number" ? `（状态码：${error.status}）` : ""
           }。`;
       try {
         const apiResponse = JSON.parse(error.response?.responseText || "{}");
         if (apiResponse && apiResponse.message) {
-          errorMessage += `原因: ${apiResponse.message}`;
+          errorMessage += `原因：${apiResponse.message}`;
         } else {
           errorMessage += "请检查网络连接或 Gist 配置。";
         }

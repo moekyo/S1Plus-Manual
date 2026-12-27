@@ -196,7 +196,7 @@ export const createSyncSystemFacadeModule = ({
         showMessageFn("每日首次同步完成，数据已是最新。", true);
         return "notified";
       case "failure":
-        showMessageFn(`每日首次同步失败: ${result.error}`, false);
+        showMessageFn(`每日首次同步失败：${result.error}`, false);
         return "notified";
       case "conflict":
       case "conflict_local_changed_during_sync":

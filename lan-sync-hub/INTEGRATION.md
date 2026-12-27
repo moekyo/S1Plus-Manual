@@ -99,7 +99,7 @@ const pushRemoteDataViaLan = async (dataObject, options) => {
   - `syncLanUrl: ""`
   - `syncLanToken: ""`
 - 同步设置导出/导入：在 [L27541](S1Plus.js#L27541) 的解构里排除 `syncLanUrl`/`syncLanToken`，在 [L27671](S1Plus.js#L27671) 的导入清理里删除同名键；
-- 设置页「同步」tab 增加三个字段（开关、URL、token），保存走 `saveSettings()`；打开开关时校验 URL 可访问（`GET /health`）并提示 token 是否有效。
+- 设置页「设置同步」标签页增加三个字段（开关、URL、令牌），保存走 `saveSettings()`；打开开关时校验 URL 可访问（`GET /health`）并提示 token 是否有效。
 
 ## 测试计划
 
@@ -166,7 +166,7 @@ location.reload();
 
 ### Stage 2 实现状态（2026-11-04）
 
-设置页 UI 已实现：设置 → 同步新增「局域网同步（LAN Hub）」分组（开关 / Hub 地址 / 令牌 + 眼睛显示切换 / 测试连接）；保存时校验 URL scheme 与令牌并写入 `syncLanEnabled`/`syncLanUrl`/`syncLanToken`；测试连接使用输入框当前值依次请求 `/health` 与 `/snapshot`（各 8s 超时）。
+设置页 UI 已实现：在「S1 Plus 设置 → 设置同步」中新增「局域网同步（LAN Hub）」分组（开关 / Hub 地址 / 令牌 + 眼睛显示切换 / 测试连接）；保存时校验 URL scheme 与令牌并写入 `syncLanEnabled`/`syncLanUrl`/`syncLanToken`；测试连接使用输入框当前值依次请求 `/health` 与 `/snapshot`（各 8s 超时）。
 
 ### Stage 2 待办
 

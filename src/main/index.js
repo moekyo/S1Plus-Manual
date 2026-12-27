@@ -4340,7 +4340,7 @@ const buildSyncDiagnosticsSummary = () => {
   const diagnostics = getSyncDiagnostics();
   const lines = [
     `S1 Plus 同步诊断快照`,
-    `版本: ${SCRIPT_VERSION} (${SCRIPT_RELEASE_DATE})`,
+    `版本：${SCRIPT_VERSION}（${SCRIPT_RELEASE_DATE}）`,
     ...buildSyncDiagnosticsRows(diagnostics).map(
       ([label, value]) => `${label}: ${value}`
     ),
@@ -15569,7 +15569,7 @@ const updateLastSyncTimeDisplay = () => {
   const lastSyncTs = GM_getValue("s1p_last_sync_timestamp", 0);
 
   if (lastSyncTs > 0) {
-    container.textContent = `上次成功同步于: ${new Date(lastSyncTs).toLocaleString(
+    container.textContent = `上次成功同步于：${new Date(lastSyncTs).toLocaleString(
         "zh-CN",
         { hour12: false }
       )}`;
@@ -15794,7 +15794,7 @@ const buildUserBlockConfirmText = (settings = getSettings()) => {
       ? "屏蔽用户并隐藏其主题帖？"
       : "确认屏蔽该用户？";
   return settings.syncWithNativeBlacklist === true
-    ? `${baseText} (将同步至论坛黑名单)`
+    ? `${baseText}（将同步至论坛黑名单）`
     : baseText;
 };
 
@@ -16154,7 +16154,7 @@ const ensureNativeBlacklistImportButton = () => {
         }
 
         showMessage(
-          `${pageSuffix}导入完成：新增 ${result.addedCount}，更新 ${result.updatedCount}，重复UID ${result.duplicatedByIdCount}，重名跳过 ${result.duplicatedByNameCount}。${continueHint}`,
+          `${pageSuffix}导入完成：新增 ${result.addedCount}，更新 ${result.updatedCount}，重复 UID ${result.duplicatedByIdCount}，重名跳过 ${result.duplicatedByNameCount}。${continueHint}`,
           true
         );
       } catch (error) {
@@ -18778,7 +18778,7 @@ const importLocalData = ((importPayloadPrivate) => (jsonStr, options = {}) => {
   } catch (e) {
     s1pRecordDiagnosticEvent("import.failed", { module: "import", operationId: s1pImportOperationId,
       status: "failure", level: "error", message: "数据导入失败", details: { error: e } });
-    return { success: false, message: `导入失败: ${e.message}` };
+    return { success: false, message: `导入失败：${e.message}` };
   } finally {
     s1pReadingProgressSession.attach();
   }
@@ -20450,7 +20450,7 @@ const getSyncLockModeDisplayName = (mode) =>
 
 const createSyncLockLostError = (mode, stage = "unknown") => {
   const error = new Error(
-    `${getSyncLockModeDisplayName(mode)}锁已失效，任务已中止（阶段: ${stage}）。`
+    `${getSyncLockModeDisplayName(mode)}锁已失效，任务已中止（阶段：${stage}）。`
   );
   error.code = SYNC_LOCK_LOST_CODE;
   error.syncLockMode = mode;
@@ -21651,7 +21651,7 @@ const s1pNotifyBackgroundSyncResultPhase = async (
       );
       return "popup_shown";
     case "failure":
-      showMessageFn(`后台同步失败: ${result.error}`, false);
+      showMessageFn(`后台同步失败：${result.error}`, false);
       return "notified";
     case "conflict_paused":
       console.log("S1 Plus: 后台自动同步因冲突暂停状态被门控。");
@@ -22318,7 +22318,7 @@ const migrateAndValidateRemoteData = async (remoteGistObject) => {
     const calculatedHash = await calculateDataHash(data);
     if (calculatedHash !== contentHash) {
       throw new Error(
-        "云端备份已损坏 (哈希校验失败)，同步已暂停以保护您的本地数据。"
+        "云端备份已损坏（哈希校验失败），同步已暂停以保护您的本地数据。"
       );
     }
 
@@ -26264,7 +26264,7 @@ const handleForcePush = async (options = {}) => {
     });
     updateLastSyncTimeDisplay();
     completionResult = { status: "failure", error: e.message };
-    showMessage(`推送失败: ${e.message}`, false);
+    showMessage(`推送失败：${e.message}`, false);
   } finally {
     emitSyncCompletionLog({
       scope: "force_push",
@@ -26435,7 +26435,7 @@ const handleForcePull = async (options = {}) => {
     });
     updateLastSyncTimeDisplay();
     completionResult = { status: "failure", error: e.message };
-    showMessage(`拉取失败: ${e.message}`, false);
+    showMessage(`拉取失败：${e.message}`, false);
   } finally {
     emitSyncCompletionLog({
       scope: "force_pull",

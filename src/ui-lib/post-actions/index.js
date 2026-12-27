@@ -550,7 +550,7 @@ export const createUiPostActionsModule = ({
           }
 
           if (!threadId) {
-            showMessage("无法获取帖子ID，收藏失败。", false);
+            showMessage("无法获取帖子 ID，收藏失败。", false);
             return;
           }
           currentBookmarks[postId] = {
@@ -598,7 +598,7 @@ export const createUiPostActionsModule = ({
                 getSettings()
               );
             },
-            { inputPlaceholder: "添加备注 (可选)" }
+            { inputPlaceholder: "添加备注（可选）" }
           );
         });
         scriptActionsWrapper.appendChild(blockLink);
@@ -880,7 +880,7 @@ export const createUiPostActionsModule = ({
               getSettings()
             );
           },
-          { inputPlaceholder: "添加备注 (可选)" }
+          { inputPlaceholder: "添加备注（可选）" }
         );
       }
     });

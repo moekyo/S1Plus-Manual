@@ -2065,6 +2065,7 @@
       padding: 8px;
       background-color: color-mix(in srgb, var(--s1p-dialog-glass-bg) 72%, var(--s1p-bg) 28%);
       border-radius: 6px;
+      font-variant-numeric: tabular-nums;
     }
     .s1p-sync-comparison-table {
       margin-top: 16px;
@@ -2125,6 +2126,7 @@
       gap: 4px; /* 使用 gap 定义元素间距，比 margin 更现代 */
       font-family: monospace, sans-serif;
       font-size: 13px;
+      font-variant-numeric: tabular-nums;
     }
     .s1p-newer-badge {
       /* [S1P-FIX V4] 统一字体以解决跨平台对齐根源问题 */
@@ -3878,7 +3880,9 @@
       /* [优化 V2] 微调主标题尺寸 */
       font-size: 20px;
       font-weight: 600;
-      letter-spacing: -0.5px;
+      letter-spacing: 0;
+      line-height: 1.3;
+      text-wrap: balance;
     }
     .s1p-btn.s1p-settings-close-btn {
       width: 34px;
@@ -4223,6 +4227,7 @@
       color: var(--s1p-desc-t);
       font-size: 12px;
       line-height: 1.5;
+      font-variant-numeric: tabular-nums;
     }
     .s1p-list-pagination {
       display: flex;
@@ -4236,6 +4241,7 @@
       font-size: 12px;
       color: var(--s1p-desc-t);
       line-height: 1.4;
+      font-variant-numeric: tabular-nums;
     }
     .s1p-list-pagination .s1p-list-pagination-btn {
       padding: 4px 10px;
@@ -4883,7 +4889,9 @@
     .s1p-confirm-body .s1p-confirm-title {
       font-weight: 600;
       font-size: 18px;
+      line-height: 1.3;
       margin-bottom: 8px;
+      text-wrap: balance;
     }
     .s1p-confirm-body .s1p-confirm-subtitle {
       font-size: 14px;
@@ -5164,6 +5172,7 @@
       /* [优化 V2] 调整次级分组标题，拉开层级 */
       font-size: 15px;
       font-weight: 500;
+      line-height: 1.35;
       border-bottom: 1px solid var(--s1p-pri);
       padding-bottom: 12px;
       margin-bottom: 16px;

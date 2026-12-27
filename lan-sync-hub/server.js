@@ -887,11 +887,11 @@ const runGistMirror = async (reason = "scheduled") => {
           localVersion > gistMirror.state.lastHubVersion;
         let message;
         if (gistCoreChangedSinceLastMirror && hubChangedSinceLastMirror) {
-          message = `Gist 与 Hub 的核心数据都有新改动（差异字段：${differingFields}），镜像已跳过，未覆盖任何一端；请打开 S1 Plus 设置 → 同步 → 手动同步，对比后选择“向云端推送”（保留 Hub）或“从云端拉取”`;
+          message = `Gist 与 Hub 的核心数据都有新改动（差异字段：${differingFields}），镜像已跳过，未覆盖任何一端；请打开 S1 Plus 设置 → 设置同步 → 手动同步，对比后选择“向云端推送”（保留 Hub）或“从云端拉取”`;
         } else if (gistCoreChangedSinceLastMirror) {
-          message = `Gist 的核心数据已被其他设备改动（差异字段：${differingFields}），与 Hub 不一致，镜像已跳过；请打开 S1 Plus 设置 → 同步 → 手动同步，对比后选择保留哪一侧`;
+          message = `Gist 的核心数据已被其他设备改动（差异字段：${differingFields}），与 Hub 不一致，镜像已跳过；请打开 S1 Plus 设置 → 设置同步 → 手动同步，对比后选择保留哪一侧`;
         } else {
-          message = `Gist 与 Hub 的核心数据不一致（差异字段：${differingFields}），且无法确认 Gist 自上次镜像后未被改动，镜像已跳过；请打开 S1 Plus 设置 → 同步 → 手动同步，对比后选择“向云端推送”（保留 Hub）或“从云端拉取”`;
+          message = `Gist 与 Hub 的核心数据不一致（差异字段：${differingFields}），且无法确认 Gist 自上次镜像后未被改动，镜像已跳过；请打开 S1 Plus 设置 → 设置同步 → 手动同步，对比后选择“向云端推送”（保留 Hub）或“从云端拉取”`;
         }
         await setGistMirrorState({
           lastAt: Date.now(),

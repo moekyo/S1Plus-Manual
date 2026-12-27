@@ -118,7 +118,7 @@ export const createUiManualSyncModule = ({
         "zh-CN",
         { hour12: false }
       );
-      lastActionHtml = `<div class="s1p-sync-last-action">这台电脑上次手动操作: 于 ${formattedTime} <strong>${actionText}</strong>了数据</div>`;
+      lastActionHtml = `<div class="s1p-sync-last-action">这台电脑上次手动操作：${formattedTime} 已<strong>${actionText}</strong>数据</div>`;
     }
 
     const conflictPauseState =
@@ -158,7 +158,7 @@ export const createUiManualSyncModule = ({
       new Date(ts || 0).toLocaleString("zh-CN", { hour12: false });
     const localTime = formatTime(localDataObj.lastUpdated);
     const remoteTime = formatTime(remoteDataObj.lastUpdated);
-    const newerBadge = '<span class="s1p-newer-badge">(较新)</span>';
+    const newerBadge = '<span class="s1p-newer-badge">（较新）</span>';
 
     const categories = [
       { label: "屏蔽用户", key: "users" },
@@ -204,7 +204,7 @@ export const createUiManualSyncModule = ({
           if (localContentStr !== remoteContentStr) {
             // 内容不一致，根据整体时间戳判断哪边是更新的
             const updateBadge =
-              '<span class="s1p-progress-update-badge">(内容更新)</span>';
+              '<span class="s1p-progress-update-badge">（内容更新）</span>';
             if (localNewer) {
               localBadge = updateBadge;
             } else {
@@ -723,7 +723,7 @@ export const createUiManualSyncModule = ({
                     resolveManualSync(true);
                   } else {
                     noteManualFailure(result.message);
-                    showMessage(`恢复失败: ${result.message}`, false);
+                    showMessage(`恢复失败：${String(result.message || "未知错误").replace(/^导入失败[:：]\s*/, "")}`, false);
                     resolveManualSync(false);
                   }
                 } catch (error) {
@@ -731,7 +731,7 @@ export const createUiManualSyncModule = ({
                     return;
                   }
                   noteManualFailure(error?.message || "恢复失败");
-                  showMessage(`恢复失败: ${error?.message || "未知错误"}`, false);
+                  showMessage(`恢复失败：${error?.message || "未知错误"}`, false);
                   resolveManualSync(false);
                 }
               },
@@ -819,7 +819,7 @@ export const createUiManualSyncModule = ({
                     return;
                   }
                   noteManualFailure(e.message);
-                  showMessage(`推送失败: ${e.message}`, false);
+                  showMessage(`推送失败：${e.message}`, false);
                   resolveManualSync(false);
                 }
               },
@@ -997,7 +997,7 @@ export const createUiManualSyncModule = ({
                 return resolveManualSync(false);
               }
               noteManualFailure(e.message, decisionDiagnostics);
-              showMessage(`自动推送失败: ${e.message}`, false);
+              showMessage(`自动推送失败：${e.message}`, false);
               return resolveManualSync(false);
             }
           }
@@ -1056,7 +1056,7 @@ export const createUiManualSyncModule = ({
                   return resolveManualSync(false);
                 }
                 noteManualFailure(e.message, decisionDiagnostics);
-                showMessage(`自动推送失败: ${e.message}`, false);
+                showMessage(`自动推送失败：${e.message}`, false);
                 return resolveManualSync(false);
               }
             } else {
@@ -1175,7 +1175,7 @@ export const createUiManualSyncModule = ({
                   resolveManualSync(true);
                 } else {
                   noteManualFailure(result.message, decisionDiagnostics);
-                  showMessage(`导入失败: ${result.message}`, false);
+                  showMessage(result.message || "导入失败", false);
                   resolveManualSync(false);
                 }
               } catch (error) {
@@ -1186,7 +1186,7 @@ export const createUiManualSyncModule = ({
                   error?.message || "导入失败",
                   decisionDiagnostics
                 );
-                showMessage(`导入失败: ${error?.message || "未知错误"}`, false);
+                showMessage(`导入失败：${error?.message || "未知错误"}`, false);
                 resolveManualSync(false);
               }
             },
@@ -1246,7 +1246,7 @@ export const createUiManualSyncModule = ({
                   return;
                 }
                 noteManualFailure(e.message, decisionDiagnostics);
-                showMessage(`推送失败: ${e.message}`, false);
+                showMessage(`推送失败：${e.message}`, false);
                 resolveManualSync(false);
               }
             },
@@ -1352,7 +1352,7 @@ export const createUiManualSyncModule = ({
                     return;
                   }
                   noteManualFailure(e.message);
-                  showMessage(`强制推送失败: ${e.message}`, false);
+                  showMessage(`强制推送失败：${e.message}`, false);
                   resolveManualSync(false);
                 }
               },
@@ -1387,7 +1387,7 @@ export const createUiManualSyncModule = ({
             );
           } else {
             noteManualFailure(error.message);
-            showMessage(`操作失败: ${error.message}`, false);
+            showMessage(`操作失败：${error.message}`, false);
             resolveManualSync(false);
           }
         }
@@ -1405,7 +1405,7 @@ export const createUiManualSyncModule = ({
         console.error("S1 Plus: 手动同步发生未捕获异常:", error);
         recordSyncFailure(fallbackMessage, "manual");
         updateLastSyncTimeDisplay();
-        showMessage(`操作失败: ${fallbackMessage}`, false);
+        showMessage(`操作失败：${fallbackMessage}`, false);
         resolveManualSync(false);
       });
     });

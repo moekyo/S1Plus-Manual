@@ -787,7 +787,7 @@ export const createUiDebugModule = ({
       coverage: { scope: "current_tab_including_retained_reload_history", otherTabs: "not_collected; merge owner export by executionId",
         sharedReceiptStorage: typeof GM_listValues === "function" ? "immutable_event_keys" : "legacy_shared_ring",
         consoleCapture: logCollectorStarted, verboseUntil: s1pVerboseUntil, essentials: true,
-        sharedLockHistory: "immutable receipts when GM_listValues is available; legacy fallback may lose concurrent writes; bounded to 256 events / 7 days; abrupt termination or storage failure may omit events; absence is not proof of release",
+        sharedLockHistory: "Immutable receipts when GM_listValues is available. Legacy fallback can lose concurrent writes. Bounded to 256 events / 7 days. Abrupt termination or storage failure can omit events. Missing receipts do not prove release.",
         sessionStorageAvailable: state.sessionStorageAvailable,
         pendingForegroundRemoteSync: "selected intent plus its raw stored record from this tab's view; other tabs' candidate records are not enumerated",
         retainedFrom: logBuffer.length ? Math.min(...logBuffer.map((entry) => entry.ts)) : null,
@@ -980,7 +980,7 @@ export const createUiDebugModule = ({
     return { schemaVersion: 1, kind: "merged_diagnostics", exportedAt: new Date().toISOString(), sources,
       operations: s1pGetDiagnosticOperationSummaries(merged, sharedLockHistory), events: merged,
       sharedLockHistory,
-      coverage: { scope: "selected_exports", ordering: "wall_clock; compare executionId and context for causality; device clocks may differ" } };
+      coverage: { scope: "selected_exports", ordering: "Wall clock order. Compare executionId and context for causality. Device clocks can differ." } };
   };
 
   const s1pDownloadDiagnosticExport = (bundle) => {
@@ -1821,7 +1821,7 @@ export const createUiDebugModule = ({
       } else if (action === "open-input-modal") {
         if (typeof createInputModal === "function") {
           createInputModal("输入框标题", "请输入内容", "", (val) => {
-            if (typeof showMessage === "function") showMessage("输入值: " + (val || "(空)"));
+            if (typeof showMessage === "function") showMessage("输入值：" + (val || "（空）"));
           }, "确定", "请输入内容");
         }
       } else if (action === "open-advanced-confirm") {

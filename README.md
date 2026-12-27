@@ -31,8 +31,8 @@ node scripts/generate-local-loader.mjs
 ## 快速上手
 
 1. 在导航栏打开「S1 Plus 设置」。
-2. 按需配置「通用设置 / 屏蔽 / 标记 / 收藏 / 导航 / 同步」。
-3. 使用云同步时填写 Gist ID + PAT 并保存；开启自动推送还需要填写同步设备 ID。
+2. 按需配置「通用设置 / 帖子屏蔽 / 用户屏蔽 / 用户标记 / 回复收藏 / 导航栏定制 / 设置同步」。
+3. 使用远程同步时填写 Gist ID 与 PAT 并保存；开启自动推送还需要填写同步设备 ID。
 4. 第一次配置完建议手动同步一次，确认链路正常。
 
 ## 功能
@@ -57,15 +57,15 @@ node scripts/generate-local-loader.mjs
 
 ### 图片与上传
 
-- 默认隐藏帖子图片，支持单图/整楼切换；超大图限制默认 `800x1200`，可自定义并恢复默认。
-- 帖子图片懒加载的占位换成矢量 loading 环，弱网和高 DPI 下都不糊；与「默认隐藏帖子图片」的节点约定已对齐。
+- 默认隐藏帖子图片，支持单图 / 整楼切换；超大图限制默认 `800 × 1200 px`，可自定义并恢复默认。
+- 帖子图片懒加载占位改为矢量加载环，弱网和高 DPI 下都不模糊。
 - 回复弹窗与高级编辑器粘贴截图时自动上传并插入光标处；超过论坛限制自动压缩，删图后回收未提交附件，上传期间显示提示并拦截提前提交。
 - 快速回复框与版块列表的快速发帖框保留论坛原生上传流程；一次粘贴里含超限截图时，整次改由 S1 Plus 压缩上传。
 - 自定义图片查看器：滚轮缩放/滚动、拖拽平移、多图切换、失败重试、单图/全部保存，适配深色模式与 `prefers-reduced-motion`。
 
 ### 导航、链接与界面
 
-- 链接打开方式按来源独立控制：帖子/消息、阅读进度跳转、顶部导航、帖子详情页、其他论坛链接，均支持“关闭 / 新标签页 / 后台打开”。
+- 链接打开方式按来源独立控制：帖子/消息、阅读进度跳转、顶部导航、帖子详情页、其他论坛链接，均支持“关闭 / 自动切换 / 后台打开”。
 - 纯文本 URL 自动转链接；搜索栏类型菜单支持「作者」，可按用户名搜索某位用户发表的主题。
 - 后台/新标签页打开帖子时保留实际帖子标题，遇到站点名重置会自动恢复，不再出现一水的「Stage1st」标签页。
 - 自定义导航栏支持增删改与排序，空间不足的入口进入“更多”菜单；悬停/激活高亮与文字完整对齐，避免在 S1 NUX 下叠色。
@@ -77,7 +77,7 @@ node scripts/generate-local-loader.mjs
 
 - GitHub Gist 远程同步；可选局域网 LAN Hub，自动同步优先走局域网（通常 1–2 秒），Gist 保留为手动备份与跨网兜底。
 - 导航栏推送/拉取走安全比较：仅阅读进度分歧时自动合并，核心数据冲突先弹窗选择，不静默覆盖；覆盖式强制推送/拉取位于设置页，确认弹窗会写明数据会丢失。
-- 自动检查覆盖每日首次、每次加载、回到前台与持续可见时的低频轮询；先做轻量远端 probe，确认云端变化后再进入完整同步。
+- 自动检查覆盖每日首次、每次加载、回到前台与持续可见时的低频轮询；先轻量探测远端，确认云端变化后再进入完整同步。
 - 多标签页保护：手动/后台/启动/前台四类锁与全局互斥；离场页面把执行锁保留窗口压缩到 45 秒；冲突时暂停自动同步。
 - 自动推送需填写同步设备 ID；Token 到期前 3 天提醒。
 - LAN Hub 的部署、配置与故障排查见 [LAN-SYNC-GUIDE.md](LAN-SYNC-GUIDE.md)。
@@ -102,7 +102,7 @@ node scripts/generate-local-loader.mjs
 
 ## 开发
 
-- 源码真源位于 `src/`（`src/main/`、`src/ui-lib/`、`src/shared/`），通过 Rollup 无压缩构建生成根目录的 `S1Plus.js` 与 `S1Plus-UI.lib.js`；样式与静态数据在 `S1Plus.css`、`S1Plus-static-data.json`。修改 `src/` 前先执行 `npm install`，随后用 `npm run build`（或 `npm run watch`）重建产物，切勿直接手改生成物。
+- 源码真源位于 `src/`（`src/main/`、`src/ui-lib/`、`src/shared/`），通过 Rollup 非压缩构建生成根目录的 `S1Plus.js` 与 `S1Plus-UI.lib.js`；样式与静态数据在 `S1Plus.css`、`S1Plus-static-data.json`。修改 `src/` 前先执行 `npm install`，随后用 `npm run build`（或 `npm run watch`）重建产物，切勿直接手改生成物。
 - 构建校验与全量测试：
 
   ```bash
@@ -110,7 +110,7 @@ node scripts/generate-local-loader.mjs
   for t in tests/test-*.js tests/check-*.js tests/settings-migration/test-*.js; do node "$t"; done
   ```
 
-- 发布源码由 `release` 分支承载（非压缩可读源码，仅将调试快入口开关 `S1P_DEBUG_ENTRY_QUICK_ACCESS` 翻为 `false`）；UI 库 `S1Plus-UI.lib.js` 由 `library-release` 分支自动发布到 Greasy Fork Library（`scripts/publish-release-lib.sh`，等待新版本上线并回填不可变 `@require`），主脚本再通过 `scripts/publish-release-source.sh` 推送 `release` 发布。发布流程见 [DEVELOPMENT.md](DEVELOPMENT.md) 与 `.agents/skills/`。
+- 发布源码由 `release` 分支承载（非压缩可读源码，仅将调试快捷入口开关 `S1P_DEBUG_ENTRY_QUICK_ACCESS` 翻为 `false`）；UI 库 `S1Plus-UI.lib.js` 由 `library-release` 分支自动发布到 Greasy Fork Library（`scripts/publish-release-lib.sh`，等待新版本上线并回填不可变 `@require`），主脚本再通过 `scripts/publish-release-source.sh` 推送 `release` 发布。发布流程见 [DEVELOPMENT.md](DEVELOPMENT.md) 与 `.agents/skills/`。
 
 > `main` 根目录产物已固定引用真实 UI Library 版本；本地开发请用 `S1Plus-Local-*.user.js`（自带 `file://` 的 `@require`）。
 
@@ -122,7 +122,7 @@ node scripts/generate-local-loader.mjs
 
 **本地 Loader 和 Greasy Fork 版能同时启用吗？** 不要同时启用，两个实例会重复处理同一页面；切换时先停用其中一个，再刷新论坛页面。
 
-**局域网同步怎么部署？** 一台 NAS / 常开主机运行 `lan-sync-hub/` 里的 Hub 服务（Docker 或 Node 20），各设备在「同步 → 局域网同步」填 Hub 地址和令牌即可；完整步骤见 [LAN-SYNC-GUIDE.md](LAN-SYNC-GUIDE.md)。
+**局域网同步怎么部署？** 一台 NAS / 常开主机运行 `lan-sync-hub/` 里的 Hub 服务（Docker 或 Node 20），各设备在「S1 Plus 设置 → 设置同步 → 局域网同步（LAN Hub）」填 Hub 地址和令牌即可；完整步骤见 [LAN-SYNC-GUIDE.md](LAN-SYNC-GUIDE.md)。
 
 **同步异常怎么排查？** 先检查 Token / Gist / 网络；局域网同步先确认 Hub 地址可达。在设置页底部版本区域悬停 5 秒，点击出现的小点打开调试控制台，在「日志与诊断」查看同步快照与日志。
 

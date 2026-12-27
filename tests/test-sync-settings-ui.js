@@ -151,7 +151,7 @@ const navbarSyncButtonBlock = extractFunctionBlock(
     "标题同步状态开关说明文案不符合预期。",
   ],
   [
-    /<div class="s1p-sync-settings-section-title">GitHub 连接<\/div>[\s\S]*for="s1p-remote-gist-id-input">Gist ID[\s\S]*for="s1p-remote-pat-input">GitHub Personal Access Token \(PAT\)/,
+    /<div class="s1p-sync-settings-section-title">GitHub 连接<\/div>[\s\S]*for="s1p-remote-gist-id-input">Gist ID[\s\S]*for="s1p-remote-pat-input">GitHub Personal Access Token（PAT）/,
     "GitHub 连接分组缺少 Gist ID 或 PAT。",
   ],
   [
@@ -273,7 +273,7 @@ assert.doesNotMatch(
     "Hub 地址输入框缺失或未接入同步控件门控。",
   ],
   [
-    /for="s1p-lan-sync-token-input">Hub 令牌 \(HUB_TOKEN\)[\s\S]*id="s1p-lan-sync-token-input" class="s1p-input s1p-input-with-right-icon"[^>]*data-s1p-sync-control[\s\S]*id="s1p-toggle-lan-token-visibility" type="button" class="s1p-icon-btn-overlay"[\s\S]*\{\{SVG_ICON_EYE\}\}/,
+    /for="s1p-lan-sync-token-input">Hub 令牌（HUB_TOKEN）[\s\S]*id="s1p-lan-sync-token-input" class="s1p-input s1p-input-with-right-icon"[^>]*data-s1p-sync-control[\s\S]*id="s1p-toggle-lan-token-visibility" type="button" class="s1p-icon-btn-overlay"[\s\S]*\{\{SVG_ICON_EYE\}\}/,
     "Hub 令牌密码框或眼睛显示切换按钮缺失。",
   ],
   [
