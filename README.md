@@ -128,7 +128,7 @@ node scripts/generate-local-loader.mjs
 
 ## 版本与发布
 
-- 当前发布：`v7.3.2`（2026-12-23）。
+- 当前发布：`v7.3.3`（2026-12-27）。
 - Greasy Fork 主脚本由 `release` 分支发布（非压缩可读源码，当前约 149 万字符）；UI 库 `S1Plus-UI.lib.js`（当前约 97 万字符）由 `library-release` 分支自动发布到 Greasy Fork Library，并通过固定版本 `@require` 加载。`main` 可能包含尚未发布的改动。
 
 ## 反馈

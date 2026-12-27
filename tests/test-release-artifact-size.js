@@ -56,11 +56,11 @@ const uiLibStats = assertNonMinifiedAndBounded("S1Plus-UI.lib.js", uiLibSource);
 
 assert.match(
   source,
-  /@resource\s+s1p-base-css\s+https:\/\/raw\.githubusercontent\.com\/moekyo\/S1Plus-Manual\/9759707434b2a0a4ecc0239e61346b6a42d3f3d1\/S1Plus\.css/
+  /@resource\s+s1p-base-css\s+https:\/\/raw\.githubusercontent\.com\/moekyo\/S1Plus-Manual\/bf8233c07f35a6e901ea33676b0bd883199ad8f9\/S1Plus\.css/
 );
 assert.match(
   source,
-  /@resource\s+s1p-static-data\s+https:\/\/raw\.githubusercontent\.com\/moekyo\/S1Plus-Manual\/a9365b2665d0487ac55a796ad70de5c8783f9051\/S1Plus-static-data\.json/
+  /@resource\s+s1p-static-data\s+https:\/\/raw\.githubusercontent\.com\/moekyo\/S1Plus-Manual\/bf8233c07f35a6e901ea33676b0bd883199ad8f9\/S1Plus-static-data\.json/
 );
 assert.match(source, /@grant\s+GM_getResourceText/);
 

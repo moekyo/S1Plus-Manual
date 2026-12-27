@@ -86,8 +86,8 @@ disposeS1pThemeSynchronization,
 detectS1Nux,
 } from "./theme/index.js";
 
-const SCRIPT_VERSION = "7.3.2";
-const SCRIPT_RELEASE_DATE = "2026-12-23";
+const SCRIPT_VERSION = "7.3.3";
+const SCRIPT_RELEASE_DATE = "2026-12-27";
 // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区，一次点击即可打开；
 // 发布产物由 scripts/build-release-artifact.js 把这里翻成 false，回落到原来的
 // 「页脚悬停 5 秒出现小圆点，再点击」入口。
@@ -29228,8 +29228,9 @@ const showFirstTimeWelcomeIfNeeded = () => {
   // [OPTIMIZED] 优化HTML结构以改善文本布局和换行
   const bodyHtml = `
     <p>已更新至 v${SCRIPT_VERSION}！</p>
-    <p><strong>导航栏悬停高亮对齐</strong>：自定义导航项在悬停和激活时，高亮背景与文字完整对齐，不再出现偏窄或缺一块。</p>
-    <p><strong>避免高亮叠色</strong>：开启 S1 NUX 后，悬停已激活的导航项不会再叠加第二层背景导致颜色加深。</p>
+    <p><strong>界面文案更统一</strong>：设置面板、同步提示与确认弹窗的标点、中英文间距和术语已统一，修正重复“美化”等旧文案。</p>
+    <p><strong>阅读更舒适</strong>：弹窗标题行高与换行更自然，列表、分页和同步对比数值使用等宽数字，减少跳动。</p>
+    <p><strong>同步设置更安全</strong>：Token 输入框改用无凭据提示文本，避免疑似 Token 的占位符随静态资源分发。</p>
   `;
 
   const buttons = [
