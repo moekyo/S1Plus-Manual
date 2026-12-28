@@ -1,5 +1,9 @@
 import { deterministicSort } from "../../shared/hash.js";
 import { normalizeCustomNavLinks, sanitizeRecordObject } from "../../shared/utils.js";
+import {
+  LOW_COMBAT_POWER_THRESHOLD_DEFAULT,
+  normalizeLowCombatPowerThreshold,
+} from "../../shared/low-combat-power.js";
 import { hasComparableValueChanged } from "./index.js";
 import { createPageEnhancementProjectionModule } from "../page-effects/projection.js";
 import { createSettingsSemanticsModule } from "../page-effects/settings-semantics.js";
@@ -37,6 +41,8 @@ export const createSettingsModule = ({
 }) => {
   const defaultSettings = {
     enablePostBlocking: true,
+    hideLowCombatPowerPosts: false,
+    lowCombatPowerThreshold: LOW_COMBAT_POWER_THRESHOLD_DEFAULT,
     enableGeneralSettings: true,
     enableUserBlocking: true,
     enableUserTagging: true,
@@ -533,6 +539,20 @@ export const createSettingsModule = ({
       markMigration("auto_link_plain_text_urls_normalized");
     }
     settings.autoLinkPlainTextUrls = normalizedAutoLinkPlainTextUrls;
+    applyNormalizedBooleanSetting(
+      "hideLowCombatPowerPosts",
+      settings.hideLowCombatPowerPosts === true,
+      "hide_low_combat_power_posts_normalized"
+    );
+    const normalizedLowCombatPowerThreshold =
+      normalizeLowCombatPowerThreshold(
+        settings.lowCombatPowerThreshold,
+        defaultSettings.lowCombatPowerThreshold
+      );
+    if (settings.lowCombatPowerThreshold !== normalizedLowCombatPowerThreshold) {
+      markMigration("low_combat_power_threshold_normalized");
+    }
+    settings.lowCombatPowerThreshold = normalizedLowCombatPowerThreshold;
     applyNormalizedBooleanSetting(
       "restoreBlockedContent",
       normalizeBooleanWithDefault(

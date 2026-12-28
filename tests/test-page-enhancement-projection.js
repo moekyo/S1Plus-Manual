@@ -112,6 +112,7 @@ const testFullProjectionOwnsOrderAndDisablePolicy = () => {
     "restoreManagedVisibility",
     "removeBlockButtonsFromThreads",
     "clearKeywordHiddenThreads",
+    "hideLowCombatPowerPosts",
     "hideBlockedUserQuotes",
     "hideBlockedUserRatings",
     "hideBlockedUserNotifications",
@@ -143,13 +144,14 @@ const testFullProjectionOwnsOrderAndDisablePolicy = () => {
 
   calls.length = 0;
   projection.project({ type: "full", settings: settingsWith() });
-  assert.deepStrictEqual(names(calls).slice(0, 9), [
+  assert.deepStrictEqual(names(calls).slice(0, 10), [
     "manageFloatingControls",
     "hideBlockedThreads",
     "hideThreadsByTitleKeyword",
     "addBlockButtonsToThreads",
     "applyUserThreadBlocklist",
     "hideBlockedPosts",
+    "hideLowCombatPowerPosts",
     "hideBlockedUsersPosts",
     "hideBlockedUserQuotes",
     "hideBlockedUserRatings",
@@ -228,6 +230,7 @@ const testMutationProjectionChoosesScopedOrFullFallback = () => {
     "hideBlockedUserRatings",
     "hideBlockedUserNotifications",
     "hideBlockedPostsInTables",
+    "hideLowCombatPowerPostsInTables",
     "hideSystemBlockedPosts",
     "addActionsToSinglePost",
     "addProfileHeaderBlockButton",
@@ -317,7 +320,7 @@ const testMutationProjectionChoosesScopedOrFullFallback = () => {
     type: "mutation",
     mode: "fallback-full",
   });
-  assert.deepStrictEqual(names(calls).slice(0, 10), [
+  assert.deepStrictEqual(names(calls).slice(0, 11), [
     "hideBlockedThreads",
     "hideThreadsByTitleKeyword",
     "addBlockButtonsToThreads",
@@ -328,6 +331,7 @@ const testMutationProjectionChoosesScopedOrFullFallback = () => {
     "hideBlockedUserRatings",
     "hideBlockedUserNotifications",
     "hideBlockedPosts",
+    "hideLowCombatPowerPosts",
   ]);
   assert.equal(names(calls).includes("addActionsToPostFooter"), true);
   assert.equal(
@@ -429,6 +433,15 @@ const testSettingsProjectionReusesSettingsSemantics = () => {
   ]);
 
   calls.length = 0;
+  projection.project({
+    type: "settings",
+    changedPaths: ["lowCombatPowerThreshold"],
+    settings: settingsWith({ lowCombatPowerThreshold: 10 }),
+    origin: "cross_tab",
+  });
+  assert.deepStrictEqual(names(calls), ["hideLowCombatPowerPosts"]);
+
+  calls.length = 0;
   const modalFeature = projection.project({
     type: "settings",
     changedPaths: ["enablePostBlocking"],
@@ -443,6 +456,7 @@ const testSettingsProjectionReusesSettingsSemantics = () => {
     "removeBlockButtonsFromThreads",
     "refreshPostActions",
     "showBlockedPosts",
+    "hideLowCombatPowerPosts",
     "markRuntimeSnapshot",
   ]);
 

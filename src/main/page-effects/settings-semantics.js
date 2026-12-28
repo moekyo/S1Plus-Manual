@@ -164,6 +164,16 @@ export const createSettingsSemanticsModule = ({
         modalTabs: ["general-settings"],
       }),
       blockThreadsOnUserBlock: freezeDefinition({ modalTabs: ["threads"] }),
+      hideLowCombatPowerPosts: freezeDefinition({
+        effectClass: "lightweight",
+        runtimeIntents: ["low_combat_power_posts"],
+        modalTabs: ["threads"],
+      }),
+      lowCombatPowerThreshold: freezeDefinition({
+        effectClass: "lightweight",
+        runtimeIntents: ["low_combat_power_posts"],
+        modalTabs: ["threads"],
+      }),
       syncWithNativeBlacklist: freezeDefinition({
         modalTabs: ["threads", "users"],
       }),

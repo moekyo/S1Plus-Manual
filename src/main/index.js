@@ -17,6 +17,10 @@ normalizeNumericId,
 extractUidFromProfileHref,
 deepCloneSyncValue,
 } from "../shared/utils.js";
+import {
+  LOW_COMBAT_POWER_HIDDEN_CLASS,
+  normalizeLowCombatPowerThreshold,
+} from "../shared/low-combat-power.js";
 import { createFloatingControlsManager } from "./floating-controls/index.js";
 import {
   getS1pLayoutViewportWidth,
@@ -16629,6 +16633,94 @@ const hideBlockedPostsInTables = (postTables = []) => {
   });
 };
 
+const normalizeCombatPowerText = (text) =>
+  String(text || "")
+    .replace(/[，]/g, ",")
+    .replace(/,/g, "")
+    .replace(/[０-９]/g, (char) =>
+      String.fromCharCode(char.charCodeAt(0) - 0xfee0)
+    )
+    .replace(/[＋]/g, "+")
+    .replace(/[－−]/g, "-")
+    .replace(/：/g, ":");
+const parseCombatPowerNumberMatch = (match) => {
+  if (!match) return null;
+  const sign = match[1] === "-" ? -1 : 1;
+  const value = Number(match[2]) * sign;
+  return Number.isFinite(value) ? value : null;
+};
+const extractCombatPowerValue = (text) => {
+  const normalizedText = normalizeCombatPowerText(text);
+  const labeledMatch = normalizedText.match(
+    /战斗力\s*:?\s*([+-]?)\s*(\d+)/
+  );
+  if (labeledMatch) return parseCombatPowerNumberMatch(labeledMatch);
+  const trailingMatch = normalizedText.match(
+    /^\s*([+-]?)\s*(\d+)\s*(?:鹅\s*)?战斗力\s*$/
+  );
+  return parseCombatPowerNumberMatch(trailingMatch);
+};
+const extractCombatPowerFromStatHeader = extractCombatPowerValue;
+const extractCombatPowerFromUserInfoText = extractCombatPowerValue;
+const parseNumericCombatPowerCell = (text) => {
+  const normalizedText = normalizeCombatPowerText(text).trim();
+  const match = normalizedText.match(/^([+-]?)\s*(\d+)\s*鹅?$/);
+  return parseCombatPowerNumberMatch(match);
+};
+const getPostAuthorCombatPower = (postTable) => {
+  if (!(postTable instanceof Element)) return null;
+  const statHeaders = Array.from(
+    postTable.querySelectorAll(".pls .tns.xg2 th") || []
+  );
+  for (const header of statHeaders) {
+    const value = extractCombatPowerFromStatHeader(header.textContent);
+    if (value !== null) return value;
+  }
+  // S1 NUX 与原生布局都可能仅通过 CSS 显示“鹅”等标签，保留第二列纯数值兜底。
+  if (statHeaders.length >= 2) {
+    const value = parseNumericCombatPowerCell(statHeaders[1]?.textContent);
+    if (value !== null) return value;
+  }
+  const userInfoParagraphs =
+    postTable.querySelectorAll(".pls .p_pop p") || [];
+  for (const paragraph of userInfoParagraphs) {
+    const value = extractCombatPowerFromUserInfoText(paragraph.textContent);
+    if (value !== null) return value;
+  }
+  return null;
+};
+const applyLowCombatPowerPostVisibility = (
+  postTables = null,
+  settings = getSettings()
+) => {
+  const enabled =
+    settings.enablePostBlocking === true &&
+    settings.hideLowCombatPowerPosts === true;
+  const threshold = normalizeLowCombatPowerThreshold(
+    settings.lowCombatPowerThreshold
+  );
+  const tables = Array.isArray(postTables)
+    ? postTables.filter((table) => table instanceof Element)
+    : Array.from(document.querySelectorAll("table.plhin"));
+  tables.forEach((postTable) => {
+    if (!enabled) {
+      postTable.classList.remove(LOW_COMBAT_POWER_HIDDEN_CLASS);
+      return;
+    }
+    const combatPower = getPostAuthorCombatPower(postTable);
+    postTable.classList.toggle(
+      LOW_COMBAT_POWER_HIDDEN_CLASS,
+      combatPower !== null && combatPower < threshold
+    );
+  });
+};
+const hideLowCombatPowerPosts = (settings = getSettings()) =>
+  applyLowCombatPowerPostVisibility(null, settings);
+const hideLowCombatPowerPostsInTables = (
+  postTables = [],
+  settings = getSettings()
+) => applyLowCombatPowerPostVisibility(postTables, settings);
+
 const hideSystemBlockedPosts = () => {
   const settings = getSettings();
   const shouldHideSystemBlocked =
@@ -16761,6 +16853,8 @@ const restoreManagedVisibilityAfterDataImport = (settings = getSettings()) => {
       postTable.removeAttribute("style");
     }
   });
+
+  applyLowCombatPowerPostVisibility(null, settings);
 };
 
 const normalizeScopeRoots = (scopeRoots) => {
@@ -29379,6 +29473,7 @@ const s1pPageEnhancementProjectionEffects = Object.freeze({
   addBlockButtonsToThreads,
   applyUserThreadBlocklist,
   hideBlockedPosts,
+  hideLowCombatPowerPosts,
   restoreManagedVisibility: restoreManagedVisibilityAfterDataImport,
   removeBlockButtonsFromThreads,
   clearKeywordHiddenThreads: s1pClearKeywordHiddenThreadsForProjection,
@@ -29428,6 +29523,7 @@ const s1pPageEnhancementProjectionEffects = Object.freeze({
   addProgressJumpButtonsForRows,
   hideBlockedUsersPostsInTables,
   hideBlockedPostsInTables,
+  hideLowCombatPowerPostsInTables,
   addActionsToSinglePost,
   addActionsToPostFooter,
   initializeNavbar,

@@ -54,6 +54,7 @@ export const createPageEnhancementProjectionModule = ({
         call("removeBlockButtonsFromThreads");
         clearKeywordHiddenThreads();
       }
+      call("hideLowCombatPowerPosts");
 
       if (shouldEnableUserBlocking) {
         call("hideBlockedUsersPosts");
@@ -240,9 +241,11 @@ export const createPageEnhancementProjectionModule = ({
         if (isEnabled(settings, "enablePostBlocking")) {
           if (canUsePostScope) {
             call("hideBlockedPostsInTables", postTables);
+            call("hideLowCombatPowerPostsInTables", postTables);
           } else {
             usedFullFallback = true;
             call("hideBlockedPosts");
+            call("hideLowCombatPowerPosts");
           }
         }
         if (isEnabled(settings, "hideSystemBlockedPosts")) {
@@ -319,6 +322,7 @@ export const createPageEnhancementProjectionModule = ({
           );
           call("refreshPostActions");
           call(enabled ? "hideBlockedPosts" : "showBlockedPosts");
+          call("hideLowCombatPowerPosts");
           return true;
         case "enableUserBlocking":
           call("refreshPostActions");
@@ -412,6 +416,9 @@ export const createPageEnhancementProjectionModule = ({
       }
       if (intents.has("hide_system_blocked_posts")) {
         call("hideSystemBlockedPosts");
+      }
+      if (intents.has("low_combat_power_posts")) {
+        call("hideLowCombatPowerPosts");
       }
       if (intents.has("restore_blocked_content")) {
         call("applyInterfaceCustomizations");

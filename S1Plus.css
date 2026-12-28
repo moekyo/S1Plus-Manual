@@ -198,6 +198,9 @@
     .s1p-hidden-blocked-rating-block {
       display: none !important;
     }
+    table.plhin.s1p-hidden-by-low-combat-power {
+      display: none !important;
+    }
 
 
     @keyframes s1p-tab-fade-in {
