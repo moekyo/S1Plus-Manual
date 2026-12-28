@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         S1 Plus - Stage1st 体验增强套件
 // @namespace    http://tampermonkey.net/
-// @version      7.3.3
+// @version      7.4.0
 // @description  为Stage1st论坛提供帖子/用户/楼层屏蔽、导航栏自定义、自动签到、阅读进度跟踪、回复收藏、远程同步等多种功能，全方位优化你的论坛体验。
 // @author       moekyo
 // @match        https://stage1st.com/2b/*
-// @resource     s1p-base-css https://raw.githubusercontent.com/moekyo/S1Plus-Manual/bf8233c07f35a6e901ea33676b0bd883199ad8f9/S1Plus.css
+// @resource     s1p-base-css https://raw.githubusercontent.com/moekyo/S1Plus-Manual/2ccac1b2bfd2189986c02bc712875b23465f2ac0/S1Plus.css
 // @resource     s1p-static-data https://raw.githubusercontent.com/moekyo/S1Plus-Manual/bf8233c07f35a6e901ea33676b0bd883199ad8f9/S1Plus-static-data.json
-// @require      https://update.greasyfork.org/scripts/611607/2050394/S1Plus%20UI%20Library.js
+// @require      https://update.greasyfork.org/scripts/611607/2051708/S1Plus%20UI%20Library.js
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        GM_getResourceText
@@ -269,6 +269,27 @@
       cloned[key] = deepCloneSyncValue(value[key]);
     });
     return cloned;
+  };
+
+  const LOW_COMBAT_POWER_THRESHOLD_MIN = -999999;
+  const LOW_COMBAT_POWER_THRESHOLD_MAX = 999999;
+  const LOW_COMBAT_POWER_THRESHOLD_DEFAULT = 0;
+  const LOW_COMBAT_POWER_HIDDEN_CLASS =
+    "s1p-hidden-by-low-combat-power";
+
+  const normalizeLowCombatPowerThreshold = (
+    value,
+    fallback = LOW_COMBAT_POWER_THRESHOLD_DEFAULT
+  ) => {
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) {
+      return fallback;
+    }
+    const rounded = Math.round(parsed);
+    return Math.min(
+      LOW_COMBAT_POWER_THRESHOLD_MAX,
+      Math.max(LOW_COMBAT_POWER_THRESHOLD_MIN, rounded)
+    );
   };
 
   // --- 悬浮控件管理器 ---
@@ -12277,6 +12298,7 @@
           call("removeBlockButtonsFromThreads");
           clearKeywordHiddenThreads();
         }
+        call("hideLowCombatPowerPosts");
 
         if (shouldEnableUserBlocking) {
           call("hideBlockedUsersPosts");
@@ -12463,9 +12485,11 @@
           if (isEnabled(settings, "enablePostBlocking")) {
             if (canUsePostScope) {
               call("hideBlockedPostsInTables", postTables);
+              call("hideLowCombatPowerPostsInTables", postTables);
             } else {
               usedFullFallback = true;
               call("hideBlockedPosts");
+              call("hideLowCombatPowerPosts");
             }
           }
           if (isEnabled(settings, "hideSystemBlockedPosts")) {
@@ -12542,6 +12566,7 @@
             );
             call("refreshPostActions");
             call(enabled ? "hideBlockedPosts" : "showBlockedPosts");
+            call("hideLowCombatPowerPosts");
             return true;
           case "enableUserBlocking":
             call("refreshPostActions");
@@ -12635,6 +12660,9 @@
         }
         if (intents.has("hide_system_blocked_posts")) {
           call("hideSystemBlockedPosts");
+        }
+        if (intents.has("low_combat_power_posts")) {
+          call("hideLowCombatPowerPosts");
         }
         if (intents.has("restore_blocked_content")) {
           call("applyInterfaceCustomizations");
@@ -12935,6 +12963,16 @@
           modalTabs: ["general-settings"],
         }),
         blockThreadsOnUserBlock: freezeDefinition({ modalTabs: ["threads"] }),
+        hideLowCombatPowerPosts: freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["low_combat_power_posts"],
+          modalTabs: ["threads"],
+        }),
+        lowCombatPowerThreshold: freezeDefinition({
+          effectClass: "lightweight",
+          runtimeIntents: ["low_combat_power_posts"],
+          modalTabs: ["threads"],
+        }),
         syncWithNativeBlacklist: freezeDefinition({
           modalTabs: ["threads", "users"],
         }),
@@ -13235,6 +13273,8 @@
   }) => {
     const defaultSettings = {
       enablePostBlocking: true,
+      hideLowCombatPowerPosts: false,
+      lowCombatPowerThreshold: LOW_COMBAT_POWER_THRESHOLD_DEFAULT,
       enableGeneralSettings: true,
       enableUserBlocking: true,
       enableUserTagging: true,
@@ -13731,6 +13771,20 @@
         markMigration("auto_link_plain_text_urls_normalized");
       }
       settings.autoLinkPlainTextUrls = normalizedAutoLinkPlainTextUrls;
+      applyNormalizedBooleanSetting(
+        "hideLowCombatPowerPosts",
+        settings.hideLowCombatPowerPosts === true,
+        "hide_low_combat_power_posts_normalized"
+      );
+      const normalizedLowCombatPowerThreshold =
+        normalizeLowCombatPowerThreshold(
+          settings.lowCombatPowerThreshold,
+          defaultSettings.lowCombatPowerThreshold
+        );
+      if (settings.lowCombatPowerThreshold !== normalizedLowCombatPowerThreshold) {
+        markMigration("low_combat_power_threshold_normalized");
+      }
+      settings.lowCombatPowerThreshold = normalizedLowCombatPowerThreshold;
       applyNormalizedBooleanSetting(
         "restoreBlockedContent",
         normalizeBooleanWithDefault(
@@ -14493,8 +14547,8 @@
     };
   };
 
-  const SCRIPT_VERSION = "7.3.3";
-  const SCRIPT_RELEASE_DATE = "2026-12-27";
+  const SCRIPT_VERSION = "7.4.0";
+  const SCRIPT_RELEASE_DATE = "2026-12-28";
   // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区，一次点击即可打开；
   // 发布产物由 scripts/build-release-artifact.js 把这里翻成 false，回落到原来的
   // 「页脚悬停 5 秒出现小圆点，再点击」入口。
@@ -31036,6 +31090,94 @@
     });
   };
 
+  const normalizeCombatPowerText = (text) =>
+    String(text || "")
+      .replace(/[，]/g, ",")
+      .replace(/,/g, "")
+      .replace(/[０-９]/g, (char) =>
+        String.fromCharCode(char.charCodeAt(0) - 0xfee0)
+      )
+      .replace(/[＋]/g, "+")
+      .replace(/[－−]/g, "-")
+      .replace(/：/g, ":");
+  const parseCombatPowerNumberMatch = (match) => {
+    if (!match) return null;
+    const sign = match[1] === "-" ? -1 : 1;
+    const value = Number(match[2]) * sign;
+    return Number.isFinite(value) ? value : null;
+  };
+  const extractCombatPowerValue = (text) => {
+    const normalizedText = normalizeCombatPowerText(text);
+    const labeledMatch = normalizedText.match(
+      /战斗力\s*:?\s*([+-]?)\s*(\d+)/
+    );
+    if (labeledMatch) return parseCombatPowerNumberMatch(labeledMatch);
+    const trailingMatch = normalizedText.match(
+      /^\s*([+-]?)\s*(\d+)\s*(?:鹅\s*)?战斗力\s*$/
+    );
+    return parseCombatPowerNumberMatch(trailingMatch);
+  };
+  const extractCombatPowerFromStatHeader = extractCombatPowerValue;
+  const extractCombatPowerFromUserInfoText = extractCombatPowerValue;
+  const parseNumericCombatPowerCell = (text) => {
+    const normalizedText = normalizeCombatPowerText(text).trim();
+    const match = normalizedText.match(/^([+-]?)\s*(\d+)\s*鹅?$/);
+    return parseCombatPowerNumberMatch(match);
+  };
+  const getPostAuthorCombatPower = (postTable) => {
+    if (!(postTable instanceof Element)) return null;
+    const statHeaders = Array.from(
+      postTable.querySelectorAll(".pls .tns.xg2 th") || []
+    );
+    for (const header of statHeaders) {
+      const value = extractCombatPowerFromStatHeader(header.textContent);
+      if (value !== null) return value;
+    }
+    // S1 NUX 与原生布局都可能仅通过 CSS 显示“鹅”等标签，保留第二列纯数值兜底。
+    if (statHeaders.length >= 2) {
+      const value = parseNumericCombatPowerCell(statHeaders[1]?.textContent);
+      if (value !== null) return value;
+    }
+    const userInfoParagraphs =
+      postTable.querySelectorAll(".pls .p_pop p") || [];
+    for (const paragraph of userInfoParagraphs) {
+      const value = extractCombatPowerFromUserInfoText(paragraph.textContent);
+      if (value !== null) return value;
+    }
+    return null;
+  };
+  const applyLowCombatPowerPostVisibility = (
+    postTables = null,
+    settings = getSettings()
+  ) => {
+    const enabled =
+      settings.enablePostBlocking === true &&
+      settings.hideLowCombatPowerPosts === true;
+    const threshold = normalizeLowCombatPowerThreshold(
+      settings.lowCombatPowerThreshold
+    );
+    const tables = Array.isArray(postTables)
+      ? postTables.filter((table) => table instanceof Element)
+      : Array.from(document.querySelectorAll("table.plhin"));
+    tables.forEach((postTable) => {
+      if (!enabled) {
+        postTable.classList.remove(LOW_COMBAT_POWER_HIDDEN_CLASS);
+        return;
+      }
+      const combatPower = getPostAuthorCombatPower(postTable);
+      postTable.classList.toggle(
+        LOW_COMBAT_POWER_HIDDEN_CLASS,
+        combatPower !== null && combatPower < threshold
+      );
+    });
+  };
+  const hideLowCombatPowerPosts = (settings = getSettings()) =>
+    applyLowCombatPowerPostVisibility(null, settings);
+  const hideLowCombatPowerPostsInTables = (
+    postTables = [],
+    settings = getSettings()
+  ) => applyLowCombatPowerPostVisibility(postTables, settings);
+
   const hideSystemBlockedPosts = () => {
     const settings = getSettings();
     const shouldHideSystemBlocked =
@@ -31168,6 +31310,8 @@
         postTable.removeAttribute("style");
       }
     });
+
+    applyLowCombatPowerPostVisibility(null, settings);
   };
 
   const normalizeScopeRoots = (scopeRoots) => {
@@ -43635,9 +43779,8 @@
     // [OPTIMIZED] 优化HTML结构以改善文本布局和换行
     const bodyHtml = `
     <p>已更新至 v${SCRIPT_VERSION}！</p>
-    <p><strong>界面文案更统一</strong>：设置面板、同步提示与确认弹窗的标点、中英文间距和术语已统一，修正重复“美化”等旧文案。</p>
-    <p><strong>阅读更舒适</strong>：弹窗标题行高与换行更自然，列表、分页和同步对比数值使用等宽数字，减少跳动。</p>
-    <p><strong>同步设置更安全</strong>：Token 输入框改用无凭据提示文本，避免疑似 Token 的占位符随静态资源分发。</p>
+    <p><strong>新增按作者战斗力屏蔽</strong>：在“帖子屏蔽”里可设置战斗力阈值（鹅数），低于阈值的楼层会自动隐藏，只保留更有参考价值的回复。</p>
+    <p>缺少战斗力数据的楼层不会被误隐藏，不影响正常浏览。</p>
   `;
 
     const buttons = [
@@ -43786,6 +43929,7 @@
     addBlockButtonsToThreads,
     applyUserThreadBlocklist,
     hideBlockedPosts,
+    hideLowCombatPowerPosts,
     restoreManagedVisibility: restoreManagedVisibilityAfterDataImport,
     removeBlockButtonsFromThreads,
     clearKeywordHiddenThreads: s1pClearKeywordHiddenThreadsForProjection,
@@ -43835,6 +43979,7 @@
     addProgressJumpButtonsForRows,
     hideBlockedUsersPostsInTables,
     hideBlockedPostsInTables,
+    hideLowCombatPowerPostsInTables,
     addActionsToSinglePost,
     addActionsToPostFooter,
     initializeNavbar,
