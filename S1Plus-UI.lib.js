@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         S1Plus UI Library
 // @namespace    http://tampermonkey.net/
-// @version      7.3.3
+// @version      7.4.0
 // @description  S1 Plus 的 UI 库：设置弹窗、确认/输入对话框、日期选择器、标签与显示浮层、楼层按钮、阅读进度 UI、自动签到与浮动控件
 // @author       moekyo
 // @license      MIT
@@ -2589,6 +2589,27 @@ function createS1pUiModule(deps) {
       createDatePicker,
       openTokenExpiryConfigModal,
     };
+  };
+
+  const LOW_COMBAT_POWER_THRESHOLD_MIN = -999999;
+  const LOW_COMBAT_POWER_THRESHOLD_MAX = 999999;
+  const LOW_COMBAT_POWER_THRESHOLD_DEFAULT = 0;
+  const LOW_COMBAT_POWER_HIDDEN_CLASS =
+    "s1p-hidden-by-low-combat-power";
+
+  const normalizeLowCombatPowerThreshold = (
+    value,
+    fallback = LOW_COMBAT_POWER_THRESHOLD_DEFAULT
+  ) => {
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) {
+      return fallback;
+    }
+    const rounded = Math.round(parsed);
+    return Math.min(
+      LOW_COMBAT_POWER_THRESHOLD_MAX,
+      Math.max(LOW_COMBAT_POWER_THRESHOLD_MIN, rounded)
+    );
   };
 
   const createUiSettingsModalModule = ({
@@ -5850,6 +5871,24 @@ function createS1pUiModule(deps) {
           : "";
         const contentHTML = `
                 <div class="s1p-settings-group">
+                    <div class="s1p-settings-group-title">按作者战斗力屏蔽</div>
+                    <div class="s1p-settings-item">
+                        <label class="s1p-settings-label" for="s1p-hideLowCombatPowerPosts">屏蔽战斗力低于阈值的楼层</label>
+                        <label class="s1p-switch"><input type="checkbox" id="s1p-hideLowCombatPowerPosts" class="s1p-settings-checkbox" data-setting="hideLowCombatPowerPosts" ${settings.hideLowCombatPowerPosts ? "checked" : ""
+          }><span class="s1p-slider"></span></label>
+                    </div>
+                    <p class="s1p-setting-desc">按楼层左侧用户信息中的战斗力（鹅数）判断；战斗力低于阈值的楼层会被隐藏。不会读取或隐藏无战斗力数据的楼层；App/移动版回退渲染的楼层不含战斗力信息，不受此规则影响。</p>
+                    <div class="s1p-settings-item">
+                        <label class="s1p-settings-label" for="s1p-lowCombatPowerThreshold">战斗力阈值（低于此值隐藏）</label>
+                        <div class="s1p-image-size-limit-input-wrap">
+                            <input type="number" id="s1p-lowCombatPowerThreshold" class="s1p-input s1p-image-size-limit-input" data-setting="lowCombatPowerThreshold" min="${LOW_COMBAT_POWER_THRESHOLD_MIN}" max="${LOW_COMBAT_POWER_THRESHOLD_MAX}" step="1" value="${settings.lowCombatPowerThreshold}">
+                            <span class="s1p-image-size-limit-unit">鹅</span>
+                        </div>
+                    </div>
+                    <p class="s1p-setting-desc">例如设为 0 时隐藏战斗力为负数的楼层；设为 10 时隐藏战斗力低于 10 的全部楼层。</p>
+                </div>
+
+                <div class="s1p-settings-group">
                     <div class="s1p-settings-group-title">标题关键字屏蔽规则</div>
                     <p class="s1p-setting-desc">将自动屏蔽标题匹配已启用规则的帖子，支持正则表达式。修改后请点击“保存规则”以生效。</p>
                     ${buildListSummaryHtml(
@@ -8158,6 +8197,9 @@ function createS1pUiModule(deps) {
                 latestSettings.limitImagesBySize === true
               );
             }
+          }
+          if (settingKey === "lowCombatPowerThreshold") {
+            target.value = String(latestSettings[settingKey]);
           }
         }
 
