@@ -214,8 +214,7 @@ const latestVersionSection = changelog.slice(
   afterFirstVersion === -1 ? changelog.length : afterFirstVersion
 );
 const hasReleaseEntries = (section) =>
-  section.includes("移除设置模板中的疑似 Token 占位符") &&
-  section.includes("界面文案与排版统一");
+  section.includes("按作者战斗力屏蔽楼层");
 assert.ok(
   hasReleaseEntries(unreleasedSection) || hasReleaseEntries(latestVersionSection),
   "本次发布条目应位于 Unreleased 或最新版本区段。"
