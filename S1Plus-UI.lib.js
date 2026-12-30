@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         S1Plus UI Library
 // @namespace    http://tampermonkey.net/
-// @version      7.4.0
+// @version      7.5.0
 // @description  S1 Plus 的 UI 库：设置弹窗、确认/输入对话框、日期选择器、标签与显示浮层、楼层按钮、阅读进度 UI、自动签到与浮动控件
 // @author       moekyo
 // @license      MIT
@@ -20132,6 +20132,19 @@ function createS1pUiModule(deps) {
         allowUpscale: false,
       });
     };
+    const fitS1pImageViewerOriginalToViewport = () => {
+      const state = s1pImageViewerState;
+      if (!state.image || !state.viewport) {
+        return false;
+      }
+      const naturalWidth = Number(state.image.naturalWidth || 0);
+      const naturalHeight = Number(state.image.naturalHeight || 0);
+      return applyS1pImageViewerFitBySize(naturalWidth, naturalHeight, {
+        contain: false,
+        allowUpscale: false,
+        scaleRatio: 1,
+      });
+    };
     const applyS1pImageViewerZoomDisplayTransform = () => {
       if (fitS1pImageViewerToViewport()) {
         return;
@@ -21765,6 +21778,7 @@ function createS1pUiModule(deps) {
             ${SVG_ICON_CHEVRON_DOWN}
           </button>
           <button type="button" class="s1p-btn" data-action="fit">\u5b8c\u6574\u663e\u793a</button>
+          <button type="button" class="s1p-btn" data-action="original">\u539f\u59cb\u5927\u5c0f</button>
           <button type="button" class="s1p-btn" data-action="reset">\u653e\u5927\u663e\u793a</button>
           <button type="button" class="s1p-btn" data-action="save">\u4fdd\u5b58\u56fe\u7247</button>
           <button type="button" class="s1p-btn" data-action="save-all">\u4fdd\u5b58\u5168\u90e8\u56fe\u7247</button>
@@ -21821,6 +21835,7 @@ function createS1pUiModule(deps) {
       const scrollUpBtn = overlay.querySelector('button[data-action="scroll-up"]');
       const scrollDownBtn = overlay.querySelector('button[data-action="scroll-down"]');
       const fitBtn = overlay.querySelector('button[data-action="fit"]');
+      const originalBtn = overlay.querySelector('button[data-action="original"]');
       const prevBtn = overlay.querySelector('button[data-action="prev"]');
       const nextBtn = overlay.querySelector('button[data-action="next"]');
       const resetBtn = overlay.querySelector('button[data-action="reset"]');
@@ -21848,6 +21863,7 @@ function createS1pUiModule(deps) {
         !(scrollUpBtn instanceof HTMLButtonElement) ||
         !(scrollDownBtn instanceof HTMLButtonElement) ||
         !(fitBtn instanceof HTMLButtonElement) ||
+        !(originalBtn instanceof HTMLButtonElement) ||
         !(prevBtn instanceof HTMLButtonElement) ||
         !(nextBtn instanceof HTMLButtonElement) ||
         !(resetBtn instanceof HTMLButtonElement) ||
@@ -22020,6 +22036,9 @@ function createS1pUiModule(deps) {
       });
       fitBtn.addEventListener("click", () => {
         fitS1pImageViewerContainToViewport();
+      });
+      originalBtn.addEventListener("click", () => {
+        fitS1pImageViewerOriginalToViewport();
       });
       prevBtn.addEventListener("click", () => {
         stepS1pImageViewerActiveIndex(-1);
