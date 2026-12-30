@@ -24,6 +24,36 @@ const { hooks } = createHarness();
 const { buildNormalizedSettings, s1pSettingsSemantics } = hooks;
 
 assert.equal(
+  buildNormalizedSettings({}).settings.imageViewerDefaultMode,
+  "max-width",
+  "默认设置应补齐查看器默认打开模式。"
+);
+assert.equal(
+  buildNormalizedSettings({ imageViewerDefaultMode: "original" }).settings
+    .imageViewerDefaultMode,
+  "original",
+  "合法原始大小模式应保持原值。"
+);
+assert.equal(
+  buildNormalizedSettings({ imageViewerDefaultMode: "bad" }).settings
+    .imageViewerDefaultMode,
+  "max-width",
+  "非法默认模式应回退到放大显示。"
+);
+assert.equal(
+  buildNormalizedSettings({ imageViewerDefaultFullDisplay: true }).settings
+    .imageViewerDefaultMode,
+  "full",
+  "旧版完整显示开关应迁移为完整显示模式。"
+);
+assert.equal(
+  buildNormalizedSettings({ imageViewerDefaultFullDisplay: false }).settings
+    .imageViewerDefaultMode,
+  "max-width",
+  "旧版关闭完整显示应迁移为放大显示模式。"
+);
+
+assert.equal(
   buildNormalizedSettings({}).settings.imageViewerDefaultZoomScalePercent,
   100,
   "默认设置应补齐铺满宽度比例。"
@@ -81,8 +111,38 @@ assert.match(
 );
 assert.match(
   sourceCode,
-  /id="s1p-imageViewerDefaultZoomScaleContainer" class="s1p-image-viewer-default-scale-range \$\{imageViewerDefaultMode === "full" \? "s1p-hidden" : ""\}"/,
-  "完整显示模式下铺满宽度比例 slider 应隐藏。"
+  /id="s1p-imageViewerDefaultZoomScaleContainer" class="s1p-image-viewer-default-scale-range \$\{imageViewerDefaultMode !== "max-width" \? "s1p-hidden" : ""\}"/,
+  "非放大显示模式下铺满宽度比例 slider 应隐藏。"
+);
+assert.match(
+  sourceCode,
+  /data-value="original">原始大小<\/button>|data-value="original">原始大小<\/div>/,
+  "默认模式分段控件应包含原始大小。"
+);
+assert.match(
+  sourceCode,
+  /const shouldShowOriginalSize = defaultMode === "original";/,
+  "查看器默认变换应识别原始大小模式。"
+);
+assert.match(
+  sourceCode,
+  /allowUpscale: !shouldContain && !shouldShowOriginalSize,/,
+  "原始大小模式应禁止放大。"
+);
+assert.match(
+  sourceCode,
+  /scaleRatio:\s*shouldContain \|\| shouldShowOriginalSize\s*\? 1\s*:/,
+  "完整显示与原始大小模式应忽略铺满宽度比例。"
+);
+assert.match(
+  sourceCode,
+  /changedPaths: \["imageViewerDefaultMode"\],/,
+  "默认模式切换应触发 imageViewerDefaultMode 运行时效果。"
+);
+assert.match(
+  sourceCode,
+  /mode !== "max-width"/,
+  "非放大显示模式下铺满宽度比例 slider 应隐藏。"
 );
 assert.match(
   sourceCode,
@@ -91,7 +151,7 @@ assert.match(
 );
 assert.match(
   sourceCode,
-  /syncImageViewerDefaultZoomScaleVisibility\(modeValue === "full"\);/,
+  /syncImageViewerDefaultZoomScaleVisibility\(modeValue\);/,
   "默认模式切换应同步铺满宽度比例 slider 显隐。"
 );
 assert.match(

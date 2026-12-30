@@ -1539,15 +1539,18 @@ export const createUiImageViewerModule = ({
   };
   const applyS1pImageViewerDefaultFitBySize = (naturalWidth, naturalHeight) => {
     const settings = getSettings();
-    const shouldContain = settings.imageViewerDefaultFullDisplay === true;
+    const defaultMode = settings.imageViewerDefaultMode;
+    const shouldContain = defaultMode === "full";
+    const shouldShowOriginalSize = defaultMode === "original";
     return applyS1pImageViewerFitBySize(naturalWidth, naturalHeight, {
       contain: shouldContain,
-      allowUpscale: !shouldContain,
-      scaleRatio: shouldContain
-        ? 1
-        : normalizeS1pImageViewerDefaultZoomScalePercent(
-            settings.imageViewerDefaultZoomScalePercent
-          ) / 100,
+      allowUpscale: !shouldContain && !shouldShowOriginalSize,
+      scaleRatio:
+        shouldContain || shouldShowOriginalSize
+          ? 1
+          : normalizeS1pImageViewerDefaultZoomScalePercent(
+              settings.imageViewerDefaultZoomScalePercent
+            ) / 100,
     });
   };
   const applyS1pImageViewerDefaultTransform = () => {

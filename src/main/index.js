@@ -90,7 +90,7 @@ disposeS1pThemeSynchronization,
 detectS1Nux,
 } from "./theme/index.js";
 
-const SCRIPT_VERSION = "7.5.0";
+const SCRIPT_VERSION = "7.5.1";
 const SCRIPT_RELEASE_DATE = "2026-12-30";
 // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区，一次点击即可打开；
 // 发布产物由 scripts/build-release-artifact.js 把这里翻成 false，回落到原来的
@@ -18596,6 +18596,18 @@ const getSyncedSettings = (settings = null) => {
     syncLanToken,
     ...syncedSettings
   } = sourceSettings;
+  if (
+    Object.prototype.hasOwnProperty.call(
+      syncedSettings,
+      "imageViewerDefaultMode"
+    )
+  ) {
+    // 过渡期兼容仍只识别旧布尔键的客户端，避免其回写时把模式降级为默认值。
+    syncedSettings.imageViewerDefaultFullDisplay =
+      s1pSettingsSemantics.normalizeImageViewerDefaultMode(
+        syncedSettings.imageViewerDefaultMode
+      ) === "full";
+  }
   return syncedSettings;
 };
 
@@ -18754,10 +18766,22 @@ const importLocalData = ((importPayloadPrivate) => (jsonStr, options = {}) => {
       delete importedSettings.syncLanEnabled;
       delete importedSettings.syncLanUrl;
       delete importedSettings.syncLanToken;
+      const resolvedImportedImageViewerDefaultMode =
+        s1pSettingsSemantics.resolveImageViewerDefaultModeSetting(
+          importedSettings,
+          "max-width"
+        );
+      const importedSettingsForMerge = {
+        ...getSettings(),
+        ...importedSettings,
+      };
+      if (resolvedImportedImageViewerDefaultMode.usedLegacy) {
+        delete importedSettingsForMerge.imageViewerDefaultMode;
+      }
       const {
         settings: mergedSettingsForImport,
         migrationApplied: settingsTransformedDuringImport,
-      } = buildNormalizedSettings({ ...getSettings(), ...importedSettings });
+      } = buildNormalizedSettings(importedSettingsForMerge);
       if (suppressSyncTrigger) {
         const importedSyncedSettings = deterministicSort(
           getSyncedSettings(importedSettings)
@@ -29322,7 +29346,7 @@ const showFirstTimeWelcomeIfNeeded = () => {
   // [OPTIMIZED] 优化HTML结构以改善文本布局和换行
   const bodyHtml = `
     <p>已更新至 v${SCRIPT_VERSION}！</p>
-    <p><strong>图片查看器新增“原始大小”按钮</strong>：原图宽度不超过显示区时按 100% 显示，不拉伸；宽图自动适配宽度，长图可上下滚动。</p>
+    <p><strong>图片查看器默认模式新增“原始大小”</strong>，按原图宽度显示，不放大、不拉伸，长图可上下滚动。</p>
   `;
 
   const buttons = [

@@ -269,6 +269,44 @@
     }
   },
   {
+    "name": "image_viewer_legacy_full_display_migration",
+    "input": {
+      "imageViewerDefaultFullDisplay": true
+    },
+    "expected": {
+      "migrationApplied": true,
+      "settings": {
+        "imageViewerDefaultMode": "full"
+      },
+      "absentPaths": [
+        "imageViewerDefaultFullDisplay"
+      ],
+      "reasonsInclude": [
+        "image_viewer_default_mode_migrated_from_full_display",
+        "legacy_setting_key_removed:imageViewerDefaultFullDisplay"
+      ]
+    }
+  },
+  {
+    "name": "image_viewer_explicit_mode_wins_over_legacy_bool",
+    "input": {
+      "imageViewerDefaultMode": "original",
+      "imageViewerDefaultFullDisplay": true
+    },
+    "expected": {
+      "migrationApplied": true,
+      "settings": {
+        "imageViewerDefaultMode": "original"
+      },
+      "absentPaths": [
+        "imageViewerDefaultFullDisplay"
+      ],
+      "reasonsInclude": [
+        "legacy_setting_key_removed:imageViewerDefaultFullDisplay"
+      ]
+    }
+  },
+  {
     "name": "image_viewer_wheel_settings_normalization",
     "input": {
       "imageViewerWheelMode": "freewheel",

@@ -3813,9 +3813,10 @@ export const createUiSettingsModalModule = ({
         },
         {}
       );
-      const imageViewerDefaultMode = settings.imageViewerDefaultFullDisplay
-        ? "full"
-        : "max-width";
+      const imageViewerDefaultMode =
+        s1pSettingsSemantics.normalizeImageViewerDefaultMode(
+          settings.imageViewerDefaultMode
+        );
       const imageViewerWheelMode = normalizeS1pImageViewerWheelMode(
         settings.imageViewerWheelMode
       );
@@ -4034,11 +4035,12 @@ export const createUiSettingsModalModule = ({
                             <div id="s1p-imageViewerDefaultMode-control" class="s1p-segmented-control">
                                 <div class="s1p-segmented-control-slider"></div>
                                 <div class="s1p-segmented-control-option ${imageViewerDefaultMode === "full" ? "active" : ""}" data-value="full">完整显示</div>
+                                <div class="s1p-segmented-control-option ${imageViewerDefaultMode === "original" ? "active" : ""}" data-value="original">原始大小</div>
                                 <div class="s1p-segmented-control-option ${imageViewerDefaultMode === "max-width" ? "active" : ""}" data-value="max-width">放大显示</div>
                             </div>
                         </div>
-                        <p class="s1p-setting-desc s1p-image-viewer-default-mode-desc"><strong>完整显示</strong>会完整适配可视区域；<strong>放大显示</strong>会以铺满宽度为 100% 调整默认宽度（竖图可能需要滚动）。</p>
-                        <div id="s1p-imageViewerDefaultZoomScaleContainer" class="s1p-image-viewer-default-scale-range ${imageViewerDefaultMode === "full" ? "s1p-hidden" : ""}">
+                        <p class="s1p-setting-desc s1p-image-viewer-default-mode-desc"><strong>完整显示</strong>会完整适配可视区域；<strong>原始大小</strong>按原图宽度显示，不放大、不拉伸；<strong>放大显示</strong>会以铺满宽度为 100% 调整默认宽度（竖图可能需要滚动）。</p>
+                        <div id="s1p-imageViewerDefaultZoomScaleContainer" class="s1p-image-viewer-default-scale-range ${imageViewerDefaultMode !== "max-width" ? "s1p-hidden" : ""}">
                             <div class="s1p-range-control">
                                 <div class="s1p-range-control-head">
                                     <label id="s1p-imageViewerDefaultZoomScaleLabel" class="s1p-range-label" for="s1p-imageViewerDefaultZoomScaleSlider">${imageViewerDefaultZoomScaleConfig.label}</label>
@@ -4400,38 +4402,41 @@ export const createUiSettingsModalModule = ({
         syncS1pRangeInputProgress(imageViewerDefaultZoomScaleSlider);
       };
       const syncImageViewerDefaultZoomScaleVisibility = (
-        isFullDisplay = getSettings().imageViewerDefaultFullDisplay === true
+        mode = s1pSettingsSemantics.normalizeImageViewerDefaultMode(
+          getSettings().imageViewerDefaultMode
+        )
       ) => {
         if (!imageViewerDefaultZoomScaleContainer) {
           return;
         }
         imageViewerDefaultZoomScaleContainer.classList.toggle(
           "s1p-hidden",
-          isFullDisplay
+          mode !== "max-width"
         );
       };
       if (imageViewerDefaultModeControl) {
         moveSlider(imageViewerDefaultModeControl, true);
-        syncImageViewerDefaultZoomScaleVisibility(
-          imageViewerDefaultMode === "full"
-        );
+        syncImageViewerDefaultZoomScaleVisibility(imageViewerDefaultMode);
         imageViewerDefaultModeControl.addEventListener("click", (event) => {
           const option = event.target.closest(".s1p-segmented-control-option");
           if (!option || option.classList.contains("active")) {
             return;
           }
-          const modeValue = String(option.dataset.value || "");
+          const modeValue =
+            s1pSettingsSemantics.normalizeImageViewerDefaultMode(
+              option.dataset.value
+            );
           const currentSettings = getSettingsForWrite();
-          currentSettings.imageViewerDefaultFullDisplay = modeValue === "full";
+          currentSettings.imageViewerDefaultMode = modeValue;
           saveSettings(currentSettings);
           imageViewerDefaultModeControl
             .querySelectorAll(".s1p-segmented-control-option")
             .forEach((opt) => opt.classList.remove("active"));
           option.classList.add("active");
           moveSlider(imageViewerDefaultModeControl);
-          syncImageViewerDefaultZoomScaleVisibility(modeValue === "full");
+          syncImageViewerDefaultZoomScaleVisibility(modeValue);
           applySettingsRuntimeEffectsForPaths({
-            changedPaths: ["imageViewerDefaultFullDisplay"],
+            changedPaths: ["imageViewerDefaultMode"],
             settings: getSettings(),
             source: "settings_modal",
           });

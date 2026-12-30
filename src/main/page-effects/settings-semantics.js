@@ -100,7 +100,7 @@ export const createSettingsSemanticsModule = ({
         runtimeIntents: ["image_viewer_behavior"],
         modalTabs: ["general-settings"],
       }),
-      imageViewerDefaultFullDisplay: freezeDefinition({
+      imageViewerDefaultMode: freezeDefinition({
         effectClass: "lightweight",
         runtimeIntents: ["image_viewer_transform"],
         modalTabs: ["general-settings"],
@@ -346,6 +346,32 @@ export const createSettingsSemanticsModule = ({
         ),
       });
     };
+    const isValidImageViewerDefaultMode = (value) =>
+      value === "full" || value === "original" || value === "max-width";
+    const normalizeImageViewerDefaultMode = (value) =>
+      isValidImageViewerDefaultMode(value) ? value : "max-width";
+    const resolveImageViewerDefaultModeSetting = (
+      sourceSettings = {},
+      fallback = "max-width"
+    ) => {
+      const source = sanitizeRecordObject(sourceSettings);
+      if (isValidImageViewerDefaultMode(source.imageViewerDefaultMode)) {
+        return Object.freeze({
+          value: source.imageViewerDefaultMode,
+          usedLegacy: false,
+        });
+      }
+      if (typeof source.imageViewerDefaultFullDisplay === "boolean") {
+        return Object.freeze({
+          value: source.imageViewerDefaultFullDisplay ? "full" : "max-width",
+          usedLegacy: true,
+        });
+      }
+      return Object.freeze({
+        value: normalizeImageViewerDefaultMode(fallback),
+        usedLegacy: false,
+      });
+    };
     const normalizeImageSettings = (settingsSnapshot = {}) => {
       const settings = { ...defaults, ...sanitizeRecordObject(settingsSnapshot) };
       const values = {};
@@ -367,12 +393,9 @@ export const createSettingsSemanticsModule = ({
         "use_s1plus_image_viewer_normalized"
       );
       normalize(
-        "imageViewerDefaultFullDisplay",
-        normalizeBooleanWithDefault(
-          settings.imageViewerDefaultFullDisplay,
-          defaults.imageViewerDefaultFullDisplay
-        ),
-        "image_viewer_default_full_display_normalized"
+        "imageViewerDefaultMode",
+        normalizeImageViewerDefaultMode(settings.imageViewerDefaultMode),
+        "image_viewer_default_mode_normalized"
       );
       normalize(
         "imageViewerDefaultZoomScalePercent",
@@ -432,6 +455,8 @@ export const createSettingsSemanticsModule = ({
       resolveChangedPaths,
       projectSyncModal,
       buildSyncSettingsPatch,
+      normalizeImageViewerDefaultMode,
+      resolveImageViewerDefaultModeSetting,
       normalizeImageSettings,
     });
   };

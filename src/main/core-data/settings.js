@@ -76,7 +76,7 @@ export const createSettingsModule = ({
     hideImagesByDefault: false,
     limitImagesBySize: true,
     useS1PlusImageViewer: true,
-    imageViewerDefaultFullDisplay: false,
+    imageViewerDefaultMode: "max-width",
     imageViewerDefaultZoomScalePercent:
       S1P_IMAGE_VIEWER_DEFAULT_ZOOM_SCALE_DEFAULT_PERCENT,
     imageViewerWheelMode: S1P_IMAGE_VIEWER_WHEEL_MODE_ZOOM,
@@ -519,6 +519,15 @@ export const createSettingsModule = ({
     }
     settings.syncLanToken = normalizedSyncLanToken;
 
+    const resolvedImageViewerDefaultMode =
+      s1pSettingsSemantics.resolveImageViewerDefaultModeSetting(
+        saved,
+        defaultSettings.imageViewerDefaultMode
+      );
+    settings.imageViewerDefaultMode = resolvedImageViewerDefaultMode.value;
+    if (resolvedImageViewerDefaultMode.usedLegacy) {
+      markMigration("image_viewer_default_mode_migrated_from_full_display");
+    }
     const imageSettingsNormalization =
       s1pSettingsSemantics.normalizeImageSettings(settings);
     Object.assign(settings, imageSettingsNormalization.values);

@@ -14,8 +14,10 @@ assert.equal(Object.isFrozen(s1pSettingsSemantics), true);
 assert.deepStrictEqual(Object.keys(s1pSettingsSemantics).sort(), [
   "buildSyncSettingsPatch",
   "normalizeImageSettings",
+  "normalizeImageViewerDefaultMode",
   "projectSyncModal",
   "resolveChangedPaths",
+  "resolveImageViewerDefaultModeSetting",
 ]);
 
 const testChangedPathSemantics = () => {
@@ -199,7 +201,7 @@ const testImageSettingsNormalization = () => {
     s1pSettingsSemantics.normalizeImageSettings({
       limitImagesBySize: "yes",
       useS1PlusImageViewer: null,
-      imageViewerDefaultFullDisplay: 1,
+      imageViewerDefaultMode: "invalid",
       imageViewerDefaultZoomScalePercent: 42,
       imageViewerWheelMode: "invalid",
       imageViewerWheelZoomStepPercent: 999,
@@ -212,7 +214,7 @@ const testImageSettingsNormalization = () => {
   assert.deepStrictEqual(result.values, {
     limitImagesBySize: true,
     useS1PlusImageViewer: true,
-    imageViewerDefaultFullDisplay: false,
+    imageViewerDefaultMode: "max-width",
     imageViewerDefaultZoomScalePercent: 60,
     imageViewerWheelMode: "zoom",
     imageViewerWheelZoomStepPercent: 18,
@@ -223,13 +225,47 @@ const testImageSettingsNormalization = () => {
   assert.deepStrictEqual(result.migrationReasons, [
     "limit_images_by_size_normalized",
     "use_s1plus_image_viewer_normalized",
-    "image_viewer_default_full_display_normalized",
+    "image_viewer_default_mode_normalized",
     "image_viewer_default_zoom_scale_percent_normalized",
     "image_viewer_wheel_mode_normalized",
     "image_viewer_wheel_zoom_step_percent_normalized",
     "image_viewer_wheel_scroll_step_percent_normalized",
     "image_preview_max_width_normalized",
   ]);
+
+  assert.equal(
+    s1pSettingsSemantics.normalizeImageViewerDefaultMode("original"),
+    "original"
+  );
+  assert.equal(
+    s1pSettingsSemantics.normalizeImageViewerDefaultMode("invalid"),
+    "max-width"
+  );
+  assert.deepStrictEqual(
+    toPlainObject(
+      s1pSettingsSemantics.resolveImageViewerDefaultModeSetting({
+        imageViewerDefaultFullDisplay: true,
+      })
+    ),
+    { value: "full", usedLegacy: true }
+  );
+  assert.deepStrictEqual(
+    toPlainObject(
+      s1pSettingsSemantics.resolveImageViewerDefaultModeSetting({
+        imageViewerDefaultMode: "original",
+        imageViewerDefaultFullDisplay: true,
+      })
+    ),
+    { value: "original", usedLegacy: false }
+  );
+  const runtimeIntent = toPlainObject(
+    s1pSettingsSemantics.resolveChangedPaths(["imageViewerDefaultMode"])
+  );
+  assert.deepStrictEqual(runtimeIntent, {
+    effectClass: "lightweight",
+    runtimeIntents: ["image_viewer_transform"],
+    modalTabs: ["general-settings"],
+  });
 };
 
 testChangedPathSemantics();

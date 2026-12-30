@@ -265,6 +265,7 @@ console.log(
     syncAutoFetchMode: "foreground",
     syncDirectChoiceMode: true,
     syncCheckOnReturnToForeground: true,
+    imageViewerDefaultFullDisplay: true,
   };
   const migrationSandbox = createSandbox({
     s1p_settings: legacySettings,
@@ -298,6 +299,19 @@ console.log(
     Object.prototype.hasOwnProperty.call(persistedSettings, "syncDirectChoiceMode"),
     false,
     "[legacy-key-persistence] 旧字段 syncDirectChoiceMode 应在一次迁移后从存储中移除"
+  );
+  assert.strictEqual(
+    persistedSettings.imageViewerDefaultMode,
+    "full",
+    "[legacy-key-persistence] 旧版完整显示开关应迁移并写回新模式"
+  );
+  assert.strictEqual(
+    Object.prototype.hasOwnProperty.call(
+      persistedSettings,
+      "imageViewerDefaultFullDisplay"
+    ),
+    false,
+    "[legacy-key-persistence] 旧字段 imageViewerDefaultFullDisplay 应在一次迁移后从存储中移除"
   );
 
   const secondPass = migrationSandbox.__S1P_TEST_HOOKS__.buildNormalizedSettings(
