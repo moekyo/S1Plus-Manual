@@ -214,7 +214,7 @@ const latestVersionSection = changelog.slice(
   afterFirstVersion === -1 ? changelog.length : afterFirstVersion
 );
 const hasReleaseEntries = (section) =>
-  section.includes("按作者战斗力屏蔽楼层");
+  section.includes("图片查看器新增“原始大小”");
 assert.ok(
   hasReleaseEntries(unreleasedSection) || hasReleaseEntries(latestVersionSection),
   "本次发布条目应位于 Unreleased 或最新版本区段。"

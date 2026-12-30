@@ -90,8 +90,8 @@ disposeS1pThemeSynchronization,
 detectS1Nux,
 } from "./theme/index.js";
 
-const SCRIPT_VERSION = "7.4.0";
-const SCRIPT_RELEASE_DATE = "2026-12-28";
+const SCRIPT_VERSION = "7.5.0";
+const SCRIPT_RELEASE_DATE = "2026-12-30";
 // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区，一次点击即可打开；
 // 发布产物由 scripts/build-release-artifact.js 把这里翻成 false，回落到原来的
 // 「页脚悬停 5 秒出现小圆点，再点击」入口。
@@ -29322,8 +29322,7 @@ const showFirstTimeWelcomeIfNeeded = () => {
   // [OPTIMIZED] 优化HTML结构以改善文本布局和换行
   const bodyHtml = `
     <p>已更新至 v${SCRIPT_VERSION}！</p>
-    <p><strong>新增按作者战斗力屏蔽</strong>：在“帖子屏蔽”里可设置战斗力阈值（鹅数），低于阈值的楼层会自动隐藏，只保留更有参考价值的回复。</p>
-    <p>缺少战斗力数据的楼层不会被误隐藏，不影响正常浏览。</p>
+    <p><strong>图片查看器新增“原始大小”按钮</strong>：原图宽度不超过显示区时按 100% 显示，不拉伸；宽图自动适配宽度，长图可上下滚动。</p>
   `;
 
   const buttons = [
