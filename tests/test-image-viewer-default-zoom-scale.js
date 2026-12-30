@@ -94,6 +94,16 @@ assert.match(
   /syncImageViewerDefaultZoomScaleVisibility\(modeValue === "full"\);/,
   "默认模式切换应同步铺满宽度比例 slider 显隐。"
 );
+assert.match(
+  sourceCode,
+  /data-action="original">\\u539f\\u59cb\\u5927\\u5c0f<\/button>/,
+  "查看器工具栏应提供原始大小按钮。"
+);
+assert.match(
+  sourceCode,
+  /fitS1pImageViewerOriginalToViewport = \(\) => \{[\s\S]*?allowUpscale: false,[\s\S]*?scaleRatio: 1,[\s\S]*?\};/,
+  "原始大小应不放大、不按铺满宽度比例缩小，宽于视口时按宽度适配。"
+);
 assert.deepStrictEqual(
   Array.from(
     s1pSettingsSemantics.resolveChangedPaths([
