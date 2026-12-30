@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         S1 Plus - Stage1st 体验增强套件
 // @namespace    http://tampermonkey.net/
-// @version      7.5.0
+// @version      7.5.1
 // @description  为Stage1st论坛提供帖子/用户/楼层屏蔽、导航栏自定义、自动签到、阅读进度跟踪、回复收藏、远程同步等多种功能，全方位优化你的论坛体验。
 // @author       moekyo
 // @match        https://stage1st.com/2b/*
 // @resource     s1p-base-css https://raw.githubusercontent.com/moekyo/S1Plus-Manual/2ccac1b2bfd2189986c02bc712875b23465f2ac0/S1Plus.css
 // @resource     s1p-static-data https://raw.githubusercontent.com/moekyo/S1Plus-Manual/bf8233c07f35a6e901ea33676b0bd883199ad8f9/S1Plus-static-data.json
-// @require      https://update.greasyfork.org/scripts/611607/2054819/S1Plus%20UI%20Library.js
+// @require      https://update.greasyfork.org/scripts/611607/2055033/S1Plus%20UI%20Library.js
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        GM_getResourceText
@@ -12899,7 +12899,7 @@
           runtimeIntents: ["image_viewer_behavior"],
           modalTabs: ["general-settings"],
         }),
-        imageViewerDefaultFullDisplay: freezeDefinition({
+        imageViewerDefaultMode: freezeDefinition({
           effectClass: "lightweight",
           runtimeIntents: ["image_viewer_transform"],
           modalTabs: ["general-settings"],
@@ -13145,6 +13145,32 @@
           ),
         });
       };
+      const isValidImageViewerDefaultMode = (value) =>
+        value === "full" || value === "original" || value === "max-width";
+      const normalizeImageViewerDefaultMode = (value) =>
+        isValidImageViewerDefaultMode(value) ? value : "max-width";
+      const resolveImageViewerDefaultModeSetting = (
+        sourceSettings = {},
+        fallback = "max-width"
+      ) => {
+        const source = sanitizeRecordObject(sourceSettings);
+        if (isValidImageViewerDefaultMode(source.imageViewerDefaultMode)) {
+          return Object.freeze({
+            value: source.imageViewerDefaultMode,
+            usedLegacy: false,
+          });
+        }
+        if (typeof source.imageViewerDefaultFullDisplay === "boolean") {
+          return Object.freeze({
+            value: source.imageViewerDefaultFullDisplay ? "full" : "max-width",
+            usedLegacy: true,
+          });
+        }
+        return Object.freeze({
+          value: normalizeImageViewerDefaultMode(fallback),
+          usedLegacy: false,
+        });
+      };
       const normalizeImageSettings = (settingsSnapshot = {}) => {
         const settings = { ...defaults, ...sanitizeRecordObject(settingsSnapshot) };
         const values = {};
@@ -13166,12 +13192,9 @@
           "use_s1plus_image_viewer_normalized"
         );
         normalize(
-          "imageViewerDefaultFullDisplay",
-          normalizeBooleanWithDefault(
-            settings.imageViewerDefaultFullDisplay,
-            defaults.imageViewerDefaultFullDisplay
-          ),
-          "image_viewer_default_full_display_normalized"
+          "imageViewerDefaultMode",
+          normalizeImageViewerDefaultMode(settings.imageViewerDefaultMode),
+          "image_viewer_default_mode_normalized"
         );
         normalize(
           "imageViewerDefaultZoomScalePercent",
@@ -13231,6 +13254,8 @@
         resolveChangedPaths,
         projectSyncModal,
         buildSyncSettingsPatch,
+        normalizeImageViewerDefaultMode,
+        resolveImageViewerDefaultModeSetting,
         normalizeImageSettings,
       });
     };
@@ -13308,7 +13333,7 @@
       hideImagesByDefault: false,
       limitImagesBySize: true,
       useS1PlusImageViewer: true,
-      imageViewerDefaultFullDisplay: false,
+      imageViewerDefaultMode: "max-width",
       imageViewerDefaultZoomScalePercent:
         S1P_IMAGE_VIEWER_DEFAULT_ZOOM_SCALE_DEFAULT_PERCENT,
       imageViewerWheelMode: S1P_IMAGE_VIEWER_WHEEL_MODE_ZOOM,
@@ -13751,6 +13776,15 @@
       }
       settings.syncLanToken = normalizedSyncLanToken;
 
+      const resolvedImageViewerDefaultMode =
+        s1pSettingsSemantics.resolveImageViewerDefaultModeSetting(
+          saved,
+          defaultSettings.imageViewerDefaultMode
+        );
+      settings.imageViewerDefaultMode = resolvedImageViewerDefaultMode.value;
+      if (resolvedImageViewerDefaultMode.usedLegacy) {
+        markMigration("image_viewer_default_mode_migrated_from_full_display");
+      }
       const imageSettingsNormalization =
         s1pSettingsSemantics.normalizeImageSettings(settings);
       Object.assign(settings, imageSettingsNormalization.values);
@@ -14547,7 +14581,7 @@
     };
   };
 
-  const SCRIPT_VERSION = "7.5.0";
+  const SCRIPT_VERSION = "7.5.1";
   const SCRIPT_RELEASE_DATE = "2026-12-30";
   // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区，一次点击即可打开；
   // 发布产物由 scripts/build-release-artifact.js 把这里翻成 false，回落到原来的
@@ -33053,6 +33087,18 @@
       syncLanToken,
       ...syncedSettings
     } = sourceSettings;
+    if (
+      Object.prototype.hasOwnProperty.call(
+        syncedSettings,
+        "imageViewerDefaultMode"
+      )
+    ) {
+      // 过渡期兼容仍只识别旧布尔键的客户端，避免其回写时把模式降级为默认值。
+      syncedSettings.imageViewerDefaultFullDisplay =
+        s1pSettingsSemantics.normalizeImageViewerDefaultMode(
+          syncedSettings.imageViewerDefaultMode
+        ) === "full";
+    }
     return syncedSettings;
   };
 
@@ -33211,10 +33257,22 @@
         delete importedSettings.syncLanEnabled;
         delete importedSettings.syncLanUrl;
         delete importedSettings.syncLanToken;
+        const resolvedImportedImageViewerDefaultMode =
+          s1pSettingsSemantics.resolveImageViewerDefaultModeSetting(
+            importedSettings,
+            "max-width"
+          );
+        const importedSettingsForMerge = {
+          ...getSettings(),
+          ...importedSettings,
+        };
+        if (resolvedImportedImageViewerDefaultMode.usedLegacy) {
+          delete importedSettingsForMerge.imageViewerDefaultMode;
+        }
         const {
           settings: mergedSettingsForImport,
           migrationApplied: settingsTransformedDuringImport,
-        } = buildNormalizedSettings({ ...getSettings(), ...importedSettings });
+        } = buildNormalizedSettings(importedSettingsForMerge);
         if (suppressSyncTrigger) {
           const importedSyncedSettings = deterministicSort(
             getSyncedSettings(importedSettings)
@@ -43779,7 +43837,7 @@
     // [OPTIMIZED] 优化HTML结构以改善文本布局和换行
     const bodyHtml = `
     <p>已更新至 v${SCRIPT_VERSION}！</p>
-    <p><strong>图片查看器新增“原始大小”按钮</strong>：原图宽度不超过显示区时按 100% 显示，不拉伸；宽图自动适配宽度，长图可上下滚动。</p>
+    <p><strong>图片查看器默认模式新增“原始大小”</strong>，按原图宽度显示，不放大、不拉伸，长图可上下滚动。</p>
   `;
 
     const buttons = [
