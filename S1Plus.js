@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         S1 Plus - Stage1st 体验增强套件
 // @namespace    http://tampermonkey.net/
-// @version      7.5.1
+// @version      7.5.2
 // @description  为Stage1st论坛提供帖子/用户/楼层屏蔽、导航栏自定义、自动签到、阅读进度跟踪、回复收藏、远程同步等多种功能，全方位优化你的论坛体验。
 // @author       moekyo
 // @match        https://stage1st.com/2b/*
-// @resource     s1p-base-css https://raw.githubusercontent.com/moekyo/S1Plus-Manual/2ccac1b2bfd2189986c02bc712875b23465f2ac0/S1Plus.css
+// @resource     s1p-base-css https://raw.githubusercontent.com/moekyo/S1Plus-Manual/8fdff84bb7c650055cafed7a3c2b7f598bf7fc5f/S1Plus.css
 // @resource     s1p-static-data https://raw.githubusercontent.com/moekyo/S1Plus-Manual/bf8233c07f35a6e901ea33676b0bd883199ad8f9/S1Plus-static-data.json
-// @require      https://update.greasyfork.org/scripts/611607/2055033/S1Plus%20UI%20Library.js
+// @require      https://update.greasyfork.org/scripts/611607/2055930/S1Plus%20UI%20Library.js
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        GM_getResourceText
@@ -3890,6 +3890,16 @@
   const S1P_THREAD_API_SID_KEY = "s1p_app_sid";
   const S1P_THREAD_API_LEGACY_SID_KEY = "app_sid";
   const S1P_THREAD_API_APP_BASE = "/2b/api/app/";
+  const S1P_THREAD_API_LOGIN_QUESTIONS = Object.freeze([
+    { value: "0", label: "安全提问（未设置请忽略）" },
+    { value: "1", label: "母亲的名字" },
+    { value: "2", label: "爷爷的名字" },
+    { value: "3", label: "父亲出生的城市" },
+    { value: "4", label: "您其中一位老师的名字" },
+    { value: "5", label: "您个人计算机的型号" },
+    { value: "6", label: "您最喜欢的餐馆名称" },
+    { value: "7", label: "驾驶执照最后四位数字" },
+  ]);
   const S1P_THREAD_API_MOBILE_BASE = "/2b/api/mobile/index.php";
   const S1P_THREAD_API_NOTICE_ID = "s1p-thread-api-notice";
   const S1P_THREAD_API_REVEALED_CLASS = "s1p-thread-api-revealed";
@@ -4636,13 +4646,21 @@
   const fetchS1pThreadApiLogin = async ({
     username,
     password,
+    questionId = "0",
+    answer = "",
     fetchImpl,
   }) => {
     const url = `${S1P_THREAD_API_APP_BASE}user/login`;
-    const body = new URLSearchParams({
+    const params = new URLSearchParams({
       username: String(username || ""),
       password: String(password || ""),
-    }).toString();
+    });
+    const normalizedQuestionId = normalizeText(questionId) || "0";
+    if (normalizedQuestionId !== "0") {
+      params.set("questionid", normalizedQuestionId);
+      params.set("answer", String(answer || ""));
+    }
+    const body = params.toString();
     const response = await fetchImpl(url, {
       method: "POST",
       credentials: "include",
@@ -5392,20 +5410,45 @@
       }
       let usernameInput = null;
       let passwordInput = null;
+      let selectedQuestionId = "0";
+      let questionIdControl = null;
+      let questionIdMenu = null;
+      let questionIdOptions = [];
+      let questionLabel = null;
+      let closeQuestionMenu = () => {};
+      let answerInput = null;
       let submitPromise = null;
       let cancelled = false;
       const targetDoc = doc || getDocument();
 
+      const clearSensitiveInputs = () => {
+        if (passwordInput) {
+          passwordInput.value = "";
+        }
+        if (answerInput) {
+          answerInput.value = "";
+        }
+        closeQuestionMenu();
+      };
+
       const runLogin = async () => {
         const username = normalizeText(usernameInput?.value);
         const password = String(passwordInput?.value ?? "");
+        const questionId = selectedQuestionId || "0";
+        const answer = String(answerInput?.value ?? "");
         if (!username || !password) {
           showMessageFn?.("请输入用户名和密码", false);
           return { ok: false, message: "请输入用户名和密码" };
         }
+        if (questionId !== "0" && !answer.trim()) {
+          showMessageFn?.("请输入安全提问答案", false);
+          return { ok: false, message: "请输入安全提问答案" };
+        }
         const result = await fetchS1pThreadApiLogin({
           username,
           password,
+          questionId,
+          answer,
           fetchImpl: fetchImpl || getFetch(),
         }).catch((error) => ({
           ok: false,
@@ -5423,9 +5466,7 @@
           showMessageFn?.("App 登录成功，但 sid 保存失败", false);
           return { ok: false, message: "sid 保存失败" };
         }
-        if (passwordInput) {
-          passwordInput.value = "";
-        }
+        clearSensitiveInputs();
         clearNotice(targetDoc);
         try {
           onLoginStateChange?.(true);
@@ -5458,16 +5499,14 @@
 
       const modal = createAdvancedConfirmationModal(
         "S1Plus App 登录",
-        "使用 Stage1st 账号登录 App 接口。只保存 sid，不保存密码。",
+        "使用 Stage1st 账号登录 App 接口。只保存 sid，不保存密码与安全提问答案。",
         [
           {
             text: "取消",
             className: "s1p-cancel",
             action: () => {
               cancelled = true;
-              if (passwordInput) {
-                passwordInput.value = "";
-              }
+              clearSensitiveInputs();
             },
           },
           {
@@ -5484,9 +5523,7 @@
           modalClassName: "s1p-app-login-modal",
           onDismiss: () => {
             cancelled = true;
-            if (passwordInput) {
-              passwordInput.value = "";
-            }
+            clearSensitiveInputs();
           },
         }
       );
@@ -5509,9 +5546,344 @@
           passwordInput.placeholder = "密码";
           passwordInput.autocomplete = "current-password";
 
+          const questionField = targetDoc.createElement("div");
+          questionField.className = "s1p-app-login-question";
+
+          questionIdControl = targetDoc.createElement("button");
+          questionIdControl.type = "button";
+          questionIdControl.className = "s1p-input s1p-app-login-select-btn";
+          questionIdControl.setAttribute("aria-haspopup", "listbox");
+          questionIdControl.setAttribute("aria-expanded", "false");
+          questionIdControl.setAttribute(
+            "aria-controls",
+            "s1p-app-login-question-menu"
+          );
+
+          questionLabel = targetDoc.createElement("span");
+          questionLabel.className = "s1p-app-login-select-label";
+          questionLabel.textContent = S1P_THREAD_API_LOGIN_QUESTIONS[0].label;
+          questionIdControl.appendChild(questionLabel);
+
+          questionIdMenu = targetDoc.createElement("div");
+          questionIdMenu.id = "s1p-app-login-question-menu";
+          questionIdMenu.className = "s1p-app-login-question-menu";
+          questionIdMenu.setAttribute("role", "listbox");
+          questionIdMenu.style.display = "none";
+
+          answerInput = targetDoc.createElement("input");
+          answerInput.type = "text";
+          answerInput.className = "s1p-input s1p-confirm-input-field";
+          answerInput.name = "answer";
+          answerInput.placeholder = "安全提问答案";
+          answerInput.autocomplete = "off";
+
+          let focusedQuestionIndex = 0;
+          let removeQuestionOutsideListener = () => {};
+          let removeQuestionViewportListeners = () => {};
+          let removeBackdropClickSuppressor = () => {};
+
+          const getQuestionAriaLabel = (entry) =>
+            entry.value === "0"
+              ? "安全提问，未设置"
+              : `安全提问：${entry.label}`;
+          questionIdControl.setAttribute(
+            "aria-label",
+            getQuestionAriaLabel(S1P_THREAD_API_LOGIN_QUESTIONS[0])
+          );
+
+          const getSelectedQuestionIndex = () =>
+            Math.max(
+              0,
+              S1P_THREAD_API_LOGIN_QUESTIONS.findIndex(
+                (entry) => entry.value === selectedQuestionId
+              )
+            );
+
+          const focusQuestionOption = (index) => {
+            const count = questionIdOptions.length;
+            if (!count) {
+              return;
+            }
+            const nextIndex = Math.max(0, Math.min(count - 1, index));
+            focusedQuestionIndex = nextIndex;
+            questionIdOptions[nextIndex].focus?.();
+          };
+
+          const suppressNextBackdropClick = () => {
+            removeBackdropClickSuppressor();
+            const handleClick = (event) => {
+              removeBackdropClickSuppressor();
+              if (event?.target === modal) {
+                event.stopPropagation?.();
+                event.preventDefault?.();
+              }
+            };
+            targetDoc.addEventListener?.("click", handleClick, true);
+            removeBackdropClickSuppressor = () => {
+              targetDoc.removeEventListener?.("click", handleClick, true);
+              removeBackdropClickSuppressor = () => {};
+            };
+          };
+
+          const positionQuestionMenu = () => {
+            if (
+              !questionIdControl ||
+              typeof questionIdControl.getBoundingClientRect !== "function"
+            ) {
+              return;
+            }
+            const rect = questionIdControl.getBoundingClientRect();
+            if (!rect) {
+              return;
+            }
+            const view = targetDoc.defaultView || null;
+            const viewportHeight =
+              Number(view?.innerHeight) ||
+              Number(targetDoc.documentElement?.clientHeight) ||
+              0;
+            const viewportWidth =
+              Number(view?.innerWidth) ||
+              Number(targetDoc.documentElement?.clientWidth) ||
+              0;
+            if (!viewportHeight) {
+              return;
+            }
+            const gap = 6;
+            const viewportInset = 12;
+            const spaceBelow = Math.max(
+              0,
+              viewportHeight - rect.bottom - gap - viewportInset
+            );
+            const spaceAbove = Math.max(
+              0,
+              rect.top - gap - viewportInset
+            );
+            const openUp = spaceBelow < 220 && spaceAbove > spaceBelow;
+            const availableHeight = openUp ? spaceAbove : spaceBelow;
+            const maxHeight = Math.max(48, Math.min(300, availableHeight));
+            let left = Math.max(viewportInset, rect.left);
+            let width = Math.max(0, rect.width);
+            if (viewportWidth > 0) {
+              width = Math.min(
+                width,
+                Math.max(120, viewportWidth - left - viewportInset)
+              );
+              if (left + width > viewportWidth - viewportInset) {
+                left = Math.max(
+                  viewportInset,
+                  viewportWidth - width - viewportInset
+                );
+              }
+            }
+            questionIdMenu.style.left = `${left}px`;
+            questionIdMenu.style.width = `${width}px`;
+            questionIdMenu.style.right = "auto";
+            questionIdMenu.style.maxHeight = `${maxHeight}px`;
+            if (openUp) {
+              questionIdMenu.style.top = "auto";
+              questionIdMenu.style.bottom = `${Math.max(
+              viewportInset,
+              viewportHeight - rect.top + gap
+            )}px`;
+            } else {
+              questionIdMenu.style.bottom = "auto";
+              questionIdMenu.style.top = `${Math.min(
+              viewportHeight - viewportInset,
+              rect.bottom + gap
+            )}px`;
+            }
+          };
+
+          const setQuestionMenuOpen = (open, { focusOption = false } = {}) => {
+            const isOpen = Boolean(open);
+            questionIdMenu.style.display = isOpen ? "" : "none";
+            questionIdControl.setAttribute(
+              "aria-expanded",
+              isOpen ? "true" : "false"
+            );
+            modal.classList[isOpen ? "add" : "remove"](
+              "s1p-app-login-question-open"
+            );
+            removeQuestionOutsideListener();
+            removeQuestionViewportListeners();
+            removeBackdropClickSuppressor();
+            if (!isOpen) {
+              return;
+            }
+            positionQuestionMenu();
+            const view = targetDoc.defaultView || null;
+            const reposition = () => positionQuestionMenu();
+            view?.addEventListener?.("resize", reposition);
+            body.addEventListener("scroll", reposition);
+            removeQuestionViewportListeners = () => {
+              view?.removeEventListener?.("resize", reposition);
+              body.removeEventListener("scroll", reposition);
+              removeQuestionViewportListeners = () => {};
+            };
+            const handleOutsideMouseDown = (event) => {
+              const target = event?.target;
+              if (
+                questionField.contains?.(target) ||
+                questionIdMenu.contains?.(target)
+              ) {
+                return;
+              }
+              setQuestionMenuOpen(false);
+              if (target === modal) {
+                suppressNextBackdropClick();
+              }
+            };
+            targetDoc.addEventListener?.(
+              "mousedown",
+              handleOutsideMouseDown,
+              true
+            );
+            removeQuestionOutsideListener = () => {
+              targetDoc.removeEventListener?.(
+                "mousedown",
+                handleOutsideMouseDown,
+                true
+              );
+              removeQuestionOutsideListener = () => {};
+            };
+            if (focusOption) {
+              focusQuestionOption(focusedQuestionIndex);
+            }
+          };
+          closeQuestionMenu = () => setQuestionMenuOpen(false);
+
+          const handleQuestionKeyDown = (event) => {
+            const key = event?.key;
+            if (!key) {
+              return;
+            }
+            const isOpen = questionIdMenu.style.display !== "none";
+            if (key === "Escape") {
+              if (isOpen) {
+                event.preventDefault?.();
+                event.stopPropagation?.();
+                closeQuestionMenu();
+                questionIdControl.focus?.();
+              }
+              return;
+            }
+            if (
+              key !== "ArrowDown" &&
+              key !== "ArrowUp" &&
+              key !== "Home" &&
+              key !== "End"
+            ) {
+              return;
+            }
+            event.preventDefault?.();
+            const count = questionIdOptions.length;
+            if (!count) {
+              return;
+            }
+            if (!isOpen) {
+              focusedQuestionIndex =
+                key === "Home"
+                  ? 0
+                  : key === "End"
+                    ? count - 1
+                    : getSelectedQuestionIndex();
+              setQuestionMenuOpen(true, { focusOption: true });
+              return;
+            }
+            const current =
+              focusedQuestionIndex >= 0 && focusedQuestionIndex < count
+                ? focusedQuestionIndex
+                : getSelectedQuestionIndex();
+            let next = current;
+            if (key === "ArrowDown") {
+              next = (current + 1) % count;
+            } else if (key === "ArrowUp") {
+              next = (current - 1 + count) % count;
+            } else if (key === "Home") {
+              next = 0;
+            } else if (key === "End") {
+              next = count - 1;
+            }
+            focusQuestionOption(next);
+          };
+
+          const handleQuestionFocusOut = (event) => {
+            if (questionIdMenu.style.display === "none") {
+              return;
+            }
+            const nextTarget = event?.relatedTarget;
+            if (
+              nextTarget &&
+              (questionField.contains?.(nextTarget) ||
+                questionIdMenu.contains?.(nextTarget))
+            ) {
+              return;
+            }
+            closeQuestionMenu();
+          };
+
+          const selectQuestion = (value, { restoreFocus = true } = {}) => {
+            const normalizedValue = normalizeText(value) || "0";
+            const match =
+              S1P_THREAD_API_LOGIN_QUESTIONS.find(
+                (entry) => entry.value === normalizedValue
+              ) || S1P_THREAD_API_LOGIN_QUESTIONS[0];
+            selectedQuestionId = match.value;
+            questionLabel.textContent = match.label;
+            questionIdControl.setAttribute(
+              "aria-label",
+              getQuestionAriaLabel(match)
+            );
+            focusedQuestionIndex = getSelectedQuestionIndex();
+            questionIdOptions.forEach((optionButton) => {
+              const selected =
+                optionButton.getAttribute("data-value") === selectedQuestionId;
+              optionButton.setAttribute(
+                "aria-selected",
+                selected ? "true" : "false"
+              );
+              optionButton.classList[selected ? "add" : "remove"](
+                "is-selected"
+              );
+            });
+            answerInput.style.display =
+              selectedQuestionId === "0" ? "none" : "";
+            closeQuestionMenu();
+            if (restoreFocus) {
+              questionIdControl.focus?.();
+            }
+          };
+
+          questionIdControl.addEventListener("click", () => {
+            const willOpen = questionIdMenu.style.display === "none";
+            setQuestionMenuOpen(willOpen);
+          });
+          questionField.addEventListener("keydown", handleQuestionKeyDown);
+          questionIdMenu.addEventListener("keydown", handleQuestionKeyDown);
+          questionField.addEventListener("focusout", handleQuestionFocusOut);
+          questionIdMenu.addEventListener("focusout", handleQuestionFocusOut);
+
+          questionIdOptions = S1P_THREAD_API_LOGIN_QUESTIONS.map((entry) => {
+            const option = targetDoc.createElement("button");
+            option.type = "button";
+            option.className = "s1p-app-login-question-option";
+            option.setAttribute("role", "option");
+            option.setAttribute("data-value", entry.value);
+            option.textContent = entry.label;
+            option.addEventListener("click", () => selectQuestion(entry.value));
+            questionIdMenu.appendChild(option);
+            return option;
+          });
+          selectQuestion("0", { restoreFocus: false });
+
+          questionField.appendChild(questionIdControl);
+
           fields.appendChild(usernameInput);
           fields.appendChild(passwordInput);
+          fields.appendChild(questionField);
+          fields.appendChild(answerInput);
           body.appendChild(fields);
+          modal.appendChild(questionIdMenu);
         }
       }
 
@@ -5519,6 +5891,11 @@
         modal,
         usernameInput,
         passwordInput,
+        questionIdControl,
+        questionIdMenu,
+        questionIdOptions,
+        answerInput,
+        getQuestionId: () => selectedQuestionId,
         submit: () => {
           submitPromise = runLogin();
           return submitPromise;
@@ -14581,8 +14958,8 @@
     };
   };
 
-  const SCRIPT_VERSION = "7.5.1";
-  const SCRIPT_RELEASE_DATE = "2026-12-30";
+  const SCRIPT_VERSION = "7.5.2";
+  const SCRIPT_RELEASE_DATE = "2026-12-31";
   // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区，一次点击即可打开；
   // 发布产物由 scripts/build-release-artifact.js 把这里翻成 false，回落到原来的
   // 「页脚悬停 5 秒出现小圆点，再点击」入口。
@@ -43837,7 +44214,7 @@
     // [OPTIMIZED] 优化HTML结构以改善文本布局和换行
     const bodyHtml = `
     <p>已更新至 v${SCRIPT_VERSION}！</p>
-    <p><strong>图片查看器默认模式新增“原始大小”</strong>，按原图宽度显示，不放大、不拉伸，长图可上下滚动。</p>
+    <p>“还原屏蔽内容”的 App 登录现在支持填写安全提问。</p>
   `;
 
     const buttons = [
