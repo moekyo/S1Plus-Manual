@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         S1Plus UI Library
 // @namespace    http://tampermonkey.net/
-// @version      7.5.1
+// @version      7.5.2
 // @description  S1 Plus 的 UI 库：设置弹窗、确认/输入对话框、日期选择器、标签与显示浮层、楼层按钮、阅读进度 UI、自动签到与浮动控件
 // @author       moekyo
 // @license      MIT
@@ -10975,7 +10975,7 @@ function createS1pUiModule(deps) {
         items: [
           {
             label: "App 登录",
-            body: "使用 Stage1st 账号登录 App 接口，只保存 sid，不保存密码。登录成功后显示“已登录”，可点击“登出并清理”清除本机登录态并恢复已还原楼层。",
+            body: "使用 Stage1st 账号登录 App 接口，支持填写安全提问，只保存 sid，不保存密码与安全提问答案。登录成功后显示“已登录”，可点击“登出并清理”清除本机登录态并恢复已还原楼层。",
           },
           {
             label: "还原被屏蔽楼层",
