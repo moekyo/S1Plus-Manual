@@ -69,8 +69,18 @@ const assertFloatingSurface = (selector) => {
   assertBorderlessOuterSurface(block, selector);
   assert.match(
     block,
-    /backdrop-filter:\s*var\(--s1p-floating-surface-filter\)/,
-    `${selector} 应使用统一浮动面磨砂变量。`
+    /box-shadow:\s*var\(--s1p-floating-surface-shadow\)/,
+    `${selector} 应使用统一浮动面阴影。`
+  );
+  assert.match(
+    block,
+    /(?:^|\n)\s*-webkit-backdrop-filter:\s*var\(--s1p-floating-surface-filter\);/,
+    `${selector} 应包含 Safari 前缀磨砂变量。`
+  );
+  assert.match(
+    block,
+    /(?:^|\n)\s*backdrop-filter:\s*var\(--s1p-floating-surface-filter\);/,
+    `${selector} 应使用标准 backdrop-filter 磨砂变量。`
   );
 };
 
@@ -116,7 +126,7 @@ assertFloatingSurface(
 assertInlineActionSurface(".s1p-inline-action-menu");
 
 assertSolidPopover(".s1p-options-menu");
-assertSolidPopover(".s1p-app-login-question-menu");
+assertFloatingSurface(".s1p-app-login-question-menu");
 const appLoginQuestionMenuBlock = getRuleBlock(
   ".s1p-app-login-question-menu"
 );
@@ -139,6 +149,14 @@ assert.doesNotMatch(
   sourceCode,
   /\.s1p-app-login-modal\.s1p-app-login-question-open\s+[^{]*\{[^}]*overflow:\s*visible/s,
   "展开安全提问菜单不应放开弹窗滚动容器的 overflow。"
+);
+const appLoginQuestionOptionBlock = getRuleBlock(
+  ".s1p-app-login-question-option"
+);
+assert.match(
+  appLoginQuestionOptionBlock,
+  /color:\s*var\(--s1p-dialog-text\)/,
+  "安全提问选项应使用弹窗上下文文字色，保证暗色模式对比度。"
 );
 
 assert.ok(

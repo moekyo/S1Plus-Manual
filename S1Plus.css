@@ -4963,8 +4963,10 @@
       overflow-y: auto;
       border: none;
       border-radius: 8px;
-      background: var(--s1p-popover-solid-bg);
-      box-shadow: var(--s1p-popover-solid-shadow);
+      background: var(--s1p-floating-surface-bg);
+      box-shadow: var(--s1p-floating-surface-shadow);
+      -webkit-backdrop-filter: var(--s1p-floating-surface-filter);
+      backdrop-filter: var(--s1p-floating-surface-filter);
     }
     .s1p-app-login-question-option {
       appearance: none;
@@ -4972,7 +4974,7 @@
       border-radius: 4px;
       padding: 8px 10px;
       background: transparent;
-      color: var(--s1p-t);
+      color: var(--s1p-dialog-text);
       font-family: inherit;
       font-size: 13px;
       line-height: 1.5;
