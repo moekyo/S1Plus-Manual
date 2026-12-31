@@ -1,11 +1,11 @@
 // ==UserScript==
 // @name         S1 Plus - Stage1st 体验增强套件
 // @namespace    http://tampermonkey.net/
-// @version      7.5.1
+// @version      7.5.2
 // @description  为Stage1st论坛提供帖子/用户/楼层屏蔽、导航栏自定义、自动签到、阅读进度跟踪、回复收藏、远程同步等多种功能，全方位优化你的论坛体验。
 // @author       moekyo
 // @match        https://stage1st.com/2b/*
-// @resource     s1p-base-css https://raw.githubusercontent.com/moekyo/S1Plus-Manual/2ccac1b2bfd2189986c02bc712875b23465f2ac0/S1Plus.css
+// @resource     s1p-base-css https://raw.githubusercontent.com/moekyo/S1Plus-Manual/8fdff84bb7c650055cafed7a3c2b7f598bf7fc5f/S1Plus.css
 // @resource     s1p-static-data https://raw.githubusercontent.com/moekyo/S1Plus-Manual/bf8233c07f35a6e901ea33676b0bd883199ad8f9/S1Plus-static-data.json
 // @require      https://update.greasyfork.org/scripts/611607/2055033/S1Plus%20UI%20Library.js
 // @grant        GM_setValue
@@ -14958,8 +14958,8 @@
     };
   };
 
-  const SCRIPT_VERSION = "7.5.1";
-  const SCRIPT_RELEASE_DATE = "2026-12-30";
+  const SCRIPT_VERSION = "7.5.2";
+  const SCRIPT_RELEASE_DATE = "2026-12-31";
   // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区，一次点击即可打开；
   // 发布产物由 scripts/build-release-artifact.js 把这里翻成 false，回落到原来的
   // 「页脚悬停 5 秒出现小圆点，再点击」入口。
@@ -44214,7 +44214,7 @@
     // [OPTIMIZED] 优化HTML结构以改善文本布局和换行
     const bodyHtml = `
     <p>已更新至 v${SCRIPT_VERSION}！</p>
-    <p><strong>图片查看器默认模式新增“原始大小”</strong>，按原图宽度显示，不放大、不拉伸，长图可上下滚动。</p>
+    <p>“还原屏蔽内容”的 App 登录现在支持填写安全提问。</p>
   `;
 
     const buttons = [

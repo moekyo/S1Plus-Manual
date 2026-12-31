@@ -214,7 +214,7 @@ const latestVersionSection = changelog.slice(
   afterFirstVersion === -1 ? changelog.length : afterFirstVersion
 );
 const hasReleaseEntries = (section) =>
-  section.includes("查看器默认打开模式新增“原始大小”");
+  section.includes("App 登录支持安全提问");
 assert.ok(
   hasReleaseEntries(unreleasedSection) || hasReleaseEntries(latestVersionSection),
   "本次发布条目应位于 Unreleased 或最新版本区段。"

@@ -90,8 +90,8 @@ disposeS1pThemeSynchronization,
 detectS1Nux,
 } from "./theme/index.js";
 
-const SCRIPT_VERSION = "7.5.1";
-const SCRIPT_RELEASE_DATE = "2026-12-30";
+const SCRIPT_VERSION = "7.5.2";
+const SCRIPT_RELEASE_DATE = "2026-12-31";
 // 调试面板入口分两套：本地开发版点版本号左侧的隐藏命中区，一次点击即可打开；
 // 发布产物由 scripts/build-release-artifact.js 把这里翻成 false，回落到原来的
 // 「页脚悬停 5 秒出现小圆点，再点击」入口。
@@ -29346,7 +29346,7 @@ const showFirstTimeWelcomeIfNeeded = () => {
   // [OPTIMIZED] 优化HTML结构以改善文本布局和换行
   const bodyHtml = `
     <p>已更新至 v${SCRIPT_VERSION}！</p>
-    <p><strong>图片查看器默认模式新增“原始大小”</strong>，按原图宽度显示，不放大、不拉伸，长图可上下滚动。</p>
+    <p>“还原屏蔽内容”的 App 登录现在支持填写安全提问。</p>
   `;
 
   const buttons = [
