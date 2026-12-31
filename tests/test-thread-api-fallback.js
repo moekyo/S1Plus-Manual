@@ -251,9 +251,31 @@ class FakeNode {
     this.listeners.set(eventType, entries);
   }
 
-  removeEventListener() {}
+  removeEventListener(type, listener) {
+    const eventType = String(type);
+    const entries = this.listeners.get(eventType) || [];
+    const nextEntries = entries.filter((entry) => entry !== listener);
+    if (nextEntries.length === 0) {
+      this.listeners.delete(eventType);
+    } else {
+      this.listeners.set(eventType, nextEntries);
+    }
+  }
 
-  focus() {}
+  focus() {
+    if (this.ownerDocument) {
+      this.ownerDocument.activeElement = this;
+    }
+  }
+
+  contains(node) {
+    let current = node;
+    while (current) {
+      if (current === this) return true;
+      current = current.parentNode || null;
+    }
+    return false;
+  }
 
   querySelectorAll(selector) {
     const matches = [];
@@ -280,6 +302,27 @@ class FakeDocument {
     this.documentElement = this.body;
     this.activeElement = this.body;
     this.title = "";
+    this.listeners = new Map();
+    this.defaultView = null;
+  }
+
+  addEventListener(type, listener) {
+    if (typeof listener !== "function") return;
+    const eventType = String(type);
+    const entries = this.listeners.get(eventType) || [];
+    entries.push(listener);
+    this.listeners.set(eventType, entries);
+  }
+
+  removeEventListener(type, listener) {
+    const eventType = String(type);
+    const entries = this.listeners.get(eventType) || [];
+    const nextEntries = entries.filter((entry) => entry !== listener);
+    if (nextEntries.length === 0) {
+      this.listeners.delete(eventType);
+    } else {
+      this.listeners.set(eventType, nextEntries);
+    }
   }
 
   createElement(tagName) {
@@ -566,6 +609,43 @@ const createSafeSanitizer = () => {
   };
   fn.calls = calls;
   return fn;
+};
+
+const selectQuestionOption = (ui, value) => {
+  if (ui.questionIdMenu.style.display === "none") {
+    const controlListeners = ui.questionIdControl.listeners.get("click") || [];
+    assert.ok(controlListeners.length > 0, "安全提问触发器缺少点击监听");
+    controlListeners[0]();
+  }
+  const option = ui.questionIdOptions.find(
+    (candidate) => candidate.getAttribute("data-value") === String(value)
+  );
+  assert.ok(option, `未找到安全提问选项 ${value}`);
+  const listeners = option.listeners.get("click") || [];
+  assert.ok(listeners.length > 0, `安全提问选项 ${value} 缺少点击监听`);
+  listeners[0]();
+};
+
+const createFakeView = (innerWidth, innerHeight) => {
+  const listeners = new Map();
+  return {
+    innerWidth,
+    innerHeight,
+    listeners,
+    addEventListener(type, listener) {
+      if (typeof listener !== "function") return;
+      const entries = listeners.get(String(type)) || [];
+      entries.push(listener);
+      listeners.set(String(type), entries);
+    },
+    removeEventListener(type, listener) {
+      const eventType = String(type);
+      const entries = listeners.get(eventType) || [];
+      const nextEntries = entries.filter((entry) => entry !== listener);
+      if (nextEntries.length === 0) listeners.delete(eventType);
+      else listeners.set(eventType, nextEntries);
+    },
+  };
 };
 
 const run = async () => {
@@ -1002,6 +1082,9 @@ const run = async () => {
     createAdvancedConfirmationModal: (title, body, buttons, options) => {
       const modal = loginDoc.createElement("div");
       modal.className = "s1p-confirm-modal";
+      if (options?.modalClassName) {
+        modal.classList.add(options.modalClassName);
+      }
       const content = loginDoc.createElement("div");
       content.className = "s1p-dialog-content";
       const modalBody = loginDoc.createElement("div");
@@ -1028,33 +1111,168 @@ const run = async () => {
   assert.ok(loginUi.passwordInput);
   assert.equal(loginUi.usernameInput.type, "text");
   assert.equal(loginUi.passwordInput.type, "password");
-  assert.ok(loginUi.questionIdSelect);
+  assert.ok(loginUi.questionIdControl);
+  assert.ok(loginUi.questionIdMenu);
   assert.ok(loginUi.answerInput);
-  assert.equal(loginUi.questionIdSelect.value, "0");
-  assert.equal(loginUi.questionIdSelect.children.length, 8);
+  assert.equal(capturedModal.options.modalClassName, "s1p-app-login-modal");
+  assert.ok(loginUi.modal.classList.contains("s1p-app-login-modal"));
+  assert.equal(loginUi.questionIdMenu.parentNode, loginUi.modal);
+  assert.equal(loginUi.questionIdMenu.id, "s1p-app-login-question-menu");
+  assert.equal(
+    loginUi.questionIdControl.getAttribute("aria-controls"),
+    "s1p-app-login-question-menu"
+  );
+  assert.equal(loginUi.getQuestionId(), "0");
+  assert.equal(loginUi.questionIdOptions.length, 8);
   assert.deepEqual(
-    Array.from(loginUi.questionIdSelect.children).map((option) => option.value),
+    Array.from(loginUi.questionIdOptions, (option) =>
+      option.getAttribute("data-value")
+    ),
     ["0", "1", "2", "3", "4", "5", "6", "7"]
   );
   assert.equal(
-    loginUi.questionIdSelect.children[0].textContent,
+    loginUi.questionIdOptions[0].textContent,
     "安全提问（未设置请忽略）"
   );
+  assert.equal(loginUi.questionIdOptions[1].textContent, "母亲的名字");
   assert.equal(
-    loginUi.questionIdSelect.children[1].textContent,
-    "母亲的名字"
-  );
-  assert.equal(
-    loginUi.questionIdSelect.children[7].textContent,
+    loginUi.questionIdOptions[7].textContent,
     "驾驶执照最后四位数字"
   );
   assert.equal(
-    loginUi.questionIdSelect.getAttribute("aria-label"),
-    "安全提问"
+    loginUi.questionIdControl.getAttribute("aria-label"),
+    "安全提问，未设置"
   );
+  assert.equal(
+    loginUi.questionIdControl.getAttribute("aria-expanded"),
+    "false"
+  );
+  assert.equal(loginUi.questionIdMenu.style.display, "none");
+  assert.equal(
+    loginUi.questionIdOptions[0].getAttribute("aria-selected"),
+    "true"
+  );
+  assert.ok(
+    loginUi.questionIdOptions[0].classList.contains("is-selected")
+  );
+
+  loginDoc.defaultView = createFakeView(800, 320);
+  loginUi.questionIdControl.getBoundingClientRect = () => ({
+    left: 100,
+    top: 200,
+    right: 500,
+    bottom: 240,
+    width: 400,
+    height: 40,
+  });
+  loginUi.questionIdControl.listeners.get("click")[0]();
+  assert.equal(loginUi.questionIdMenu.style.display, "");
+  assert.equal(
+    loginUi.questionIdControl.getAttribute("aria-expanded"),
+    "true"
+  );
+  assert.ok(
+    loginUi.modal.classList.contains("s1p-app-login-question-open")
+  );
+  assert.equal(loginUi.questionIdMenu.style.left, "100px");
+  assert.equal(loginUi.questionIdMenu.style.width, "400px");
+  assert.equal(loginUi.questionIdMenu.style.maxHeight, "182px");
+  assert.equal(loginUi.questionIdMenu.style.top, "auto");
+  assert.equal(loginUi.questionIdMenu.style.bottom, "126px");
+  assert.equal(loginDoc.listeners.get("mousedown").length, 1);
+  assert.equal(loginDoc.defaultView.listeners.get("resize").length, 1);
+  const loginModalBody = loginUi.modal.querySelector(".s1p-confirm-body");
+  assert.equal(loginModalBody.listeners.get("scroll").length, 1);
+  loginDoc.listeners.get("mousedown")[0]({
+    target: loginUi.questionIdControl,
+  });
+  assert.equal(loginUi.questionIdMenu.style.display, "");
+  loginDoc.listeners.get("mousedown")[0]({ target: loginUi.modal });
+  assert.equal(loginUi.questionIdMenu.style.display, "none");
+  assert.equal(
+    loginUi.questionIdControl.getAttribute("aria-expanded"),
+    "false"
+  );
+  assert.equal(
+    loginUi.modal.classList.contains("s1p-app-login-question-open"),
+    false
+  );
+  assert.equal(loginDoc.listeners.has("mousedown"), false);
+  assert.equal(loginDoc.defaultView.listeners.has("resize"), false);
+  assert.equal(loginModalBody.listeners.has("scroll"), false);
+  assert.equal(loginDoc.listeners.get("click").length, 1);
+  const suppressedClickEvent = {
+    target: loginUi.modal,
+    stopped: false,
+    prevented: false,
+    stopPropagation() {
+      this.stopped = true;
+    },
+    preventDefault() {
+      this.prevented = true;
+    },
+  };
+  loginDoc.listeners.get("click")[0](suppressedClickEvent);
+  assert.equal(suppressedClickEvent.stopped, true);
+  assert.equal(suppressedClickEvent.prevented, true);
+  assert.equal(loginDoc.listeners.has("click"), false);
+
+  loginDoc.defaultView = createFakeView(800, 700);
+  loginUi.questionIdControl.getBoundingClientRect = () => ({
+    left: 100,
+    top: 100,
+    right: 500,
+    bottom: 140,
+    width: 400,
+    height: 40,
+  });
+  loginUi.questionIdControl.listeners.get("click")[0]();
+  assert.equal(loginUi.questionIdMenu.style.display, "");
+  assert.equal(loginUi.questionIdMenu.style.top, "146px");
+  assert.equal(loginUi.questionIdMenu.style.bottom, "auto");
+  assert.equal(loginUi.questionIdMenu.style.maxHeight, "300px");
+  loginUi.questionIdControl.listeners.get("click")[0]();
+  assert.equal(loginUi.questionIdMenu.style.display, "none");
+
+  const loginQuestionField = loginUi.modal.querySelector(
+    ".s1p-app-login-question"
+  );
+  assert.ok(loginQuestionField);
+  loginQuestionField.listeners.get("keydown")[0]({
+    key: "ArrowDown",
+    preventDefault() {},
+  });
+  assert.equal(loginUi.questionIdMenu.style.display, "");
+  assert.equal(loginDoc.activeElement, loginUi.questionIdOptions[0]);
+  const escapeEvent = {
+    key: "Escape",
+    prevented: false,
+    stopped: false,
+    preventDefault() {
+      this.prevented = true;
+    },
+    stopPropagation() {
+      this.stopped = true;
+    },
+  };
+  loginUi.questionIdMenu.listeners.get("keydown")[0](escapeEvent);
+  assert.equal(escapeEvent.prevented, true);
+  assert.equal(escapeEvent.stopped, true);
+  assert.equal(loginUi.questionIdMenu.style.display, "none");
+  assert.equal(loginDoc.activeElement, loginUi.questionIdControl);
+
+  loginUi.questionIdControl.listeners.get("click")[0]();
+  assert.equal(loginUi.questionIdMenu.style.display, "");
+  loginQuestionField.listeners.get("focusout")[0]({
+    relatedTarget: loginUi.modal,
+  });
+  assert.equal(loginUi.questionIdMenu.style.display, "none");
+
   assert.equal(loginUi.answerInput.style.display, "none");
   loginUi.usernameInput.value = "alice";
   loginUi.passwordInput.value = "secret-password";
+  loginUi.questionIdControl.listeners.get("click")[0]();
+  assert.equal(loginUi.questionIdMenu.style.display, "");
   const loginActionButton = capturedButtons.find((button) => button.text === "登录");
   assert.ok(loginActionButton);
   const loginShouldClose = await loginActionButton.action();
@@ -1064,6 +1282,15 @@ const run = async () => {
   assert.equal(loginStorage.store.get("s1p_app_sid"), "fresh-sid");
   assert.equal(loginStorage.store.get("app_sid"), undefined);
   assert.equal(loginUi.passwordInput.value, "");
+  assert.equal(loginUi.questionIdMenu.style.display, "none");
+  assert.equal(
+    loginUi.questionIdControl.getAttribute("aria-expanded"),
+    "false"
+  );
+  assert.equal(
+    loginUi.modal.classList.contains("s1p-app-login-question-open"),
+    false
+  );
   assert.equal(
     Array.from(loginStorage.store.values()).some((value) =>
       String(value).includes("secret-password")
@@ -1132,9 +1359,37 @@ const run = async () => {
   const securityUi = securityModule.openLoginModal();
   securityUi.usernameInput.value = "dave";
   securityUi.passwordInput.value = "question-pass";
-  securityUi.questionIdSelect.value = "1";
-  securityUi.questionIdSelect.listeners.get("change")[0]();
+  selectQuestionOption(securityUi, "1");
+  assert.equal(securityUi.getQuestionId(), "1");
+  assert.equal(securityDoc.activeElement, securityUi.questionIdControl);
   assert.equal(securityUi.answerInput.style.display, "");
+  assert.equal(
+    securityUi.questionIdControl.getAttribute("aria-label"),
+    "安全提问：母亲的名字"
+  );
+  assert.equal(
+    securityUi.questionIdControl.querySelector(
+      ".s1p-app-login-select-label"
+    ).textContent,
+    "母亲的名字"
+  );
+  assert.equal(securityUi.questionIdMenu.style.display, "none");
+  assert.equal(
+    securityUi.modal.classList.contains("s1p-app-login-question-open"),
+    false
+  );
+  assert.equal(
+    securityUi.questionIdOptions[1].getAttribute("aria-selected"),
+    "true"
+  );
+  assert.equal(
+    securityUi.questionIdOptions[0].getAttribute("aria-selected"),
+    "false"
+  );
+  assert.equal(
+    securityUi.questionIdControl.getAttribute("aria-expanded"),
+    "false"
+  );
   const securityLoginButton = securityButtons.find(
     (button) => button.text === "登录"
   );
@@ -1184,12 +1439,21 @@ const run = async () => {
   const switchBackUi = securityModule.openLoginModal();
   switchBackUi.usernameInput.value = "erin";
   switchBackUi.passwordInput.value = "switch-pass";
-  switchBackUi.questionIdSelect.value = "1";
-  switchBackUi.questionIdSelect.listeners.get("change")[0]();
+  selectQuestionOption(switchBackUi, "1");
   switchBackUi.answerInput.value = "stale-answer";
-  switchBackUi.questionIdSelect.value = "0";
-  switchBackUi.questionIdSelect.listeners.get("change")[0]();
+  selectQuestionOption(switchBackUi, "0");
+  assert.equal(switchBackUi.getQuestionId(), "0");
   assert.equal(switchBackUi.answerInput.style.display, "none");
+  assert.equal(
+    switchBackUi.questionIdControl.getAttribute("aria-label"),
+    "安全提问，未设置"
+  );
+  assert.equal(
+    switchBackUi.questionIdControl.querySelector(
+      ".s1p-app-login-select-label"
+    ).textContent,
+    "安全提问（未设置请忽略）"
+  );
   const switchBackButton = securityButtons.find(
     (button) => button.text === "登录"
   );
@@ -1234,8 +1498,7 @@ const run = async () => {
   const loginFailUi = loginFailModule.openLoginModal();
   loginFailUi.usernameInput.value = "bob";
   loginFailUi.passwordInput.value = "wrong-password";
-  loginFailUi.questionIdSelect.value = "1";
-  loginFailUi.questionIdSelect.listeners.get("change")[0]();
+  selectQuestionOption(loginFailUi, "1");
   loginFailUi.answerInput.value = "wrong-answer";
   const loginFailButton = loginFailButtons.find((button) => button.text === "登录");
   const loginFailShouldClose = await loginFailButton.action();
@@ -1244,7 +1507,7 @@ const run = async () => {
   assert.equal(loginFailSubmitResult.ok, false);
   assert.equal(loginFailUi.usernameInput.value, "bob");
   assert.equal(loginFailUi.passwordInput.value, "wrong-password");
-  assert.equal(loginFailUi.questionIdSelect.value, "1");
+  assert.equal(loginFailUi.getQuestionId(), "1");
   assert.equal(loginFailUi.answerInput.value, "wrong-answer");
   assert.equal(loginFailStorage.store.get("s1p_app_sid"), undefined);
   assert.ok(
@@ -1296,9 +1559,13 @@ const run = async () => {
   const cancelUi = cancelModule.openLoginModal();
   cancelUi.usernameInput.value = "carol";
   cancelUi.passwordInput.value = "cancel-pass";
-  cancelUi.questionIdSelect.value = "2";
-  cancelUi.questionIdSelect.listeners.get("change")[0]();
+  selectQuestionOption(cancelUi, "2");
   cancelUi.answerInput.value = "cancel-answer";
+  cancelUi.questionIdControl.listeners.get("click")[0]();
+  assert.equal(cancelUi.questionIdMenu.style.display, "");
+  assert.ok(
+    cancelUi.modal.classList.contains("s1p-app-login-question-open")
+  );
   const cancelLoginButton = cancelButtons.find((button) => button.text === "登录");
   const cancelPromise = cancelLoginButton.action();
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -1311,11 +1578,27 @@ const run = async () => {
   assert.equal(cancelStorage.store.get("s1p_app_sid"), undefined);
   assert.equal(cancelUi.passwordInput.value, "");
   assert.equal(cancelUi.answerInput.value, "");
+  assert.equal(cancelUi.questionIdMenu.style.display, "none");
+  assert.equal(
+    cancelUi.questionIdControl.getAttribute("aria-expanded"),
+    "false"
+  );
+  assert.equal(
+    cancelUi.modal.classList.contains("s1p-app-login-question-open"),
+    false
+  );
   cancelUi.passwordInput.value = "dismiss-pass";
   cancelUi.answerInput.value = "dismiss-answer";
+  cancelUi.questionIdControl.listeners.get("click")[0]();
+  assert.equal(cancelUi.questionIdMenu.style.display, "");
   cancelOptions.onDismiss();
   assert.equal(cancelUi.passwordInput.value, "");
   assert.equal(cancelUi.answerInput.value, "");
+  assert.equal(cancelUi.questionIdMenu.style.display, "none");
+  assert.equal(
+    cancelUi.modal.classList.contains("s1p-app-login-question-open"),
+    false
+  );
 
   // Missing username/password should not send login request.
   const missingLoginModule = createThreadApiFallbackModule({

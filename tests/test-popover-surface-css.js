@@ -116,6 +116,30 @@ assertFloatingSurface(
 assertInlineActionSurface(".s1p-inline-action-menu");
 
 assertSolidPopover(".s1p-options-menu");
+assertSolidPopover(".s1p-app-login-question-menu");
+const appLoginQuestionMenuBlock = getRuleBlock(
+  ".s1p-app-login-question-menu"
+);
+assert.match(
+  appLoginQuestionMenuBlock,
+  /position:\s*absolute/,
+  "App 登录安全提问菜单应使用绝对定位浮层，不能撑开文档流。"
+);
+assert.match(
+  appLoginQuestionMenuBlock,
+  /max-height:\s*min\(300px,\s*calc\(100dvh - 96px\)\)/,
+  "App 登录安全提问菜单应限制最大高度并适配短视口。"
+);
+assert.match(
+  appLoginQuestionMenuBlock,
+  /overflow-y:\s*auto/,
+  "App 登录安全提问菜单超出高度时应可滚动。"
+);
+assert.doesNotMatch(
+  sourceCode,
+  /\.s1p-app-login-modal\.s1p-app-login-question-open\s+[^{]*\{[^}]*overflow:\s*visible/s,
+  "展开安全提问菜单不应放开弹窗滚动容器的 overflow。"
+);
 
 assert.ok(
   !sourceCode.includes(

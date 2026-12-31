@@ -4911,6 +4911,95 @@
     .s1p-app-login-fields .s1p-input {
       margin: 0;
     }
+    .s1p-app-login-question {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .s1p-app-login-select-btn {
+      appearance: none;
+      -webkit-appearance: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      font-family: inherit;
+      line-height: 1.4;
+      text-align: left;
+      cursor: pointer;
+    }
+    .s1p-app-login-select-btn::after {
+      content: "";
+      flex: 0 0 auto;
+      width: 7px;
+      height: 7px;
+      border-right: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      transform: translateY(-2px) rotate(45deg);
+      opacity: 0.72;
+      transition: transform 0.18s ease;
+    }
+    .s1p-app-login-select-btn[aria-expanded="true"]::after {
+      transform: translateY(2px) rotate(-135deg);
+    }
+    .s1p-app-login-select-label {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .s1p-app-login-question-menu {
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      max-height: min(300px, calc(100dvh - 96px));
+      padding: 4px;
+      overflow-y: auto;
+      border: none;
+      border-radius: 8px;
+      background: var(--s1p-popover-solid-bg);
+      box-shadow: var(--s1p-popover-solid-shadow);
+    }
+    .s1p-app-login-question-option {
+      appearance: none;
+      border: 0;
+      border-radius: 4px;
+      padding: 8px 10px;
+      background: transparent;
+      color: var(--s1p-t);
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 1.5;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .s1p-app-login-question-option:hover,
+    .s1p-app-login-question-option:focus-visible {
+      outline: none;
+      background: var(--s1p-sub-h);
+      color: var(--s1p-sub-h-t);
+    }
+    .s1p-app-login-question-option:focus-visible {
+      outline: 2px solid var(--s1p-focus-ring);
+      outline-offset: -2px;
+    }
+    .s1p-app-login-question-option.is-selected {
+      background: var(--s1p-sec);
+      color: var(--s1p-sub-h-t);
+      font-weight: 600;
+    }
+    .s1p-app-login-question-option.is-selected:hover,
+    .s1p-app-login-question-option.is-selected:focus-visible {
+      background: var(--s1p-sec-h);
+      color: var(--s1p-sub-h-t);
+    }
     .s1p-thread-api-login-status {
       display: inline-flex;
       align-items: center;
