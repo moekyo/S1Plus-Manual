@@ -1028,6 +1028,31 @@ const run = async () => {
   assert.ok(loginUi.passwordInput);
   assert.equal(loginUi.usernameInput.type, "text");
   assert.equal(loginUi.passwordInput.type, "password");
+  assert.ok(loginUi.questionIdSelect);
+  assert.ok(loginUi.answerInput);
+  assert.equal(loginUi.questionIdSelect.value, "0");
+  assert.equal(loginUi.questionIdSelect.children.length, 8);
+  assert.deepEqual(
+    Array.from(loginUi.questionIdSelect.children).map((option) => option.value),
+    ["0", "1", "2", "3", "4", "5", "6", "7"]
+  );
+  assert.equal(
+    loginUi.questionIdSelect.children[0].textContent,
+    "安全提问（未设置请忽略）"
+  );
+  assert.equal(
+    loginUi.questionIdSelect.children[1].textContent,
+    "母亲的名字"
+  );
+  assert.equal(
+    loginUi.questionIdSelect.children[7].textContent,
+    "驾驶执照最后四位数字"
+  );
+  assert.equal(
+    loginUi.questionIdSelect.getAttribute("aria-label"),
+    "安全提问"
+  );
+  assert.equal(loginUi.answerInput.style.display, "none");
   loginUi.usernameInput.value = "alice";
   loginUi.passwordInput.value = "secret-password";
   const loginActionButton = capturedButtons.find((button) => button.text === "登录");
@@ -1046,11 +1071,14 @@ const run = async () => {
     false,
     "不得将密码持久化。"
   );
-  assert.equal(
-    loginFetch.calls.filter((call) => call.url.endsWith("/2b/api/app/user/login"))
-      .length,
-    1
+  const loginCalls = loginFetch.calls.filter((call) =>
+    call.url.endsWith("/2b/api/app/user/login")
   );
+  assert.equal(loginCalls.length, 1);
+  const firstLoginBody = new URLSearchParams(loginCalls[0].body);
+  assert.equal(firstLoginBody.get("username"), "alice");
+  assert.equal(firstLoginBody.has("questionid"), false);
+  assert.equal(firstLoginBody.has("answer"), false);
   assert.ok(messageShown.some((entry) => entry.success === true));
   assert.ok(
     loginFetch.calls.some((call) =>
@@ -1064,8 +1092,122 @@ const run = async () => {
   );
   assert.ok(loginDoc.querySelector(".s1p-thread-api-container"));
 
+  // Security question login sends questionid + answer; empty answer blocks request.
+  const securityDoc = new FakeDocument();
+  const securityStorage = createMemoryStorage();
+  const securityFetch = createFakeFetch({
+    loginResponse: {
+      success: true,
+      message: "",
+      code: 200,
+      data: { uid: 23456, sid: "security-sid" },
+    },
+  });
+  let securityButtons = null;
+  const securityMessages = [];
+  const securityModule = createThreadApiFallbackModule({
+    sanitizeHtmlFragment: createSafeSanitizer(),
+    createAdvancedConfirmationModal: (title, body, buttons) => {
+      const modal = securityDoc.createElement("div");
+      modal.className = "s1p-confirm-modal";
+      const content = securityDoc.createElement("div");
+      content.className = "s1p-dialog-content";
+      const modalBody = securityDoc.createElement("div");
+      modalBody.className = "s1p-confirm-body";
+      content.appendChild(modalBody);
+      modal.appendChild(content);
+      securityDoc.body.appendChild(modal);
+      securityButtons = buttons;
+      return modal;
+    },
+    showMessage: (message, success) => {
+      securityMessages.push({ message, success });
+    },
+    getSettings: () => ({ enableGeneralSettings: true }),
+    getDocument: () => securityDoc,
+    getLocation: () => createThreadLocation(1),
+    getStorage: () => securityStorage,
+    getFetch: () => securityFetch,
+  });
+  const securityUi = securityModule.openLoginModal();
+  securityUi.usernameInput.value = "dave";
+  securityUi.passwordInput.value = "question-pass";
+  securityUi.questionIdSelect.value = "1";
+  securityUi.questionIdSelect.listeners.get("change")[0]();
+  assert.equal(securityUi.answerInput.style.display, "");
+  const securityLoginButton = securityButtons.find(
+    (button) => button.text === "登录"
+  );
+  const missingAnswerResult = await securityLoginButton.action();
+  assert.equal(missingAnswerResult, false);
+  assert.equal(
+    securityFetch.calls.filter((call) =>
+      call.url.endsWith("/2b/api/app/user/login")
+    ).length,
+    0
+  );
+  assert.ok(
+    securityMessages.some(
+      (entry) => entry.success === false && entry.message.includes("安全提问答案")
+    )
+  );
+  securityUi.answerInput.value = "   ";
+  const whitespaceAnswerResult = await securityLoginButton.action();
+  assert.equal(whitespaceAnswerResult, false);
+  assert.equal(
+    securityFetch.calls.filter((call) =>
+      call.url.endsWith("/2b/api/app/user/login")
+    ).length,
+    0
+  );
+  securityUi.answerInput.value = "mother-name";
+  const securityOkResult = await securityLoginButton.action();
+  assert.equal(securityOkResult, true);
+  const securityLoginCall = securityFetch.calls.find((call) =>
+    call.url.endsWith("/2b/api/app/user/login")
+  );
+  assert.ok(securityLoginCall);
+  const securityLoginBody = new URLSearchParams(securityLoginCall.body);
+  assert.equal(securityLoginBody.get("questionid"), "1");
+  assert.equal(securityLoginBody.get("answer"), "mother-name");
+  assert.equal(securityUi.answerInput.value, "");
+  assert.equal(securityStorage.store.get("s1p_app_sid"), "security-sid");
+  assert.equal(
+    Array.from(securityStorage.store.values()).some((value) =>
+      String(value).includes("mother-name")
+    ),
+    false,
+    "不得将安全提问答案持久化。"
+  );
+
+  // Switching back to no question hides the answer and omits both fields.
+  const switchBackUi = securityModule.openLoginModal();
+  switchBackUi.usernameInput.value = "erin";
+  switchBackUi.passwordInput.value = "switch-pass";
+  switchBackUi.questionIdSelect.value = "1";
+  switchBackUi.questionIdSelect.listeners.get("change")[0]();
+  switchBackUi.answerInput.value = "stale-answer";
+  switchBackUi.questionIdSelect.value = "0";
+  switchBackUi.questionIdSelect.listeners.get("change")[0]();
+  assert.equal(switchBackUi.answerInput.style.display, "none");
+  const switchBackButton = securityButtons.find(
+    (button) => button.text === "登录"
+  );
+  assert.ok(switchBackButton);
+  assert.equal(await switchBackButton.action(), true);
+  const switchBackLoginCall = securityFetch.calls
+    .filter((call) => call.url.endsWith("/2b/api/app/user/login"))
+    .slice(-1)[0];
+  assert.ok(switchBackLoginCall);
+  const switchBackLoginBody = new URLSearchParams(switchBackLoginCall.body);
+  assert.equal(switchBackLoginBody.get("username"), "erin");
+  assert.equal(switchBackLoginBody.has("questionid"), false);
+  assert.equal(switchBackLoginBody.has("answer"), false);
+  assert.equal(switchBackUi.answerInput.value, "");
+
   // Failed login returns false so modal stays open with entered credentials preserved.
   let loginFailButtons = null;
+  const loginFailMessages = [];
   const loginFailStorage = createMemoryStorage();
   const loginFailFetch = createFakeFetch({
     loginResponse: { success: false, message: "账号或密码错误", code: 503 },
@@ -1081,7 +1223,7 @@ const run = async () => {
       return modal;
     },
     showMessage: (message, success) => {
-      messageShown.push({ message, success });
+      loginFailMessages.push({ message, success });
     },
     getSettings: () => ({ enableGeneralSettings: true }),
     getDocument: () => loginDoc,
@@ -1092,6 +1234,9 @@ const run = async () => {
   const loginFailUi = loginFailModule.openLoginModal();
   loginFailUi.usernameInput.value = "bob";
   loginFailUi.passwordInput.value = "wrong-password";
+  loginFailUi.questionIdSelect.value = "1";
+  loginFailUi.questionIdSelect.listeners.get("change")[0]();
+  loginFailUi.answerInput.value = "wrong-answer";
   const loginFailButton = loginFailButtons.find((button) => button.text === "登录");
   const loginFailShouldClose = await loginFailButton.action();
   assert.equal(loginFailShouldClose, false);
@@ -1099,8 +1244,15 @@ const run = async () => {
   assert.equal(loginFailSubmitResult.ok, false);
   assert.equal(loginFailUi.usernameInput.value, "bob");
   assert.equal(loginFailUi.passwordInput.value, "wrong-password");
+  assert.equal(loginFailUi.questionIdSelect.value, "1");
+  assert.equal(loginFailUi.answerInput.value, "wrong-answer");
   assert.equal(loginFailStorage.store.get("s1p_app_sid"), undefined);
-  assert.ok(messageShown.some((entry) => entry.success === false));
+  assert.ok(
+    loginFailMessages.some(
+      (entry) =>
+        entry.success === false && entry.message === "账号或密码错误"
+    )
+  );
 
   // Cancelling pending login ignores late success and does not save sid.
   let cancelOptions = null;
@@ -1144,6 +1296,9 @@ const run = async () => {
   const cancelUi = cancelModule.openLoginModal();
   cancelUi.usernameInput.value = "carol";
   cancelUi.passwordInput.value = "cancel-pass";
+  cancelUi.questionIdSelect.value = "2";
+  cancelUi.questionIdSelect.listeners.get("change")[0]();
+  cancelUi.answerInput.value = "cancel-answer";
   const cancelLoginButton = cancelButtons.find((button) => button.text === "登录");
   const cancelPromise = cancelLoginButton.action();
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -1155,6 +1310,12 @@ const run = async () => {
   assert.equal(await cancelPromise, false);
   assert.equal(cancelStorage.store.get("s1p_app_sid"), undefined);
   assert.equal(cancelUi.passwordInput.value, "");
+  assert.equal(cancelUi.answerInput.value, "");
+  cancelUi.passwordInput.value = "dismiss-pass";
+  cancelUi.answerInput.value = "dismiss-answer";
+  cancelOptions.onDismiss();
+  assert.equal(cancelUi.passwordInput.value, "");
+  assert.equal(cancelUi.answerInput.value, "");
 
   // Missing username/password should not send login request.
   const missingLoginModule = createThreadApiFallbackModule({
@@ -1180,6 +1341,86 @@ const run = async () => {
   const missingResult = await missingUi.submit();
   assert.equal(missingResult.ok, false);
   assert.equal(loginFetch.calls.length, beforeMissingCalls);
+
+  // Low-level login helper: default omission, form encoding, empty question, and failure message.
+  const loginHelperCalls = [];
+  const loginHelperFetch = async (url, options = {}) => {
+    loginHelperCalls.push({ url: String(url), options });
+    return jsonResponse({
+      success: true,
+      code: 200,
+      message: "",
+      data: { uid: 9, sid: "helper-sid" },
+    });
+  };
+  const helperDefaultResult =
+    await threadApiFallbackInternals.fetchS1pThreadApiLogin({
+      username: "helper",
+      password: "helper-pass",
+      fetchImpl: loginHelperFetch,
+    });
+  assert.equal(helperDefaultResult.ok, true);
+  assert.equal(helperDefaultResult.sid, "helper-sid");
+  assert.ok(loginHelperCalls[0].url.endsWith("/2b/api/app/user/login"));
+  assert.equal(
+    loginHelperCalls[0].options.headers["content-type"],
+    "application/x-www-form-urlencoded"
+  );
+  const helperDefaultParams = new URLSearchParams(
+    loginHelperCalls[0].options.body
+  );
+  assert.equal(helperDefaultParams.get("username"), "helper");
+  assert.equal(helperDefaultParams.has("questionid"), false);
+  assert.equal(helperDefaultParams.has("answer"), false);
+
+  const helperEmptyQuestionResult =
+    await threadApiFallbackInternals.fetchS1pThreadApiLogin({
+      username: "helper",
+      password: "helper-pass",
+      questionId: "",
+      answer: "ignored-answer",
+      fetchImpl: loginHelperFetch,
+    });
+  assert.equal(helperEmptyQuestionResult.ok, true);
+  const helperEmptyQuestionParams = new URLSearchParams(
+    loginHelperCalls[1].options.body
+  );
+  assert.equal(helperEmptyQuestionParams.has("questionid"), false);
+  assert.equal(helperEmptyQuestionParams.has("answer"), false);
+
+  const specialAnswer = "外婆的名字 & 1990+年 = 答案";
+  const helperQuestionResult =
+    await threadApiFallbackInternals.fetchS1pThreadApiLogin({
+      username: "helper",
+      password: "p&ss=1",
+      questionId: "3",
+      answer: specialAnswer,
+      fetchImpl: loginHelperFetch,
+    });
+  assert.equal(helperQuestionResult.ok, true);
+  const helperQuestionParams = new URLSearchParams(
+    loginHelperCalls[2].options.body
+  );
+  assert.equal(helperQuestionParams.get("username"), "helper");
+  assert.equal(helperQuestionParams.get("password"), "p&ss=1");
+  assert.equal(helperQuestionParams.get("questionid"), "3");
+  assert.equal(helperQuestionParams.get("answer"), specialAnswer);
+
+  const helperFailureResult =
+    await threadApiFallbackInternals.fetchS1pThreadApiLogin({
+      username: "helper",
+      password: "helper-pass",
+      questionId: "1",
+      answer: "wrong-answer",
+      fetchImpl: async () =>
+        jsonResponse({
+          success: false,
+          code: 403,
+          message: "安全提问回答错误",
+        }),
+    });
+  assert.equal(helperFailureResult.ok, false);
+  assert.equal(helperFailureResult.message, "安全提问回答错误");
 
   // Low-level fetch helpers: App page rejects non-JSON/HTML/empty responses; image URL guard.
   await assert.rejects(

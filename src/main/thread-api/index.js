@@ -4,6 +4,16 @@ export const S1P_THREAD_API_POSTS_PER_PAGE = 40;
 export const S1P_THREAD_API_SID_KEY = "s1p_app_sid";
 export const S1P_THREAD_API_LEGACY_SID_KEY = "app_sid";
 export const S1P_THREAD_API_APP_BASE = "/2b/api/app/";
+const S1P_THREAD_API_LOGIN_QUESTIONS = Object.freeze([
+  { value: "0", label: "安全提问（未设置请忽略）" },
+  { value: "1", label: "母亲的名字" },
+  { value: "2", label: "爷爷的名字" },
+  { value: "3", label: "父亲出生的城市" },
+  { value: "4", label: "您其中一位老师的名字" },
+  { value: "5", label: "您个人计算机的型号" },
+  { value: "6", label: "您最喜欢的餐馆名称" },
+  { value: "7", label: "驾驶执照最后四位数字" },
+]);
 export const S1P_THREAD_API_MOBILE_BASE = "/2b/api/mobile/index.php";
 export const S1P_THREAD_API_NOTICE_ID = "s1p-thread-api-notice";
 export const S1P_THREAD_API_REVEALED_CLASS = "s1p-thread-api-revealed";
@@ -750,13 +760,21 @@ export const fetchS1pThreadApiPage = async ({
 export const fetchS1pThreadApiLogin = async ({
   username,
   password,
+  questionId = "0",
+  answer = "",
   fetchImpl,
 }) => {
   const url = `${S1P_THREAD_API_APP_BASE}user/login`;
-  const body = new URLSearchParams({
+  const params = new URLSearchParams({
     username: String(username || ""),
     password: String(password || ""),
-  }).toString();
+  });
+  const normalizedQuestionId = normalizeText(questionId) || "0";
+  if (normalizedQuestionId !== "0") {
+    params.set("questionid", normalizedQuestionId);
+    params.set("answer", String(answer || ""));
+  }
+  const body = params.toString();
   const response = await fetchImpl(url, {
     method: "POST",
     credentials: "include",
@@ -1506,20 +1524,39 @@ export const createThreadApiFallbackModule = ({
     }
     let usernameInput = null;
     let passwordInput = null;
+    let questionIdSelect = null;
+    let answerInput = null;
     let submitPromise = null;
     let cancelled = false;
     const targetDoc = doc || getDocument();
 
+    const clearSensitiveInputs = () => {
+      if (passwordInput) {
+        passwordInput.value = "";
+      }
+      if (answerInput) {
+        answerInput.value = "";
+      }
+    };
+
     const runLogin = async () => {
       const username = normalizeText(usernameInput?.value);
       const password = String(passwordInput?.value ?? "");
+      const questionId = normalizeText(questionIdSelect?.value) || "0";
+      const answer = String(answerInput?.value ?? "");
       if (!username || !password) {
         showMessageFn?.("请输入用户名和密码", false);
         return { ok: false, message: "请输入用户名和密码" };
       }
+      if (questionId !== "0" && !answer.trim()) {
+        showMessageFn?.("请输入安全提问答案", false);
+        return { ok: false, message: "请输入安全提问答案" };
+      }
       const result = await fetchS1pThreadApiLogin({
         username,
         password,
+        questionId,
+        answer,
         fetchImpl: fetchImpl || getFetch(),
       }).catch((error) => ({
         ok: false,
@@ -1537,9 +1574,7 @@ export const createThreadApiFallbackModule = ({
         showMessageFn?.("App 登录成功，但 sid 保存失败", false);
         return { ok: false, message: "sid 保存失败" };
       }
-      if (passwordInput) {
-        passwordInput.value = "";
-      }
+      clearSensitiveInputs();
       clearNotice(targetDoc);
       try {
         onLoginStateChange?.(true);
@@ -1572,16 +1607,14 @@ export const createThreadApiFallbackModule = ({
 
     const modal = createAdvancedConfirmationModal(
       "S1Plus App 登录",
-      "使用 Stage1st 账号登录 App 接口。只保存 sid，不保存密码。",
+      "使用 Stage1st 账号登录 App 接口。只保存 sid，不保存密码与安全提问答案。",
       [
         {
           text: "取消",
           className: "s1p-cancel",
           action: () => {
             cancelled = true;
-            if (passwordInput) {
-              passwordInput.value = "";
-            }
+            clearSensitiveInputs();
           },
         },
         {
@@ -1598,9 +1631,7 @@ export const createThreadApiFallbackModule = ({
         modalClassName: "s1p-app-login-modal",
         onDismiss: () => {
           cancelled = true;
-          if (passwordInput) {
-            passwordInput.value = "";
-          }
+          clearSensitiveInputs();
         },
       }
     );
@@ -1623,8 +1654,35 @@ export const createThreadApiFallbackModule = ({
         passwordInput.placeholder = "密码";
         passwordInput.autocomplete = "current-password";
 
+        questionIdSelect = targetDoc.createElement("select");
+        questionIdSelect.className = "s1p-input s1p-confirm-input-field";
+        questionIdSelect.name = "questionid";
+        questionIdSelect.setAttribute("aria-label", "安全提问");
+        S1P_THREAD_API_LOGIN_QUESTIONS.forEach((entry) => {
+          const option = targetDoc.createElement("option");
+          option.value = entry.value;
+          option.textContent = entry.label;
+          questionIdSelect.appendChild(option);
+        });
+        questionIdSelect.value = "0";
+
+        answerInput = targetDoc.createElement("input");
+        answerInput.type = "text";
+        answerInput.className = "s1p-input s1p-confirm-input-field";
+        answerInput.name = "answer";
+        answerInput.placeholder = "安全提问答案";
+        answerInput.autocomplete = "off";
+        const syncAnswerVisibility = () => {
+          answerInput.style.display =
+            String(questionIdSelect.value || "0") === "0" ? "none" : "";
+        };
+        questionIdSelect.addEventListener("change", syncAnswerVisibility);
+        syncAnswerVisibility();
+
         fields.appendChild(usernameInput);
         fields.appendChild(passwordInput);
+        fields.appendChild(questionIdSelect);
+        fields.appendChild(answerInput);
         body.appendChild(fields);
       }
     }
@@ -1633,6 +1691,8 @@ export const createThreadApiFallbackModule = ({
       modal,
       usernameInput,
       passwordInput,
+      questionIdSelect,
+      answerInput,
       submit: () => {
         submitPromise = runLogin();
         return submitPromise;
