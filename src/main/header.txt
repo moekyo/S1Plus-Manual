@@ -7,7 +7,7 @@
 // @match        https://stage1st.com/2b/*
 // @resource     s1p-base-css https://raw.githubusercontent.com/moekyo/S1Plus-Manual/8fdff84bb7c650055cafed7a3c2b7f598bf7fc5f/S1Plus.css
 // @resource     s1p-static-data https://raw.githubusercontent.com/moekyo/S1Plus-Manual/bf8233c07f35a6e901ea33676b0bd883199ad8f9/S1Plus-static-data.json
-// @require      https://update.greasyfork.org/scripts/611607/2055033/S1Plus%20UI%20Library.js
+// @require      https://update.greasyfork.org/scripts/611607/2055930/S1Plus%20UI%20Library.js
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        GM_getResourceText
